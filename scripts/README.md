@@ -16,6 +16,8 @@ Every command supports `-h` / `--help`.
 | `restore-changes.ps1` | Restore overwritten/deleted paths from an import backup.    | `.\scripts\restore-changes.ps1 --dry-run`              |
 | `clean-generated.ps1` | Remove generated frontend output and caches safely.         | `.\scripts\clean-generated.ps1 --dry-run`              |
 | `zip-project.ps1`     | Create `heracles(yyMMddHHmm).zip` using `.zipignore`.       | `.\scripts\zip-project.ps1`                            |
+| `set-version.ps1`     | Update web package version metadata transactionally.        | `.\scripts\set-version.ps1 0.1.0`                      |
+| `check-release.ps1`   | Validate web package, tag, and optional changelog metadata. | `.\scripts\check-release.ps1 --tag v0.1.0`             |
 
 ## Common flags
 
@@ -159,9 +161,51 @@ The `.zipignore` policy keeps agent-useful local specification, planning, and de
 .\scripts\zip-project.ps1
 ```
 
+## `set-version.ps1`
+
+```text
+set-version.ps1 VERSION
+-p, --project <path>
+-h, --help
+```
+
+`VERSION` is the primary positional operand. The script validates semantic-version syntax before modifying anything, then uses npm's version command to update `package.json` and both version-owned locations in `package-lock.json` together.
+
+The original package and lockfile contents are kept in memory until post-update validation succeeds. If npm or the release metadata check fails, both files are restored byte-for-byte from those backups.
+
+```powershell
+.\scripts\set-version.ps1 0.1.0
+npm run version:set -- 0.1.0
+```
+
+## `check-release.ps1`
+
+```text
+-p, --project <path>
+--tag <tag>
+--require-changelog
+-h, --help
+```
+
+The release check validates only metadata owned by the Heracles web project:
+
+- `package.json` version;
+- `package-lock.json` top-level version;
+- `package-lock.json` root package version;
+- an explicit `--tag`, or the GitHub tag environment when running on a tag ref;
+- a dated `CHANGELOG.md` section and comparison link when `--require-changelog` is requested.
+
+There are no Rust, Tauri, Windows installer, or bundle-staging checks.
+
+```powershell
+npm run version:check
+npm run release:check -- --tag v0.1.0
+npm run release:check -- --tag v0.1.0 --require-changelog
+```
+
 ## Tests
 
-The disposable-repository safety suite runs the scripts against temporary Git repositories and also validates full-project ZIP and cleanup behavior:
+The disposable-repository safety suite runs the scripts against temporary Git repositories and package/changelog fixtures. It validates change import/export, full-project ZIP and cleanup behavior, plus transactional web release metadata handling:
 
 ```powershell
 npm run test:scripts
@@ -172,6 +216,9 @@ The repository `check` command includes this suite after the frontend tests.
 ## npm aliases
 
 ```powershell
+npm run version:check
+npm run version:set -- 0.1.0
+npm run release:check -- --tag v0.1.0
 npm run zip
 npm run clean
 npm run clean -- --dry-run
