@@ -331,6 +331,8 @@ Invoke-TestCase "canonical script entry points only" {
         "package-changes.ps1",
         "restore-changes.ps1",
         "review-changes.ps1",
+        "zip-project.ps1",
+        "clean-generated.ps1",
         "README.md"
     )) {
         Assert-True -Condition (Test-Path -LiteralPath (Join-Path $ScriptsRoot $required) -PathType Leaf) -Message "Missing script file: $required"
@@ -610,6 +612,149 @@ Invoke-TestCase "apply rejects unsafe .git deletion manifest target" {
         Assert-True -Condition ($result.ExitCode -ne 0) -Message "Unsafe deletion target should have been rejected."
         Assert-Contains -Text $result.Combined -ExpectedSubstring "Unsafe project-relative path" -Message "Unsafe deletion rejection was not reported."
         Assert-Equal -Expected $before -Actual ([System.IO.File]::ReadAllText($gitConfigPath)) -Message ".git content was modified."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+
+Invoke-TestCase "project ZIP uses timestamp and zipignore upload contract" {
+    $fixture = New-FixtureRepository
+
+    try {
+        Copy-Item -LiteralPath (Join-Path $RepositoryRoot ".zipignore") -Destination (Join-Path $fixture.Project ".zipignore") -Force
+
+        $fixtureScripts = Join-Path $fixture.Project "scripts"
+        New-Item -ItemType Directory -Path $fixtureScripts -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $ScriptsRoot "Cli.Common.ps1") -Destination (Join-Path $fixtureScripts "Cli.Common.ps1") -Force
+        Copy-Item -LiteralPath (Join-Path $ScriptsRoot "zip-project.ps1") -Destination (Join-Path $fixtureScripts "zip-project.ps1") -Force
+
+        foreach ($relativePath in @(
+            ".project/spec.md",
+            ".planning/plan.md",
+            ".dev/scripts/helper.ps1",
+            ".dev/chatgpt/bundles/generated.txt",
+            ".scratch/note.txt",
+            "node_modules/pkg/index.js",
+            "dist/index.html",
+            "coverage/coverage.json",
+            "debug.log",
+            "nested.zip"
+        )) {
+            $fullPath = Join-Path $fixture.Project $relativePath
+            $parent = Split-Path $fullPath -Parent
+            New-Item -ItemType Directory -Path $parent -Force | Out-Null
+            [System.IO.File]::WriteAllText($fullPath, "$relativePath`n")
+        }
+
+        $result = Invoke-Process -FileName $PowerShellExecutable -Arguments @(
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            (Join-Path $fixtureScripts "zip-project.ps1")
+        ) -WorkingDirectory $fixture.Project
+
+        Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
+
+        $archives = @(Get-ChildItem -LiteralPath $fixture.Container -File -Filter "heracles*.zip")
+        Assert-Equal -Expected 1 -Actual $archives.Count -Message "Expected exactly one full-project ZIP."
+        Assert-True -Condition ($archives[0].Name -match '^heracles\(\d{10}\)\.zip$') -Message "Project ZIP name does not follow heracles(yyMMddHHmm).zip: $($archives[0].Name)"
+
+        $entries = @(Get-ZipEntries -ZipPath $archives[0].FullName | ForEach-Object { $_.Replace('\', '/') })
+        foreach ($required in @(
+            ".project/spec.md",
+            ".planning/plan.md",
+            ".dev/scripts/helper.ps1",
+            "tracked.txt",
+            "scripts/zip-project.ps1"
+        )) {
+            Assert-True -Condition ($entries -contains $required) -Message "Required upload context was not packaged: $required"
+        }
+
+        foreach ($excludedPattern in @(
+            '(^|/)\.git(/|$)',
+            '(^|/)node_modules(/|$)',
+            '(^|/)dist(/|$)',
+            '(^|/)coverage(/|$)',
+            '(^|/)\.scratch(/|$)',
+            '(^|/)\.dev/chatgpt/bundles(/|$)',
+            '(^|/)debug\.log$',
+            '(^|/)nested\.zip$'
+        )) {
+            Assert-False -Condition (@($entries | Where-Object { $_ -match $excludedPattern }).Count -gt 0) -Message "Excluded upload content leaked into project ZIP: $excludedPattern"
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "cleanup dry run reports generated targets without deleting them" {
+    $fixture = New-FixtureRepository
+
+    try {
+        foreach ($relativePath in @(
+            "dist/app.js",
+            "coverage/coverage.json",
+            ".eslintcache",
+            ".vite/cache.bin",
+            "node_modules/.vite/cache.bin",
+            "node_modules/.tmp/tsconfig.app.tsbuildinfo",
+            "node_modules/pkg/index.js"
+        )) {
+            $fullPath = Join-Path $fixture.Project $relativePath
+            $parent = Split-Path $fullPath -Parent
+            New-Item -ItemType Directory -Path $parent -Force | Out-Null
+            [System.IO.File]::WriteAllText($fullPath, "generated`n")
+        }
+
+        $result = Invoke-RepositoryScript -Name "clean-generated.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--all",
+            "--dry-run"
+        )
+
+        Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
+        Assert-Contains -Text $result.StdOut -ExpectedSubstring "WOULD REMOVE" -Message "Cleanup dry run did not report targets."
+        Assert-Contains -Text $result.StdOut -ExpectedSubstring "node_modules" -Message "--all did not include dependency cleanup."
+        Assert-True -Condition (Test-Path -LiteralPath (Join-Path $fixture.Project "dist/app.js")) -Message "Dry run removed build output."
+        Assert-True -Condition (Test-Path -LiteralPath (Join-Path $fixture.Project "node_modules/pkg/index.js")) -Message "Dry run removed dependencies."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "cleanup refuses tracked generated content unless forced" {
+    $fixture = New-FixtureRepository
+
+    try {
+        $trackedOutput = Join-Path $fixture.Project "dist/tracked-output.txt"
+        New-Item -ItemType Directory -Path (Split-Path $trackedOutput -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($trackedOutput, "tracked generated output`n")
+        [void](Invoke-Git -Project $fixture.Project -Arguments @("add", "dist/tracked-output.txt"))
+        [void](Invoke-Git -Project $fixture.Project -Arguments @("commit", "-m", "track generated fixture"))
+
+        $rejected = Invoke-RepositoryScript -Name "clean-generated.ps1" -Arguments @(
+            "--project",
+            $fixture.Project
+        )
+
+        Assert-True -Condition ($rejected.ExitCode -ne 0) -Message "Tracked generated output should have blocked cleanup."
+        Assert-Contains -Text $rejected.Combined -ExpectedSubstring "contains tracked files" -Message "Tracked-file protection was not reported."
+        Assert-True -Condition (Test-Path -LiteralPath $trackedOutput) -Message "Rejected cleanup still deleted tracked output."
+
+        $forced = Invoke-RepositoryScript -Name "clean-generated.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--force"
+        )
+
+        Assert-Equal -Expected 0 -Actual $forced.ExitCode -Message $forced.Combined
+        Assert-False -Condition (Test-Path -LiteralPath (Join-Path $fixture.Project "dist")) -Message "Forced cleanup did not remove the selected tracked target."
     }
     finally {
         Remove-Item -LiteralPath $fixture.Container -Recurse -Force

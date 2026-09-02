@@ -8,12 +8,14 @@ Every command supports `-h` / `--help`.
 
 ## Commands
 
-| Script                | Purpose                                                  | Example                                                |
-| --------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
-| `apply-changes.ps1`   | Apply a changed-files ZIP safely.                        | `.\scripts\apply-changes.ps1 --dry-run`                |
-| `package-changes.ps1` | Package current Git changes.                             | `.\scripts\package-changes.ps1 --name "phase-0.1.0.4"` |
-| `review-changes.ps1`  | Summarize working-tree changes.                          | `.\scripts\review-changes.ps1 --files`                 |
-| `restore-changes.ps1` | Restore overwritten/deleted paths from an import backup. | `.\scripts\restore-changes.ps1 --dry-run`              |
+| Script                | Purpose                                                     | Example                                                |
+| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| `apply-changes.ps1`   | Apply a changed-files ZIP safely.                           | `.\scripts\apply-changes.ps1 --dry-run`                |
+| `package-changes.ps1` | Package current Git changes.                                | `.\scripts\package-changes.ps1 --name "phase-0.1.0.4"` |
+| `review-changes.ps1`  | Summarize working-tree changes.                             | `.\scripts\review-changes.ps1 --files`                 |
+| `restore-changes.ps1` | Restore overwritten/deleted paths from an import backup.    | `.\scripts\restore-changes.ps1 --dry-run`              |
+| `clean-generated.ps1` | Remove generated frontend output and caches safely.         | `.\scripts\clean-generated.ps1 --dry-run`              |
+| `zip-project.ps1`     | Create `heracles(yyMMddHHmm).zip` using `.zipignore`.       | `.\scripts\zip-project.ps1`                            |
 
 ## Common flags
 
@@ -109,10 +111,57 @@ The review summarizes statuses and areas, then flags deletions, source-without-t
 
 Without `--backup`, the newest Heracles import backup for the project is selected. Restore reinstates only paths that existed before an import and were therefore backed up. Files newly added by an import are not automatically removed.
 
+## `clean-generated.ps1`
+
+```text
+-p, --project <path>
+--deps
+--all
+-n, --dry-run
+-f, --force
+-h, --help
+```
+
+The default cleanup targets only disposable frontend output and caches owned by the current Heracles toolchain:
+
+```text
+dist/
+coverage/
+.eslintcache
+.vite/
+node_modules/.vite/
+node_modules/.cache/
+node_modules/.tmp/
+```
+
+`node_modules/` itself is preserved unless `--deps` or `--all` is supplied. Before removing any selected target, the script asks Git whether tracked files exist under that path and refuses the cleanup unless `--force` is explicitly supplied.
+
+Use dry-run before destructive cleanup when you want to review the selected paths and approximate size:
+
+```powershell
+.\scripts\clean-generated.ps1 --dry-run
+.\scripts\clean-generated.ps1 --all --dry-run
+```
+
+## `zip-project.ps1`
+
+The full-project ZIP command is intentionally zero-config. It derives the project slug from the repository directory, timestamps the archive with `yyMMddHHmm`, writes it next to the repository, and uses `.zipignore` as the packaging contract.
+
+For a repository directory named `heracles`, output is:
+
+```text
+heracles(yyMMddHHmm).zip
+```
+
+The `.zipignore` policy keeps agent-useful local specification, planning, and development-script context available while excluding dependencies, generated builds, caches, scratch content, generated ChatGPT bundles, logs, nested ZIPs, and `.git`.
+
+```powershell
+.\scripts\zip-project.ps1
+```
 
 ## Tests
 
-The disposable-repository safety suite runs the scripts against temporary Git repositories:
+The disposable-repository safety suite runs the scripts against temporary Git repositories and also validates full-project ZIP and cleanup behavior:
 
 ```powershell
 npm run test:scripts
@@ -123,6 +172,10 @@ The repository `check` command includes this suite after the frontend tests.
 ## npm aliases
 
 ```powershell
+npm run zip
+npm run clean
+npm run clean -- --dry-run
+npm run clean:all -- --dry-run
 npm run changes:peek
 npm run changes:apply
 npm run changes:apply:force
