@@ -1,0 +1,134 @@
+# Project Scripts
+
+Run from the project root with PowerShell 7.
+
+Public flags use Git-style `--kebab-case`. Heracles is a new project, so there are no legacy wrapper names or PowerShell-style compatibility aliases.
+
+Every command supports `-h` / `--help`.
+
+## Commands
+
+| Script                | Purpose                                                  | Example                                                |
+| --------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| `apply-changes.ps1`   | Apply a changed-files ZIP safely.                        | `.\scripts\apply-changes.ps1 --dry-run`                |
+| `package-changes.ps1` | Package current Git changes.                             | `.\scripts\package-changes.ps1 --name "phase-0.1.0.4"` |
+| `review-changes.ps1`  | Summarize working-tree changes.                          | `.\scripts\review-changes.ps1 --files`                 |
+| `restore-changes.ps1` | Restore overwritten/deleted paths from an import backup. | `.\scripts\restore-changes.ps1 --dry-run`              |
+
+## Common flags
+
+Use the same long names when a command exposes the same concept:
+
+```text
+--project <path>
+--output <path>
+--dry-run
+--force
+--help
+```
+
+Short aliases are command-specific. `-p`, `-o`, `-f`, and `-h` keep their obvious meanings where exposed; `-n` is `--dry-run` on previewable commands but `--name` on `package-changes.ps1`.
+
+## `apply-changes.ps1`
+
+```text
+--zip <path>
+-p, --project <path>
+--downloads <path>
+--pattern <glob>
+--strip-root
+-n, --dry-run
+--allow-dirty
+--no-backup
+--allow-directory-deletion
+-h, --help
+```
+
+Without `--zip`, the newest file matching `heracles*.zip` in Downloads is selected by modification time. Browser duplicate names such as `heracles(1).zip` and `heracles(2).zip` are valid matches.
+
+Tracked working-tree changes are rejected by default. Use `--allow-dirty` only after reviewing the risk.
+
+Overwritten and deleted paths are backed up before mutation unless `--no-backup` is supplied. Backups live outside the repository under:
+
+```text
+%LOCALAPPDATA%\Heracles\ChangeImports\<project-name>\
+```
+
+A temporary-directory equivalent is used when `LOCALAPPDATA` is unavailable.
+
+The importer rejects absolute paths, parent traversal, `.git` targets, unsafe deletion-manifest entries, and directory deletions that are not both explicitly marked with `dir:` and enabled with `--allow-directory-deletion`.
+
+```powershell
+.\scripts\apply-changes.ps1 --dry-run
+.\scripts\apply-changes.ps1 --zip ..\heracles-phase-0.1.0.4-changed-files.zip
+```
+
+## `package-changes.ps1`
+
+```text
+-n, --name <slug>
+-p, --project <path>
+-o, --output <path>
+--tracked-only
+-f, --force
+-h, --help
+```
+
+Packaging is driven by Git state:
+
+- modified tracked files are copied;
+- tracked deletions are recorded in `.chatgpt-delete-manifest.txt`;
+- untracked non-ignored files are included by default;
+- ignored files are naturally excluded by `git ls-files --others --exclude-standard`;
+- `.git` content is never packaged.
+
+Use `--tracked-only` when untracked files must be excluded.
+
+```powershell
+.\scripts\package-changes.ps1 --name "phase-0.1.0.4"
+```
+
+## `review-changes.ps1`
+
+```text
+-p, --project <path>
+--files
+-h, --help
+```
+
+The review summarizes statuses and areas, then flags deletions, source-without-test changes, generated output, dependency metadata, workflow edits, large files, and Git whitespace errors.
+
+## `restore-changes.ps1`
+
+```text
+-p, --project <path>
+--backup <path>
+-n, --dry-run
+-h, --help
+```
+
+Without `--backup`, the newest Heracles import backup for the project is selected. Restore reinstates only paths that existed before an import and were therefore backed up. Files newly added by an import are not automatically removed.
+
+
+## Tests
+
+The disposable-repository safety suite runs the scripts against temporary Git repositories:
+
+```powershell
+npm run test:scripts
+```
+
+The repository `check` command includes this suite after the frontend tests.
+
+## npm aliases
+
+```powershell
+npm run changes:peek
+npm run changes:apply
+npm run changes:apply:force
+npm run changes:package -- --name "phase-0.1.0.4"
+npm run changes:restore
+npm run changes:review -- --files
+```
+
+Arguments after npm's `--` are forwarded to the PowerShell script.

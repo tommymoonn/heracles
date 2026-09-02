@@ -19,9 +19,16 @@
     "test": "vitest run",
     "test:summary": "vitest run --reporter=dot",
     "test:watch": "vitest",
-    "check": "npm run fmt && npm run lint && npm run typecheck && npm run test",
-    "check:summary": "npm run --silent fmt && npm run --silent lint && npm run --silent typecheck && npm run --silent test:summary",
-    "verify": "npm run check && npm run build"
+    "check": "npm run fmt && npm run lint && npm run typecheck && npm run test && npm run test:scripts",
+    "check:summary": "npm run --silent fmt && npm run --silent lint && npm run --silent typecheck && npm run --silent test:summary && npm run --silent test:scripts",
+    "verify": "npm run check && npm run build",
+    "changes:peek": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/apply-changes.ps1 --dry-run",
+    "changes:apply": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/apply-changes.ps1",
+    "changes:apply:force": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/apply-changes.ps1 --allow-dirty",
+    "changes:package": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-changes.ps1",
+    "changes:restore": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/restore-changes.ps1",
+    "changes:review": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/review-changes.ps1",
+    "test:scripts": "pwsh -NoProfile -ExecutionPolicy Bypass -File tests/repository-scripts.ps1"
   },
   "dependencies": {
     "react": "19.2.8",

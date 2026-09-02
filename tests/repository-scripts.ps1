@@ -1,0 +1,626 @@
+#requires -Version 7.0
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$ScriptsRoot = Join-Path $RepositoryRoot "scripts"
+$PowerShellExecutable = (Get-Process -Id $PID).Path
+$script:FailureCount = 0
+
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+function Assert-True {
+    param(
+        [Parameter(Mandatory)]
+        [bool]$Condition,
+
+        [Parameter(Mandatory)]
+        [string]$Message
+    )
+
+    if (-not $Condition) {
+        throw $Message
+    }
+}
+
+function Assert-False {
+    param(
+        [Parameter(Mandatory)]
+        [bool]$Condition,
+
+        [Parameter(Mandatory)]
+        [string]$Message
+    )
+
+    if ($Condition) {
+        throw $Message
+    }
+}
+
+function Assert-Equal {
+    param(
+        [Parameter(Mandatory)]
+        [AllowNull()]
+        [object]$Expected,
+
+        [Parameter(Mandatory)]
+        [AllowNull()]
+        [object]$Actual,
+
+        [Parameter(Mandatory)]
+        [string]$Message
+    )
+
+    if ($Expected -ne $Actual) {
+        throw "$Message`nExpected: $Expected`nActual:   $Actual"
+    }
+}
+
+function Assert-Contains {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Text,
+
+        [Parameter(Mandatory)]
+        [string]$ExpectedSubstring,
+
+        [Parameter(Mandatory)]
+        [string]$Message
+    )
+
+    if (-not $Text.Contains($ExpectedSubstring, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "$Message`nExpected substring: $ExpectedSubstring`nText:`n$Text"
+    }
+}
+
+function Invoke-Process {
+    param(
+        [Parameter(Mandatory)]
+        [string]$FileName,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Arguments,
+
+        [string]$WorkingDirectory,
+
+        [hashtable]$Environment = @{}
+    )
+
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $FileName
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+
+    if ($WorkingDirectory) {
+        $startInfo.WorkingDirectory = $WorkingDirectory
+    }
+
+    foreach ($argument in $Arguments) {
+        [void]$startInfo.ArgumentList.Add($argument)
+    }
+
+    foreach ($entry in $Environment.GetEnumerator()) {
+        $startInfo.Environment[[string]$entry.Key] = [string]$entry.Value
+    }
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
+
+    if (-not $process.Start()) {
+        throw "Unable to start process: $FileName"
+    }
+
+    $stdout = $process.StandardOutput.ReadToEnd()
+    $stderr = $process.StandardError.ReadToEnd()
+    $process.WaitForExit()
+
+    return [pscustomobject]@{
+        ExitCode = $process.ExitCode
+        StdOut = $stdout
+        StdErr = $stderr
+        Combined = "$stdout`n$stderr"
+    }
+}
+
+function Invoke-Git {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Project,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Arguments
+    )
+
+    $result = Invoke-Process -FileName "git" -Arguments $Arguments -WorkingDirectory $Project
+    if ($result.ExitCode -ne 0) {
+        throw "Git failed: git $($Arguments -join ' ')`n$($result.Combined)"
+    }
+
+    return $result
+}
+
+function Invoke-RepositoryScript {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Arguments,
+
+        [hashtable]$Environment = @{}
+    )
+
+    $processArguments = @(
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        (Join-Path $ScriptsRoot $Name)
+    ) + $Arguments
+
+    return Invoke-Process -FileName $PowerShellExecutable -Arguments $processArguments -WorkingDirectory $RepositoryRoot -Environment $Environment
+}
+
+function New-FixtureRepository {
+    $container = Join-Path ([System.IO.Path]::GetTempPath()) ("heracles-script-test-" + [Guid]::NewGuid().ToString("N"))
+    $project = Join-Path $container "heracles"
+
+    New-Item -ItemType Directory -Path $project -Force | Out-Null
+    [void](Invoke-Git -Project $project -Arguments @("init"))
+    [void](Invoke-Git -Project $project -Arguments @("config", "user.email", "tests@example.invalid"))
+    [void](Invoke-Git -Project $project -Arguments @("config", "user.name", "Heracles Tests"))
+
+    [System.IO.File]::WriteAllText((Join-Path $project ".gitignore"), ".scratch/`n")
+    [System.IO.File]::WriteAllText((Join-Path $project "tracked.txt"), "original`n")
+    [System.IO.File]::WriteAllText((Join-Path $project "delete.txt"), "delete-original`n")
+
+    [void](Invoke-Git -Project $project -Arguments @("add", "."))
+    [void](Invoke-Git -Project $project -Arguments @("commit", "-m", "fixture baseline"))
+
+    return [pscustomobject]@{
+        Container = $container
+        Project = $project
+    }
+}
+
+function New-ZipFromEntries {
+    param(
+        [Parameter(Mandatory)]
+        [hashtable]$Entries,
+
+        [Parameter(Mandatory)]
+        [string]$ZipPath
+    )
+
+    $source = Join-Path ([System.IO.Path]::GetTempPath()) ("heracles-zip-source-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $source -Force | Out-Null
+
+    try {
+        foreach ($entry in $Entries.GetEnumerator()) {
+            $target = Join-Path $source ([string]$entry.Key)
+            $parent = Split-Path $target -Parent
+            New-Item -ItemType Directory -Path $parent -Force | Out-Null
+            [System.IO.File]::WriteAllText($target, [string]$entry.Value)
+        }
+
+        if (Test-Path -LiteralPath $ZipPath) {
+            Remove-Item -LiteralPath $ZipPath -Force
+        }
+
+        [System.IO.Compression.ZipFile]::CreateFromDirectory($source, $ZipPath)
+    }
+    finally {
+        Remove-Item -LiteralPath $source -Recurse -Force
+    }
+}
+
+function New-MaliciousZip {
+    param(
+        [Parameter(Mandatory)]
+        [string]$ZipPath,
+
+        [Parameter(Mandatory)]
+        [string]$EntryName
+    )
+
+    $stream = [System.IO.File]::Open($ZipPath, [System.IO.FileMode]::Create)
+
+    try {
+        $archive = [System.IO.Compression.ZipArchive]::new(
+            $stream,
+            [System.IO.Compression.ZipArchiveMode]::Create,
+            $false
+        )
+
+        try {
+            $entry = $archive.CreateEntry($EntryName)
+            $writer = [System.IO.StreamWriter]::new($entry.Open())
+
+            try {
+                $writer.Write("malicious")
+            }
+            finally {
+                $writer.Dispose()
+            }
+        }
+        finally {
+            $archive.Dispose()
+        }
+    }
+    finally {
+        $stream.Dispose()
+    }
+}
+
+function Get-ZipEntries {
+    param(
+        [Parameter(Mandatory)]
+        [string]$ZipPath
+    )
+
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+
+    try {
+        return @($archive.Entries | ForEach-Object { $_.FullName })
+    }
+    finally {
+        $archive.Dispose()
+    }
+}
+
+function Get-ZipEntryText {
+    param(
+        [Parameter(Mandatory)]
+        [string]$ZipPath,
+
+        [Parameter(Mandatory)]
+        [string]$EntryName
+    )
+
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+
+    try {
+        $entry = $archive.GetEntry($EntryName)
+        if ($null -eq $entry) {
+            throw "ZIP entry not found: $EntryName"
+        }
+
+        $reader = [System.IO.StreamReader]::new($entry.Open())
+        try {
+            return $reader.ReadToEnd()
+        }
+        finally {
+            $reader.Dispose()
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
+}
+
+function Invoke-TestCase {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name,
+
+        [Parameter(Mandatory)]
+        [scriptblock]$Body
+    )
+
+    try {
+        & $Body
+        Write-Host "PASS $Name"
+    }
+    catch {
+        $script:FailureCount++
+        Write-Host "FAIL $Name"
+        Write-Host $_
+    }
+}
+
+Invoke-TestCase "canonical script entry points only" {
+    foreach ($required in @(
+        "Cli.Common.ps1",
+        "apply-changes.ps1",
+        "package-changes.ps1",
+        "restore-changes.ps1",
+        "review-changes.ps1",
+        "README.md"
+    )) {
+        Assert-True -Condition (Test-Path -LiteralPath (Join-Path $ScriptsRoot $required) -PathType Leaf) -Message "Missing script file: $required"
+    }
+
+    foreach ($legacy in @(
+        "apply-chatgpt-zip.ps1",
+        "package-changed-files.ps1",
+        "restore-chatgpt-import.ps1"
+    )) {
+        Assert-False -Condition (Test-Path -LiteralPath (Join-Path $ScriptsRoot $legacy)) -Message "Legacy wrapper must not exist: $legacy"
+    }
+}
+
+Invoke-TestCase "package includes tracked untracked and deletion manifest but not ignored work" {
+    $fixture = New-FixtureRepository
+
+    try {
+        [System.IO.File]::WriteAllText((Join-Path $fixture.Project "tracked.txt"), "modified`n")
+        Remove-Item -LiteralPath (Join-Path $fixture.Project "delete.txt") -Force
+        [System.IO.File]::WriteAllText((Join-Path $fixture.Project "untracked.txt"), "new`n")
+        New-Item -ItemType Directory -Path (Join-Path $fixture.Project ".scratch") | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path (Join-Path $fixture.Project ".scratch") "ignored.txt"), "ignored`n")
+
+        $output = Join-Path $fixture.Container "heracles-phase-changed-files.zip"
+        $result = Invoke-RepositoryScript -Name "package-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--output",
+            $output
+        )
+
+        Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
+
+        $entries = @(Get-ZipEntries -ZipPath $output)
+        Assert-True -Condition ($entries -contains "tracked.txt") -Message "Modified tracked file was not packaged."
+        Assert-True -Condition ($entries -contains "untracked.txt") -Message "Untracked non-ignored file was not packaged."
+        Assert-True -Condition ($entries -contains ".chatgpt-delete-manifest.txt") -Message "Deletion manifest was not packaged."
+        Assert-False -Condition (@($entries | Where-Object { $_ -match '(^|/)\.git(/|$)' }).Count -gt 0) -Message ".git content leaked into package."
+        Assert-False -Condition (@($entries | Where-Object { $_ -match '(^|/)\.scratch(/|$)' }).Count -gt 0) -Message "Ignored local work leaked into package."
+
+        $manifest = Get-ZipEntryText -ZipPath $output -EntryName ".chatgpt-delete-manifest.txt"
+        Assert-Contains -Text $manifest -ExpectedSubstring "delete.txt" -Message "Tracked deletion was not represented."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "newest Heracles ZIP uses modification time and dry run changes nothing" {
+    $fixture = New-FixtureRepository
+
+    try {
+        $downloads = Join-Path $fixture.Container "Downloads"
+        New-Item -ItemType Directory -Path $downloads | Out-Null
+
+        $older = Join-Path $downloads "heracles-phase.zip"
+        $newer = Join-Path $downloads "heracles-phase (2).zip"
+        New-ZipFromEntries -Entries @{ "selected.txt" = "older`n" } -ZipPath $older
+        New-ZipFromEntries -Entries @{ "selected.txt" = "newer`n" } -ZipPath $newer
+
+        [System.IO.File]::SetLastWriteTimeUtc($older, [DateTime]::UtcNow.AddMinutes(-2))
+        [System.IO.File]::SetLastWriteTimeUtc($newer, [DateTime]::UtcNow.AddSeconds(-10))
+
+        $result = Invoke-RepositoryScript -Name "apply-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--downloads",
+            $downloads,
+            "--dry-run"
+        )
+
+        Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
+        Assert-Contains -Text $result.StdOut -ExpectedSubstring $newer -Message "Newest browser-duplicate ZIP was not selected."
+        Assert-False -Condition (Test-Path -LiteralPath (Join-Path $fixture.Project "selected.txt")) -Message "Dry run modified the project."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "apply rejects dirty tracked tree" {
+    $fixture = New-FixtureRepository
+
+    try {
+        [System.IO.File]::WriteAllText((Join-Path $fixture.Project "tracked.txt"), "dirty`n")
+        $zip = Join-Path $fixture.Container "heracles-change.zip"
+        New-ZipFromEntries -Entries @{ "new.txt" = "new`n" } -ZipPath $zip
+
+        $result = Invoke-RepositoryScript -Name "apply-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--zip",
+            $zip
+        )
+
+        Assert-True -Condition ($result.ExitCode -ne 0) -Message "Dirty tracked tree should have been rejected."
+        Assert-Contains -Text $result.Combined -ExpectedSubstring "working tree is not clean" -Message "Dirty-tree rejection was not reported."
+        Assert-False -Condition (Test-Path -LiteralPath (Join-Path $fixture.Project "new.txt")) -Message "Rejected apply still mutated the project."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "apply backup can be restored by newest backup selection" {
+    $fixture = New-FixtureRepository
+
+    try {
+        $zip = Join-Path $fixture.Container "heracles-change.zip"
+        New-ZipFromEntries -Entries @{
+            "tracked.txt" = "replacement`n"
+            ".chatgpt-delete-manifest.txt" = "delete.txt`n"
+        } -ZipPath $zip
+
+        $localAppData = Join-Path $fixture.Container "local-app-data"
+        $environment = @{ LOCALAPPDATA = $localAppData }
+
+        $apply = Invoke-RepositoryScript -Name "apply-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--zip",
+            $zip
+        ) -Environment $environment
+
+        Assert-Equal -Expected 0 -Actual $apply.ExitCode -Message $apply.Combined
+        Assert-Equal -Expected "replacement`n" -Actual ([System.IO.File]::ReadAllText((Join-Path $fixture.Project "tracked.txt"))) -Message "Tracked file was not replaced."
+        Assert-False -Condition (Test-Path -LiteralPath (Join-Path $fixture.Project "delete.txt")) -Message "Deletion manifest was not applied."
+
+        $backupBase = Join-Path (Join-Path (Join-Path $localAppData "Heracles") "ChangeImports") "heracles"
+        $backups = @(Get-ChildItem -LiteralPath $backupBase -Directory)
+        Assert-Equal -Expected 1 -Actual $backups.Count -Message "Expected one import backup."
+
+        $backup = $backups[0].FullName
+        Assert-Equal -Expected "original`n" -Actual ([System.IO.File]::ReadAllText((Join-Path $backup "tracked.txt"))) -Message "Overwritten file backup is wrong."
+        Assert-Equal -Expected "delete-original`n" -Actual ([System.IO.File]::ReadAllText((Join-Path $backup "delete.txt"))) -Message "Deleted file backup is wrong."
+
+        $fakeOlder = Join-Path $backupBase "99999999-235959-999"
+        New-Item -ItemType Directory -Path $fakeOlder | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $fakeOlder "tracked.txt"), "wrong-backup`n")
+        [System.IO.Directory]::SetLastWriteTimeUtc($fakeOlder, [DateTime]::UtcNow.AddHours(-1))
+
+        [System.IO.File]::WriteAllText((Join-Path $fixture.Project "tracked.txt"), "after-import-edit`n")
+        $restore = Invoke-RepositoryScript -Name "restore-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project
+        ) -Environment $environment
+
+        Assert-Equal -Expected 0 -Actual $restore.ExitCode -Message $restore.Combined
+        Assert-Equal -Expected "original`n" -Actual ([System.IO.File]::ReadAllText((Join-Path $fixture.Project "tracked.txt"))) -Message "Newest backup was not restored."
+        Assert-Equal -Expected "delete-original`n" -Actual ([System.IO.File]::ReadAllText((Join-Path $fixture.Project "delete.txt"))) -Message "Deleted file was not restored."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "restore supports explicit backup" {
+    $fixture = New-FixtureRepository
+
+    try {
+        $backup = Join-Path $fixture.Container "explicit-backup"
+        New-Item -ItemType Directory -Path $backup | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $backup "tracked.txt"), "explicit`n")
+        [System.IO.File]::WriteAllText((Join-Path $fixture.Project "tracked.txt"), "changed`n")
+
+        $result = Invoke-RepositoryScript -Name "restore-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--backup",
+            $backup
+        )
+
+        Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
+        Assert-Equal -Expected "explicit`n" -Actual ([System.IO.File]::ReadAllText((Join-Path $fixture.Project "tracked.txt"))) -Message "Explicit backup was not restored."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "apply no-backup suppresses backup creation" {
+    $fixture = New-FixtureRepository
+
+    try {
+        $zip = Join-Path $fixture.Container "heracles-no-backup.zip"
+        New-ZipFromEntries -Entries @{ "tracked.txt" = "replacement`n" } -ZipPath $zip
+
+        $localAppData = Join-Path $fixture.Container "local-app-data"
+        $result = Invoke-RepositoryScript -Name "apply-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--zip",
+            $zip,
+            "--no-backup"
+        ) -Environment @{ LOCALAPPDATA = $localAppData }
+
+        Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
+        Assert-Equal -Expected "replacement`n" -Actual ([System.IO.File]::ReadAllText((Join-Path $fixture.Project "tracked.txt"))) -Message "Apply did not copy replacement."
+        Assert-False -Condition (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $localAppData "Heracles") "ChangeImports") "heracles")) -Message "--no-backup still created a backup."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "apply rejects archive traversal before extraction" {
+    $fixture = New-FixtureRepository
+
+    try {
+        $zip = Join-Path $fixture.Container "heracles-malicious.zip"
+        New-MaliciousZip -ZipPath $zip -EntryName "../outside.txt"
+
+        $result = Invoke-RepositoryScript -Name "apply-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--zip",
+            $zip
+        )
+
+        Assert-True -Condition ($result.ExitCode -ne 0) -Message "Traversal archive should have been rejected."
+        Assert-Contains -Text $result.Combined -ExpectedSubstring "Unsafe archive entry" -Message "Traversal rejection was not reported."
+        Assert-False -Condition (Test-Path -LiteralPath (Join-Path $fixture.Container "outside.txt")) -Message "Traversal archive escaped the extraction root."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "restore refuses .git backup content" {
+    $fixture = New-FixtureRepository
+
+    try {
+        $backup = Join-Path $fixture.Container "unsafe-backup"
+        $unsafeGit = Join-Path $backup ".git"
+        New-Item -ItemType Directory -Path $unsafeGit -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $unsafeGit "config"), "unsafe`n")
+
+        $gitConfigPath = Join-Path (Join-Path $fixture.Project ".git") "config"
+        $before = [System.IO.File]::ReadAllText($gitConfigPath)
+
+        $result = Invoke-RepositoryScript -Name "restore-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--backup",
+            $backup
+        )
+
+        Assert-True -Condition ($result.ExitCode -ne 0) -Message "Unsafe .git backup should have been rejected."
+        Assert-Contains -Text $result.Combined -ExpectedSubstring "Unsafe project-relative path" -Message "Unsafe backup rejection was not reported."
+        Assert-Equal -Expected $before -Actual ([System.IO.File]::ReadAllText($gitConfigPath)) -Message ".git content was modified by restore."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "apply rejects unsafe .git deletion manifest target" {
+    $fixture = New-FixtureRepository
+
+    try {
+        $zip = Join-Path $fixture.Container "heracles-malicious-delete.zip"
+        New-ZipFromEntries -Entries @{
+            ".chatgpt-delete-manifest.txt" = ".git/config`n"
+        } -ZipPath $zip
+
+        $gitConfigPath = Join-Path (Join-Path $fixture.Project ".git") "config"
+        $before = [System.IO.File]::ReadAllText($gitConfigPath)
+
+        $result = Invoke-RepositoryScript -Name "apply-changes.ps1" -Arguments @(
+            "--project",
+            $fixture.Project,
+            "--zip",
+            $zip
+        )
+
+        Assert-True -Condition ($result.ExitCode -ne 0) -Message "Unsafe deletion target should have been rejected."
+        Assert-Contains -Text $result.Combined -ExpectedSubstring "Unsafe project-relative path" -Message "Unsafe deletion rejection was not reported."
+        Assert-Equal -Expected $before -Actual ([System.IO.File]::ReadAllText($gitConfigPath)) -Message ".git content was modified."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+if ($script:FailureCount -gt 0) {
+    Write-Host ""
+    Write-Host "$script:FailureCount repository script test(s) failed."
+    exit 1
+}
+
+Write-Host ""
+Write-Host "All repository script tests passed."
