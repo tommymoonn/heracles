@@ -302,3 +302,38 @@ describe('WorkoutStorage', () => {
     ).resolves.toEqual(original)
   })
 })
+
+describe('WorkoutStorage active/completed move', () => {
+  it('atomically saves a completed session and clears the active workout', async () => {
+    const driver = new MemoryWorkoutStorageDriver()
+    const storage = new WorkoutStorage(driver)
+    const active = activeWorkout()
+    const completed = completedWorkout(1_000, 4_000, active.previous.session.id)
+
+    await storage.saveActiveWorkout(active)
+    await storage.saveCompletedSessionAndClearActiveWorkout(completed)
+
+    await expect(storage.loadActiveWorkout()).resolves.toBeNull()
+    await expect(
+      storage.loadCompletedSession(completed.session.id),
+    ).resolves.toEqual(completed)
+  })
+
+  it('rolls back both stores when the atomic completed-session move fails', async () => {
+    const driver = new MemoryWorkoutStorageDriver()
+    const storage = new WorkoutStorage(driver)
+    const active = activeWorkout()
+    const completed = completedWorkout(1_000, 4_000, active.previous.session.id)
+
+    await storage.saveActiveWorkout(active)
+    driver.failNextCommit = true
+
+    await expect(
+      storage.saveCompletedSessionAndClearActiveWorkout(completed),
+    ).rejects.toThrow('fixture transaction failure')
+    await expect(storage.loadActiveWorkout()).resolves.toEqual(active)
+    await expect(
+      storage.loadCompletedSession(completed.session.id),
+    ).resolves.toBeNull()
+  })
+})

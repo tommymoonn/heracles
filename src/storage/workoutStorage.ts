@@ -14,6 +14,8 @@ import {
 import type { CompletedWorkoutState } from '../features/workout/model/workoutState'
 import { PersistedDataError } from './storageErrors'
 
+export type { ActiveWorkoutState } from './workoutSerialization'
+
 const ACTIVE_WORKOUT_KEY = 'active'
 
 function deserializeCompletedSessionForKey(key: unknown, value: unknown) {
@@ -111,6 +113,24 @@ export class WorkoutStorage {
           state.session.id,
           serialized,
         )
+      },
+    )
+  }
+
+  async saveCompletedSessionAndClearActiveWorkout(
+    state: CompletedWorkoutState,
+  ) {
+    const serialized = serializeCompletedSession(state)
+    await this.driver.transaction(
+      [ACTIVE_WORKOUT_STORE, COMPLETED_SESSIONS_STORE],
+      'readwrite',
+      async (transaction) => {
+        await transaction.put(
+          COMPLETED_SESSIONS_STORE,
+          state.session.id,
+          serialized,
+        )
+        await transaction.delete(ACTIVE_WORKOUT_STORE, ACTIVE_WORKOUT_KEY)
       },
     )
   }
