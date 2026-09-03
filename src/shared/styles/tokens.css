@@ -29,7 +29,7 @@
   --color-text: #22251e;
   --color-text-muted: #5b6054;
   --color-line: #aaa28e;
-  --color-control-line: #777666;
+  --color-control-line: #7c7564;
   --color-utility: #4a5a34;
   --color-utility-label: #586344;
   --color-signal: #e8662c;
@@ -38,7 +38,7 @@
   --color-signal-text: #201c16;
   --color-utility-text: #f4f0e3;
   --color-backdrop: rgb(34 37 30 / 38%);
-  --surface-inset-highlight: rgb(255 255 255 / 14%);
+  --surface-inset-highlight: rgb(255 255 255 / 18%);
 
   /* Shape */
   --radius-xs: 4px;
@@ -75,58 +75,11 @@
 }
 
 /*
- * Field Instrument dark baseline. The exact companion palette remains subject to
- * later visual review; the semantic roles are established here so primitives do
- * not couple themselves to light-only values.
+ * Dark Field Instrument is intentionally deferred. Semantic component tokens
+ * remain theme-agnostic so the approved dark palette can be introduced later
+ * without changing component contracts. Until then, every theme preference
+ * resolves to the approved light baseline.
  */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --color-canvas: #1b1d18;
-  --color-surface: #25271f;
-  --color-surface-subtle: #303329;
-  --color-surface-hover: #393c31;
-  --color-surface-pressed: #434738;
-  --color-text: #f0ecde;
-  --color-text-muted: #b9baa9;
-  --color-line: #656858;
-  --color-control-line: #8b8f79;
-  --color-utility: #9baa75;
-  --color-utility-label: #b4bf91;
-  --color-signal: #ed7138;
-  --color-signal-hover: #f07b45;
-  --color-signal-pressed: #d9612d;
-  --color-signal-text: #211b16;
-  --color-utility-text: #171a13;
-  --color-backdrop: rgb(0 0 0 / 58%);
-  --surface-inset-highlight: rgb(255 255 255 / 5%);
-  --focus-color: #d7dfbe;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]),
-  :root[data-theme='system'] {
-    color-scheme: dark;
-    --color-canvas: #1b1d18;
-    --color-surface: #25271f;
-    --color-surface-subtle: #303329;
-    --color-surface-hover: #393c31;
-    --color-surface-pressed: #434738;
-    --color-text: #f0ecde;
-    --color-text-muted: #b9baa9;
-    --color-line: #656858;
-    --color-control-line: #8b8f79;
-    --color-utility: #9baa75;
-    --color-utility-label: #b4bf91;
-    --color-signal: #ed7138;
-    --color-signal-hover: #f07b45;
-    --color-signal-pressed: #d9612d;
-    --color-signal-text: #211b16;
-    --color-utility-text: #171a13;
-    --color-backdrop: rgb(0 0 0 / 58%);
-    --surface-inset-highlight: rgb(255 255 255 / 5%);
-    --focus-color: #d7dfbe;
-  }
-}
 
 @media (max-width: 700px) {
   :root {

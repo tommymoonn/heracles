@@ -133,7 +133,7 @@ describe('persisted workout pause-history invariants', () => {
     session.accumulatedPauseMs = 3_000
     session.liveEventFloorAtMs = 7_000
     firstSet.activeElapsedAtCompletionMs = 1_000
-    firstSet.actualRestMs = 2_000
+    firstSet.restIntervalMs = 2_000
     secondSet.activeElapsedAtCompletionMs = 3_000
     rest.startedAtMs = 7_000
 

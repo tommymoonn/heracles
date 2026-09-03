@@ -105,7 +105,7 @@ describe('workout suspension event ordering', () => {
       throw new Error('Expected resting workout')
     }
     expect(stale.session).toBe(sessionBefore)
-    expect(stale.session.sets[0]?.actualRestMs).toBeNull()
+    expect(stale.session.sets[0]?.restIntervalMs).toBeNull()
   })
 
   it('rejects stale rest-target events from before Resume for resting and overtime states', () => {

@@ -144,7 +144,7 @@ describe('WorkoutTimer', () => {
         restTargetMs: 90_000,
       })
     })
-    expect(await screen.findByText(/resting/i)).toBeInTheDocument()
+    expect(await screen.findByText(/^rest · set 1$/i)).toBeInTheDocument()
   })
 
   it('wires secondary Finish through the supported finishing transition', async () => {
@@ -164,24 +164,17 @@ describe('WorkoutTimer', () => {
     })
   })
 
-  it('exposes secondary discard through the workout overflow', async () => {
+  it('does not expose discard before the safe destructive flow exists', () => {
     const controller = createController(activeAt())
     const runtime = new WorkoutRuntime(controller, { now: () => 21_000 })
 
     render(<WorkoutTimer now={() => 21_000} runtime={runtime} />)
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More workout actions' }),
-    )
-
-    const discard = screen.getByRole('button', { name: 'Discard workout' })
-    expect(discard).toBeInTheDocument()
-    fireEvent.click(discard)
-
+    expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
     expect(
-      await screen.findByRole('button', { name: 'Start workout' }),
-    ).toBeInTheDocument()
-    expect(controller.dispatch).toHaveBeenCalledWith({
+      screen.queryByRole('button', { name: 'More workout actions' }),
+    ).toBeNull()
+    expect(controller.dispatch).not.toHaveBeenCalledWith({
       type: 'workoutDiscarded',
     })
   })

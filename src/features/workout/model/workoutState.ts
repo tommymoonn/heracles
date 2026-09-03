@@ -6,7 +6,7 @@ export type WorkoutSetTiming = Readonly<{
   completedAtMs: number
   activeElapsedAtCompletionMs: number
   restTargetMs: number
-  actualRestMs: number | null
+  restIntervalMs: number | null
 }>
 
 export type WorkoutSessionTiming = Readonly<{
@@ -139,7 +139,7 @@ function advanceLiveEventFloor(
   }
 }
 
-function closeRest(
+function closeRestInterval(
   session: WorkoutSessionTiming,
   rest: RestPeriodTiming,
   atMs: number,
@@ -149,8 +149,8 @@ function closeRest(
     return session
   }
 
-  const actualRestMs = Math.max(0, atMs - rest.startedAtMs)
-  const updatedLastSet: WorkoutSetTiming = { ...lastSet, actualRestMs }
+  const restIntervalMs = Math.max(0, atMs - rest.startedAtMs)
+  const updatedLastSet: WorkoutSetTiming = { ...lastSet, restIntervalMs }
 
   return {
     ...session,
@@ -163,7 +163,7 @@ function closeOpenRest(state: LiveWorkoutState, atMs: number) {
     return state.session
   }
 
-  return closeRest(state.session, state.rest, atMs)
+  return closeRestInterval(state.session, state.rest, atMs)
 }
 
 function shiftLiveAfterSuspension(
@@ -237,7 +237,7 @@ export function transitionWorkout(
           event.atMs,
         ),
         restTargetMs: event.restTargetMs,
-        actualRestMs: null,
+        restIntervalMs: null,
       }
       const session: WorkoutSessionTiming = {
         ...sessionBeforeSet,

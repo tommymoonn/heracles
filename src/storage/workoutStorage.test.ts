@@ -272,7 +272,7 @@ describe('WorkoutStorage', () => {
               completedAtMs: 2_000,
               activeElapsedAtCompletionMs: 1_000,
               restTargetMs: 1_000,
-              actualRestMs: null,
+              restIntervalMs: null,
             },
           ],
         },

@@ -8,7 +8,11 @@ import {
 
 import { Button, IconButton } from '../../../shared/ui'
 import { createStableId } from '../../../shared/lib/stableId'
-import { type WorkoutEvent, type WorkoutState } from '../model/workoutState'
+import {
+  type LiveWorkoutState,
+  type WorkoutEvent,
+  type WorkoutState,
+} from '../model/workoutState'
 import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
 import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
 import './WorkoutTimer.css'
@@ -60,6 +64,15 @@ function isLiveState(state: WorkoutState) {
   )
 }
 
+function getLiveContextLabel(state: LiveWorkoutState) {
+  if (state.status === 'active-set') {
+    return `Set ${state.session.sets.length + 1}`
+  }
+
+  const owningSet = state.session.sets[state.session.sets.length - 1]
+  return owningSet ? `Rest · Set ${owningSet.setNumber}` : 'Rest'
+}
+
 export function WorkoutTimer({
   runtime,
   createId = createStableId,
@@ -77,7 +90,6 @@ export function WorkoutTimer({
   const [renderNowMs, setRenderNowMs] = useState(() => now())
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [overflowOpen, setOverflowOpen] = useState(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -107,7 +119,6 @@ export function WorkoutTimer({
       pendingRef.current = true
       setPending(true)
       setError(null)
-      setOverflowOpen(false)
 
       try {
         await runtime.dispatch(event)
@@ -132,35 +143,6 @@ export function WorkoutTimer({
   const restTiming = getRestTiming(state, renderNowMs)
   const setCount = getSessionSetCount(state)
   const upcomingSetNumber = setCount + 1
-
-  const overflow = state.status !== 'idle' && state.status !== 'completed' && (
-    <div className="timer-overflow">
-      <IconButton
-        aria-expanded={overflowOpen}
-        aria-controls={overflowOpen ? 'timer-overflow-panel' : undefined}
-        label="More workout actions"
-        onClick={() => setOverflowOpen((open) => !open)}
-      >
-        ⋯
-      </IconButton>
-      {overflowOpen ? (
-        <div
-          aria-label="Workout actions"
-          className="timer-overflow__menu"
-          id="timer-overflow-panel"
-        >
-          <button
-            className="timer-overflow__item"
-            disabled={pending}
-            onClick={() => void dispatch({ type: 'workoutDiscarded' })}
-            type="button"
-          >
-            Discard workout
-          </button>
-        </div>
-      ) : null}
-    </div>
-  )
 
   if (state.status === 'idle' || state.status === 'completed') {
     return (
@@ -199,28 +181,24 @@ export function WorkoutTimer({
   }
 
   if (state.status === 'paused') {
-    const pausedSetNumber = state.previous.session.sets.length + 1
+    const pausedContext = getLiveContextLabel(state.previous)
     return (
       <section
         aria-labelledby="timer-paused-title"
         className="timer-surface timer-surface--paused"
       >
         <div className="timer-surface__topline">
-          <p className="timer-surface__eyebrow">
-            Paused · Set {pausedSetNumber}
-          </p>
-          {overflow}
+          <p className="timer-surface__eyebrow">{pausedContext}</p>
         </div>
         <div className="timer-surface__state">
           <h1 id="timer-paused-title">Paused</h1>
-          <p className="timer-surface__elapsed">Workout {elapsed}</p>
           {restTiming ? (
             <p className="timer-surface__rest-frozen">
-              Rest {formatElapsed(restTiming.elapsedMs)} · Target{' '}
+              Rest interval {formatElapsed(restTiming.elapsedMs)} · Target{' '}
               {formatElapsed(restTiming.targetMs)}
             </p>
           ) : null}
-          <p className="timer-surface__message">Workout timing is frozen.</p>
+          <p className="timer-surface__elapsed">Workout {elapsed}</p>
         </div>
         <div className="timer-surface__actions">
           <Button
@@ -251,7 +229,6 @@ export function WorkoutTimer({
       >
         <div className="timer-surface__topline">
           <p className="timer-surface__eyebrow">Set {upcomingSetNumber}</p>
-          {overflow}
         </div>
         <div className="timer-surface__state">
           <h1 id="timer-active-title">Ready</h1>
@@ -310,7 +287,6 @@ export function WorkoutTimer({
       >
         <div className="timer-surface__topline">
           <p className="timer-surface__eyebrow">Finishing</p>
-          {overflow}
         </div>
         <div className="timer-surface__state">
           <h1 id="timer-finishing-title">Finish workout</h1>
@@ -359,26 +335,20 @@ export function WorkoutTimer({
       className={`timer-surface timer-surface--rest${overtime ? ' timer-surface--overtime' : ''}`}
     >
       <div className="timer-surface__topline">
-        <p className="timer-surface__eyebrow">
-          {overtime ? 'Overtime' : 'Resting'}
-        </p>
-        <div className="timer-surface__top-actions">
-          {overtime && runtime.isRestAlertDismissible() ? (
+        <p className="timer-surface__eyebrow">{getLiveContextLabel(state)}</p>
+        {overtime && runtime.isRestAlertDismissible() ? (
+          <div className="timer-surface__top-actions">
             <IconButton
               label="Dismiss rest alert"
               onClick={() => runtime.dismissRestAlert(currentSet.id)}
             >
               ×
             </IconButton>
-          ) : null}
-          {overflow}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="timer-surface__state timer-rest-state">
-        <p className="timer-rest-state__context">
-          Rest · Set {currentSet.setNumber}
-        </p>
         <h1 className="timer-rest-state__timer" id="timer-rest-title">
           {restDisplay}
         </h1>

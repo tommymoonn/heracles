@@ -106,7 +106,7 @@ describe('WorkoutTimer rest loop', () => {
     if (state.status !== 'resting') {
       throw new Error('Expected the next set to start another rest')
     }
-    expect(state.session.sets[0]?.actualRestMs).toBe(40_000)
+    expect(state.session.sets[0]?.restIntervalMs).toBe(40_000)
     expect(state.session.sets[0]?.restTargetMs).toBe(80_000)
   })
 
@@ -156,7 +156,9 @@ describe('WorkoutTimer rest loop', () => {
 
     expect(screen.getByRole('heading', { name: 'Paused' })).toBeInTheDocument()
     expect(alertService.stop).toHaveBeenCalled()
-    expect(screen.getByText(/rest 00:35 · target 00:30/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/rest interval 00:35 · target 00:30/i),
+    ).toBeInTheDocument()
 
     nowMs = 97_000
     fireEvent.click(screen.getByRole('button', { name: 'Resume workout' }))
@@ -164,7 +166,7 @@ describe('WorkoutTimer rest loop', () => {
     expect(screen.getByText('-00:05')).toBeInTheDocument()
   })
 
-  it('Complete next set stops the overtime alert and records actual rest immediately', async () => {
+  it('Complete next set stops the overtime alert and records rest interval immediately', async () => {
     let nowMs = 37_000
     const overtime = transitionWorkout(restingState(30_000), {
       type: 'restTargetReached',
@@ -196,7 +198,7 @@ describe('WorkoutTimer rest loop', () => {
     if (state.status !== 'resting') {
       throw new Error('Expected the next set to start a new rest')
     }
-    expect(state.session.sets[0]?.actualRestMs).toBe(38_000)
+    expect(state.session.sets[0]?.restIntervalMs).toBe(38_000)
   })
 
   it('explicit alert dismissal stops repetition without changing overtime workout state', () => {

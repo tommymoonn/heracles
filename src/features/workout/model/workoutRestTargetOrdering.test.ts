@@ -68,7 +68,7 @@ describe('rest-target live-event ordering', () => {
     expect(stale.session).toBe(sessionBefore)
     expect(stale.session.sets).toBe(setsBefore)
     expect(stale.session.sets[0]).toBe(firstSetBefore)
-    expect(stale.session.sets[0]?.actualRestMs).toBeNull()
+    expect(stale.session.sets[0]?.restIntervalMs).toBeNull()
   })
 
   it('rejects Pause and Finish timestamps older than an accepted rest-target transition', () => {
