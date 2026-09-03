@@ -1,6 +1,7 @@
 import { calculateActiveDurationMs } from './workoutTiming'
 
 export type WorkoutSetTiming = Readonly<{
+  id: string
   setNumber: number
   completedAtMs: number
   activeElapsedAtCompletionMs: number
@@ -9,6 +10,7 @@ export type WorkoutSetTiming = Readonly<{
 }>
 
 export type WorkoutSessionTiming = Readonly<{
+  id: string
   startedAtMs: number
   accumulatedPauseMs: number
   liveEventFloorAtMs: number
@@ -71,10 +73,11 @@ export type WorkoutState =
   | CompletedWorkoutState
 
 export type WorkoutEvent =
-  | Readonly<{ type: 'workoutStarted'; atMs: number }>
+  | Readonly<{ type: 'workoutStarted'; atMs: number; sessionId: string }>
   | Readonly<{
       type: 'setCompleted'
       atMs: number
+      setId: string
       restTargetMs: number
     }>
   | Readonly<{ type: 'restTargetReached'; atMs: number }>
@@ -101,6 +104,10 @@ function isTimestamp(value: number) {
 
 function isDuration(value: number) {
   return Number.isFinite(value) && value >= 0
+}
+
+function isIdentifier(value: unknown) {
+  return typeof value === 'string' && value.trim().length > 0
 }
 
 function getLastSet(session: WorkoutSessionTiming) {
@@ -188,13 +195,18 @@ export function transitionWorkout(
 ): WorkoutState {
   switch (event.type) {
     case 'workoutStarted':
-      if (state.status !== 'idle' || !isTimestamp(event.atMs)) {
+      if (
+        state.status !== 'idle' ||
+        !isTimestamp(event.atMs) ||
+        !isIdentifier(event.sessionId)
+      ) {
         return state
       }
 
       return {
         status: 'active-set',
         session: {
+          id: event.sessionId,
           startedAtMs: event.atMs,
           accumulatedPauseMs: 0,
           liveEventFloorAtMs: event.atMs,
@@ -206,6 +218,8 @@ export function transitionWorkout(
       if (
         !isLiveWorkoutState(state) ||
         !isTimestamp(event.atMs) ||
+        !isIdentifier(event.setId) ||
+        state.session.sets.some((set) => set.id === event.setId) ||
         !isDuration(event.restTargetMs) ||
         event.atMs < getLiveTimestampFloor(state)
       ) {
@@ -214,6 +228,7 @@ export function transitionWorkout(
 
       const sessionBeforeSet = closeOpenRest(state, event.atMs)
       const completedSet: WorkoutSetTiming = {
+        id: event.setId,
         setNumber: sessionBeforeSet.sets.length + 1,
         completedAtMs: event.atMs,
         activeElapsedAtCompletionMs: calculateActiveDurationMs(

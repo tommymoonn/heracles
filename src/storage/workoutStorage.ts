@@ -1,0 +1,153 @@
+import { openIndexedDbDriver } from './indexedDbDriver'
+import {
+  ACTIVE_WORKOUT_STORE,
+  COMPLETED_SESSIONS_STORE,
+  type WorkoutStoreName,
+} from './indexedDbSchema'
+import {
+  deserializeActiveWorkoutState,
+  deserializeCompletedSession,
+  serializeActiveWorkoutState,
+  serializeCompletedSession,
+  type ActiveWorkoutState,
+} from './workoutSerialization'
+import type { CompletedWorkoutState } from '../features/workout/model/workoutState'
+import { PersistedDataError } from './storageErrors'
+
+const ACTIVE_WORKOUT_KEY = 'active'
+
+function deserializeCompletedSessionForKey(key: unknown, value: unknown) {
+  if (typeof key !== 'string') {
+    throw new PersistedDataError(
+      'Completed session storage key must be a string',
+    )
+  }
+
+  const session = deserializeCompletedSession(value)
+  if (session.session.id !== key) {
+    throw new PersistedDataError(
+      'Completed session identifier does not match its storage key',
+    )
+  }
+  return session
+}
+
+export type StorageTransactionMode = 'readonly' | 'readwrite'
+
+export type StorageEntry = Readonly<{ key: unknown; value: unknown }>
+
+export type StorageTransaction = Readonly<{
+  get: (store: WorkoutStoreName, key: string) => Promise<unknown>
+  getAllEntries: (store: WorkoutStoreName) => Promise<StorageEntry[]>
+  put: (store: WorkoutStoreName, key: string, value: unknown) => Promise<void>
+  delete: (store: WorkoutStoreName, key: string) => Promise<void>
+}>
+
+export type WorkoutStorageDriver = Readonly<{
+  transaction: <T>(
+    stores: readonly WorkoutStoreName[],
+    mode: StorageTransactionMode,
+    operation: (transaction: StorageTransaction) => Promise<T>,
+  ) => Promise<T>
+  close: () => void
+}>
+
+export class WorkoutStorage {
+  constructor(private readonly driver: WorkoutStorageDriver) {}
+
+  static async open() {
+    return new WorkoutStorage(await openIndexedDbDriver())
+  }
+
+  async saveActiveWorkout(state: ActiveWorkoutState) {
+    const serialized = serializeActiveWorkoutState(state)
+    await this.driver.transaction(
+      [ACTIVE_WORKOUT_STORE],
+      'readwrite',
+      async (transaction) => {
+        await transaction.put(
+          ACTIVE_WORKOUT_STORE,
+          ACTIVE_WORKOUT_KEY,
+          serialized,
+        )
+      },
+    )
+  }
+
+  async loadActiveWorkout(): Promise<ActiveWorkoutState | null> {
+    return this.driver.transaction(
+      [ACTIVE_WORKOUT_STORE],
+      'readonly',
+      async (transaction) => {
+        const stored = await transaction.get(
+          ACTIVE_WORKOUT_STORE,
+          ACTIVE_WORKOUT_KEY,
+        )
+        return stored === undefined
+          ? null
+          : deserializeActiveWorkoutState(stored)
+      },
+    )
+  }
+
+  async clearActiveWorkout() {
+    await this.driver.transaction(
+      [ACTIVE_WORKOUT_STORE],
+      'readwrite',
+      async (transaction) => {
+        await transaction.delete(ACTIVE_WORKOUT_STORE, ACTIVE_WORKOUT_KEY)
+      },
+    )
+  }
+
+  async saveCompletedSession(state: CompletedWorkoutState) {
+    const serialized = serializeCompletedSession(state)
+    await this.driver.transaction(
+      [COMPLETED_SESSIONS_STORE],
+      'readwrite',
+      async (transaction) => {
+        await transaction.put(
+          COMPLETED_SESSIONS_STORE,
+          state.session.id,
+          serialized,
+        )
+      },
+    )
+  }
+
+  async loadCompletedSession(
+    id: string,
+  ): Promise<CompletedWorkoutState | null> {
+    return this.driver.transaction(
+      [COMPLETED_SESSIONS_STORE],
+      'readonly',
+      async (transaction) => {
+        const stored = await transaction.get(COMPLETED_SESSIONS_STORE, id)
+        if (stored === undefined) {
+          return null
+        }
+
+        return deserializeCompletedSessionForKey(id, stored)
+      },
+    )
+  }
+
+  async listCompletedSessions(): Promise<CompletedWorkoutState[]> {
+    return this.driver.transaction(
+      [COMPLETED_SESSIONS_STORE],
+      'readonly',
+      async (transaction) => {
+        const entries = await transaction.getAllEntries(
+          COMPLETED_SESSIONS_STORE,
+        )
+        return entries.map(({ key, value }) =>
+          deserializeCompletedSessionForKey(key, value),
+        )
+      },
+    )
+  }
+
+  close() {
+    this.driver.close()
+  }
+}

@@ -15,6 +15,7 @@ const REST_TARGET_MS = 1_000
 function startWorkout(): WorkoutState {
   return transitionWorkout(initialWorkoutState, {
     type: 'workoutStarted',
+    sessionId: 'workout-fixture',
     atMs: STARTED_AT_MS,
   })
 }
@@ -25,6 +26,7 @@ function restingWorkout(completedSetCount = 1): WorkoutState {
   for (let index = 0; index < completedSetCount; index += 1) {
     state = transitionWorkout(state, {
       type: 'setCompleted',
+      setId: `set-${index + 1}`,
       atMs: 2_000 + index * 2_000,
       restTargetMs: REST_TARGET_MS,
     })
@@ -133,9 +135,14 @@ describe('workout state transitions', () => {
       ],
     ] as const
     const events: WorkoutEvent[] = [
-      { type: 'workoutStarted', atMs: VALID_EVENT_AT_MS },
+      {
+        type: 'workoutStarted',
+        sessionId: 'workout-fixture',
+        atMs: VALID_EVENT_AT_MS,
+      },
       {
         type: 'setCompleted',
+        setId: 'matrix-set',
         atMs: VALID_EVENT_AT_MS,
         restTargetMs: REST_TARGET_MS,
       },
@@ -166,30 +173,43 @@ describe('workout state transitions', () => {
     }
   })
 
-  it('starts exactly one workout from idle', () => {
+  it('starts exactly one workout from idle with a stable session identifier', () => {
+    expectIgnored(initialWorkoutState, {
+      type: 'workoutStarted',
+      sessionId: '   ',
+      atMs: STARTED_AT_MS,
+    })
+
     const active = startWorkout()
 
     expect(active).toEqual({
       status: 'active-set',
       session: {
+        id: 'workout-fixture',
         startedAtMs: STARTED_AT_MS,
         accumulatedPauseMs: 0,
         liveEventFloorAtMs: STARTED_AT_MS,
         sets: [],
       },
     })
-    expectIgnored(active, { type: 'workoutStarted', atMs: VALID_EVENT_AT_MS })
+    expectIgnored(active, {
+      type: 'workoutStarted',
+      sessionId: 'workout-fixture',
+      atMs: VALID_EVENT_AT_MS,
+    })
   })
 
   it('completes sets into rest and starts a fresh rest when completing the next set', () => {
     const firstRest = restingWorkout()
     const nextRest = transitionWorkout(firstRest, {
       type: 'setCompleted',
+      setId: 'set-next',
       atMs: 2_500,
       restTargetMs: 2_000,
     })
     const overtimeNextRest = transitionWorkout(overtimeWorkout(), {
       type: 'setCompleted',
+      setId: 'set-overtime-next',
       atMs: 4_000,
       restTargetMs: 2_000,
     })
@@ -200,6 +220,23 @@ describe('workout state transitions', () => {
     expect(completedSetCount(nextRest)).toBe(2)
     expect(overtimeNextRest.status).toBe('resting')
     expect(completedSetCount(overtimeNextRest)).toBe(2)
+  })
+
+  it('rejects an empty or duplicate stable set identifier', () => {
+    const resting = restingWorkout()
+
+    expectIgnored(startWorkout(), {
+      type: 'setCompleted',
+      setId: '   ',
+      atMs: 2_000,
+      restTargetMs: REST_TARGET_MS,
+    })
+    expectIgnored(resting, {
+      type: 'setCompleted',
+      setId: 'set-1',
+      atMs: 2_500,
+      restTargetMs: REST_TARGET_MS,
+    })
   })
 
   it('moves resting into overtime only when the rest target is reached', () => {
@@ -271,6 +308,7 @@ describe('workout state transitions', () => {
 
     expectIgnored(paused, {
       type: 'setCompleted',
+      setId: 'set-fixture',
       atMs: VALID_EVENT_AT_MS,
       restTargetMs: REST_TARGET_MS,
     })
@@ -359,11 +397,13 @@ describe('workout state transitions', () => {
     const active = startWorkout()
     expectIgnored(active, {
       type: 'setCompleted',
+      setId: 'set-fixture',
       atMs: STARTED_AT_MS - 1,
       restTargetMs: REST_TARGET_MS,
     })
     expectIgnored(active, {
       type: 'setCompleted',
+      setId: 'set-fixture',
       atMs: 2_000,
       restTargetMs: -1,
     })
@@ -382,6 +422,7 @@ describe('workout state transitions', () => {
     for (const event of [
       {
         type: 'setCompleted',
+        setId: 'matrix-set',
         atMs: VALID_EVENT_AT_MS,
         restTargetMs: REST_TARGET_MS,
       },
@@ -403,9 +444,14 @@ describe('workout state transitions', () => {
     })
 
     for (const event of [
-      { type: 'workoutStarted', atMs: VALID_EVENT_AT_MS },
+      {
+        type: 'workoutStarted',
+        sessionId: 'workout-fixture',
+        atMs: VALID_EVENT_AT_MS,
+      },
       {
         type: 'setCompleted',
+        setId: 'matrix-set',
         atMs: VALID_EVENT_AT_MS,
         restTargetMs: REST_TARGET_MS,
       },
@@ -419,5 +465,101 @@ describe('workout state transitions', () => {
     ] satisfies WorkoutEvent[]) {
       expectIgnored(completed, event)
     }
+  })
+
+  it('preserves stable session identity across suspension, finish continuation, and save', () => {
+    const started = transitionWorkout(initialWorkoutState, {
+      type: 'workoutStarted',
+      sessionId: 'session-stable-id',
+      atMs: 1_000,
+    })
+    const paused = transitionWorkout(started, {
+      type: 'workoutPaused',
+      atMs: 2_000,
+    })
+    const resumed = transitionWorkout(paused, {
+      type: 'workoutResumed',
+      atMs: 3_000,
+    })
+    const finishing = transitionWorkout(resumed, {
+      type: 'finishRequested',
+      atMs: 4_000,
+    })
+    const continued = transitionWorkout(finishing, {
+      type: 'finishCancelled',
+      atMs: 5_000,
+    })
+    const finishingAgain = transitionWorkout(continued, {
+      type: 'finishRequested',
+      atMs: 6_000,
+    })
+    const completed = transitionWorkout(finishingAgain, {
+      type: 'sessionSaved',
+    })
+
+    const sessionIds = [
+      started,
+      paused,
+      resumed,
+      finishing,
+      continued,
+      finishingAgain,
+      completed,
+    ].map((state) => {
+      switch (state.status) {
+        case 'idle':
+          return null
+        case 'paused':
+          return state.previous.session.id
+        case 'active-set':
+        case 'resting':
+        case 'resting-overtime':
+        case 'finishing':
+        case 'completed':
+          return state.session.id
+      }
+    })
+
+    expect(sessionIds).toEqual(Array(7).fill('session-stable-id'))
+  })
+
+  it('preserves stable set identity through rest and overtime independently of set numbering', () => {
+    let state = transitionWorkout(initialWorkoutState, {
+      type: 'workoutStarted',
+      sessionId: 'session-set-id-fixture',
+      atMs: 1_000,
+    })
+    state = transitionWorkout(state, {
+      type: 'setCompleted',
+      setId: 'opaque-set-alpha',
+      atMs: 2_000,
+      restTargetMs: 1_000,
+    })
+    state = transitionWorkout(state, { type: 'restTargetReached', atMs: 3_000 })
+
+    if (state.status !== 'resting-overtime') {
+      throw new Error('Expected overtime fixture')
+    }
+    expect(state.session.sets[0]).toMatchObject({
+      id: 'opaque-set-alpha',
+      setNumber: 1,
+    })
+
+    state = transitionWorkout(state, {
+      type: 'setCompleted',
+      setId: 'opaque-set-zeta',
+      atMs: 4_000,
+      restTargetMs: 1_000,
+    })
+
+    if (state.status !== 'resting') {
+      throw new Error('Expected resting fixture')
+    }
+    expect(
+      state.session.sets.map(({ id, setNumber }) => ({ id, setNumber })),
+    ).toEqual([
+      { id: 'opaque-set-alpha', setNumber: 1 },
+      { id: 'opaque-set-zeta', setNumber: 2 },
+    ])
   })
 })

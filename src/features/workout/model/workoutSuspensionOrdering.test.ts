@@ -11,6 +11,7 @@ import { getRestTiming } from './workoutTiming'
 function startWorkout(atMs = 1_000): WorkoutState {
   return transitionWorkout(initialWorkoutState, {
     type: 'workoutStarted',
+    sessionId: 'workout-fixture',
     atMs,
   })
 }
@@ -38,6 +39,7 @@ function completeSet(
 ): WorkoutState {
   return transitionWorkout(state, {
     type: 'setCompleted',
+    setId: `set-${atMs}`,
     atMs,
     restTargetMs,
   })
@@ -53,6 +55,7 @@ describe('workout suspension event ordering', () => {
 
     expectIgnored(resumed, {
       type: 'setCompleted',
+      setId: 'set-direct',
       atMs: 9_999,
       restTargetMs: 1_000,
     })
@@ -62,6 +65,7 @@ describe('workout suspension event ordering', () => {
     expect(
       transitionWorkout(resumed, {
         type: 'setCompleted',
+        setId: 'boundary-set',
         atMs: 10_000,
         restTargetMs: 1_000,
       }),
@@ -89,6 +93,7 @@ describe('workout suspension event ordering', () => {
 
     const stale = transitionWorkout(resumed, {
       type: 'setCompleted',
+      setId: 'set-direct',
       atMs: 8_000,
       restTargetMs: 10_000,
     })
@@ -138,6 +143,7 @@ describe('workout suspension event ordering', () => {
     expect(
       transitionWorkout(state, {
         type: 'setCompleted',
+        setId: 'repeated-resume-set',
         atMs: 15_000,
         restTargetMs: 1_000,
       }),
@@ -156,6 +162,7 @@ describe('workout suspension event ordering', () => {
 
     expectIgnored(continued, {
       type: 'setCompleted',
+      setId: 'set-direct',
       atMs: 8_000,
       restTargetMs: 1_000,
     })
@@ -165,6 +172,7 @@ describe('workout suspension event ordering', () => {
     expect(
       transitionWorkout(continued, {
         type: 'setCompleted',
+        setId: 'continue-boundary-set',
         atMs: 10_000,
         restTargetMs: 1_000,
       }),

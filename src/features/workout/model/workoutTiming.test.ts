@@ -26,6 +26,7 @@ class TestClock {
 function startWorkout(clock: TestClock): WorkoutState {
   return transitionWorkout(initialWorkoutState, {
     type: 'workoutStarted',
+    sessionId: 'workout-fixture',
     atMs: clock.now(),
   })
 }
@@ -37,6 +38,7 @@ function completeSet(
 ): WorkoutState {
   return transitionWorkout(state, {
     type: 'setCompleted',
+    setId: `set-${clock.now()}`,
     atMs: clock.now(),
     restTargetMs,
   })
@@ -95,6 +97,7 @@ describe('deterministic workout timing', () => {
 
     expect(state.session.sets).toEqual([
       {
+        id: 'set-42000',
         setNumber: 1,
         completedAtMs: 42_000,
         activeElapsedAtCompletionMs: 12_000,

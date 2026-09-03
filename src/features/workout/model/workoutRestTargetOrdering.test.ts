@@ -10,6 +10,7 @@ import {
 function startWorkout(atMs = 1_000): WorkoutState {
   return transitionWorkout(initialWorkoutState, {
     type: 'workoutStarted',
+    sessionId: 'workout-fixture',
     atMs,
   })
 }
@@ -21,6 +22,7 @@ function completeSet(
 ): WorkoutState {
   return transitionWorkout(state, {
     type: 'setCompleted',
+    setId: `set-${atMs}`,
     atMs,
     restTargetMs,
   })
@@ -53,6 +55,7 @@ describe('rest-target live-event ordering', () => {
 
     const stale = transitionWorkout(overtime, {
       type: 'setCompleted',
+      setId: 'set-direct',
       atMs: 2_500,
       restTargetMs: 1_000,
     })
@@ -87,6 +90,7 @@ describe('rest-target live-event ordering', () => {
     expect(
       transitionWorkout(overtime, {
         type: 'setCompleted',
+        setId: 'target-boundary-set',
         atMs: 3_000,
         restTargetMs: 2_000,
       }),
@@ -111,6 +115,7 @@ describe('rest-target live-event ordering', () => {
     expect(state.status).toBe('resting-overtime')
     expectIgnored(state, {
       type: 'setCompleted',
+      setId: 'set-direct',
       atMs: 5_250,
       restTargetMs: 1_000,
     })
@@ -119,6 +124,7 @@ describe('rest-target live-event ordering', () => {
     expect(
       transitionWorkout(state, {
         type: 'setCompleted',
+        setId: 'resumed-target-boundary-set',
         atMs: 5_500,
         restTargetMs: 1_000,
       }),
