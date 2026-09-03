@@ -1,20 +1,44 @@
+import { calculateActiveDurationMs } from './workoutTiming'
+
+export type WorkoutSetTiming = Readonly<{
+  setNumber: number
+  completedAtMs: number
+  activeElapsedAtCompletionMs: number
+  restTargetMs: number
+  actualRestMs: number | null
+}>
+
+export type WorkoutSessionTiming = Readonly<{
+  startedAtMs: number
+  accumulatedPauseMs: number
+  liveEventFloorAtMs: number
+  sets: readonly WorkoutSetTiming[]
+}>
+
+export type RestPeriodTiming = Readonly<{
+  startedAtMs: number
+  targetDurationMs: number
+}>
+
 export type IdleWorkoutState = Readonly<{
   status: 'idle'
 }>
 
 export type ActiveSetWorkoutState = Readonly<{
   status: 'active-set'
-  completedSetCount: number
+  session: WorkoutSessionTiming
 }>
 
 export type RestingWorkoutState = Readonly<{
   status: 'resting'
-  completedSetCount: number
+  session: WorkoutSessionTiming
+  rest: RestPeriodTiming
 }>
 
 export type RestingOvertimeWorkoutState = Readonly<{
   status: 'resting-overtime'
-  completedSetCount: number
+  session: WorkoutSessionTiming
+  rest: RestPeriodTiming
 }>
 
 export type LiveWorkoutState =
@@ -23,16 +47,20 @@ export type LiveWorkoutState =
 export type PausedWorkoutState = Readonly<{
   status: 'paused'
   previous: LiveWorkoutState
+  pausedAtMs: number
 }>
 
 export type FinishingWorkoutState = Readonly<{
   status: 'finishing'
   previous: LiveWorkoutState
+  session: WorkoutSessionTiming
+  finishedAtMs: number
 }>
 
 export type CompletedWorkoutState = Readonly<{
   status: 'completed'
-  completedSetCount: number
+  session: WorkoutSessionTiming
+  finishedAtMs: number
 }>
 
 export type WorkoutState =
@@ -43,13 +71,17 @@ export type WorkoutState =
   | CompletedWorkoutState
 
 export type WorkoutEvent =
-  | Readonly<{ type: 'workoutStarted' }>
-  | Readonly<{ type: 'setCompleted' }>
-  | Readonly<{ type: 'restTargetReached' }>
-  | Readonly<{ type: 'workoutPaused' }>
-  | Readonly<{ type: 'workoutResumed' }>
-  | Readonly<{ type: 'finishRequested' }>
-  | Readonly<{ type: 'finishCancelled' }>
+  | Readonly<{ type: 'workoutStarted'; atMs: number }>
+  | Readonly<{
+      type: 'setCompleted'
+      atMs: number
+      restTargetMs: number
+    }>
+  | Readonly<{ type: 'restTargetReached'; atMs: number }>
+  | Readonly<{ type: 'workoutPaused'; atMs: number }>
+  | Readonly<{ type: 'workoutResumed'; atMs: number }>
+  | Readonly<{ type: 'finishRequested'; atMs: number }>
+  | Readonly<{ type: 'finishCancelled'; atMs: number }>
   | Readonly<{ type: 'sessionSaved' }>
   | Readonly<{ type: 'workoutDiscarded' }>
 
@@ -63,65 +95,221 @@ function isLiveWorkoutState(state: WorkoutState): state is LiveWorkoutState {
   )
 }
 
+function isTimestamp(value: number) {
+  return Number.isFinite(value) && value >= 0
+}
+
+function isDuration(value: number) {
+  return Number.isFinite(value) && value >= 0
+}
+
+function getLastSet(session: WorkoutSessionTiming) {
+  return session.sets[session.sets.length - 1]
+}
+
+function getLiveTimestampFloor(state: LiveWorkoutState) {
+  const lastSet = getLastSet(state.session)
+  let floor = Math.max(
+    state.session.liveEventFloorAtMs,
+    lastSet?.completedAtMs ?? state.session.startedAtMs,
+  )
+
+  if (state.status === 'resting' || state.status === 'resting-overtime') {
+    floor = Math.max(floor, state.rest.startedAtMs)
+  }
+
+  return floor
+}
+
+function advanceLiveEventFloor(
+  session: WorkoutSessionTiming,
+  atMs: number,
+): WorkoutSessionTiming {
+  return {
+    ...session,
+    liveEventFloorAtMs: Math.max(session.liveEventFloorAtMs, atMs),
+  }
+}
+
+function closeRest(
+  session: WorkoutSessionTiming,
+  rest: RestPeriodTiming,
+  atMs: number,
+): WorkoutSessionTiming {
+  const lastSet = getLastSet(session)
+  if (!lastSet) {
+    return session
+  }
+
+  const actualRestMs = Math.max(0, atMs - rest.startedAtMs)
+  const updatedLastSet: WorkoutSetTiming = { ...lastSet, actualRestMs }
+
+  return {
+    ...session,
+    sets: [...session.sets.slice(0, -1), updatedLastSet],
+  }
+}
+
+function closeOpenRest(state: LiveWorkoutState, atMs: number) {
+  if (state.status === 'active-set') {
+    return state.session
+  }
+
+  return closeRest(state.session, state.rest, atMs)
+}
+
+function shiftLiveAfterSuspension(
+  state: LiveWorkoutState,
+  suspensionMs: number,
+  resumedAtMs: number,
+): LiveWorkoutState {
+  const session: WorkoutSessionTiming = {
+    ...advanceLiveEventFloor(state.session, resumedAtMs),
+    accumulatedPauseMs: state.session.accumulatedPauseMs + suspensionMs,
+  }
+
+  if (state.status === 'active-set') {
+    return { ...state, session }
+  }
+
+  return {
+    ...state,
+    session,
+    rest: {
+      ...state.rest,
+      startedAtMs: state.rest.startedAtMs + suspensionMs,
+    },
+  }
+}
+
 export function transitionWorkout(
   state: WorkoutState,
   event: WorkoutEvent,
 ): WorkoutState {
   switch (event.type) {
     case 'workoutStarted':
-      if (state.status !== 'idle') {
+      if (state.status !== 'idle' || !isTimestamp(event.atMs)) {
         return state
       }
 
-      return { status: 'active-set', completedSetCount: 0 }
+      return {
+        status: 'active-set',
+        session: {
+          startedAtMs: event.atMs,
+          accumulatedPauseMs: 0,
+          liveEventFloorAtMs: event.atMs,
+          sets: [],
+        },
+      }
 
-    case 'setCompleted':
-      if (!isLiveWorkoutState(state)) {
+    case 'setCompleted': {
+      if (
+        !isLiveWorkoutState(state) ||
+        !isTimestamp(event.atMs) ||
+        !isDuration(event.restTargetMs) ||
+        event.atMs < getLiveTimestampFloor(state)
+      ) {
         return state
+      }
+
+      const sessionBeforeSet = closeOpenRest(state, event.atMs)
+      const completedSet: WorkoutSetTiming = {
+        setNumber: sessionBeforeSet.sets.length + 1,
+        completedAtMs: event.atMs,
+        activeElapsedAtCompletionMs: calculateActiveDurationMs(
+          sessionBeforeSet,
+          event.atMs,
+        ),
+        restTargetMs: event.restTargetMs,
+        actualRestMs: null,
+      }
+      const session: WorkoutSessionTiming = {
+        ...sessionBeforeSet,
+        sets: [...sessionBeforeSet.sets, completedSet],
       }
 
       return {
         status: 'resting',
-        completedSetCount: state.completedSetCount + 1,
+        session,
+        rest: {
+          startedAtMs: event.atMs,
+          targetDurationMs: event.restTargetMs,
+        },
       }
+    }
 
     case 'restTargetReached':
-      if (state.status !== 'resting') {
+      if (
+        state.status !== 'resting' ||
+        !isTimestamp(event.atMs) ||
+        event.atMs < getLiveTimestampFloor(state) ||
+        event.atMs < state.rest.startedAtMs + state.rest.targetDurationMs
+      ) {
         return state
       }
 
       return {
+        ...state,
         status: 'resting-overtime',
-        completedSetCount: state.completedSetCount,
+        session: advanceLiveEventFloor(state.session, event.atMs),
       }
 
     case 'workoutPaused':
-      if (!isLiveWorkoutState(state)) {
+      if (
+        !isLiveWorkoutState(state) ||
+        !isTimestamp(event.atMs) ||
+        event.atMs < getLiveTimestampFloor(state)
+      ) {
         return state
       }
 
-      return { status: 'paused', previous: state }
+      return { status: 'paused', previous: state, pausedAtMs: event.atMs }
 
     case 'workoutResumed':
-      if (state.status !== 'paused') {
+      if (
+        state.status !== 'paused' ||
+        !isTimestamp(event.atMs) ||
+        event.atMs < state.pausedAtMs
+      ) {
         return state
       }
 
-      return state.previous
+      return shiftLiveAfterSuspension(
+        state.previous,
+        event.atMs - state.pausedAtMs,
+        event.atMs,
+      )
 
     case 'finishRequested':
-      if (!isLiveWorkoutState(state)) {
+      if (
+        !isLiveWorkoutState(state) ||
+        !isTimestamp(event.atMs) ||
+        event.atMs < getLiveTimestampFloor(state)
+      ) {
         return state
       }
 
-      return { status: 'finishing', previous: state }
+      return {
+        status: 'finishing',
+        previous: state,
+        session: closeOpenRest(state, event.atMs),
+        finishedAtMs: event.atMs,
+      }
 
     case 'finishCancelled':
-      if (state.status !== 'finishing') {
+      if (
+        state.status !== 'finishing' ||
+        !isTimestamp(event.atMs) ||
+        event.atMs < state.finishedAtMs
+      ) {
         return state
       }
 
-      return state.previous
+      return shiftLiveAfterSuspension(
+        state.previous,
+        event.atMs - state.finishedAtMs,
+        event.atMs,
+      )
 
     case 'sessionSaved':
       if (state.status !== 'finishing') {
@@ -130,7 +318,8 @@ export function transitionWorkout(
 
       return {
         status: 'completed',
-        completedSetCount: state.previous.completedSetCount,
+        session: state.session,
+        finishedAtMs: state.finishedAtMs,
       }
 
     case 'workoutDiscarded':

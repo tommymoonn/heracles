@@ -3,34 +3,79 @@ import { describe, expect, it } from 'vitest'
 import {
   initialWorkoutState,
   transitionWorkout,
+  type LiveWorkoutState,
   type WorkoutEvent,
   type WorkoutState,
 } from './workoutState'
 
+const STARTED_AT_MS = 1_000
+const VALID_EVENT_AT_MS = 20_000
+const REST_TARGET_MS = 1_000
+
 function startWorkout(): WorkoutState {
-  return transitionWorkout(initialWorkoutState, { type: 'workoutStarted' })
+  return transitionWorkout(initialWorkoutState, {
+    type: 'workoutStarted',
+    atMs: STARTED_AT_MS,
+  })
 }
 
 function restingWorkout(completedSetCount = 1): WorkoutState {
   let state = startWorkout()
 
   for (let index = 0; index < completedSetCount; index += 1) {
-    state = transitionWorkout(state, { type: 'setCompleted' })
+    state = transitionWorkout(state, {
+      type: 'setCompleted',
+      atMs: 2_000 + index * 2_000,
+      restTargetMs: REST_TARGET_MS,
+    })
   }
 
   return state
 }
 
 function overtimeWorkout(): WorkoutState {
-  return transitionWorkout(restingWorkout(), { type: 'restTargetReached' })
+  return transitionWorkout(restingWorkout(), {
+    type: 'restTargetReached',
+    atMs: 3_000,
+  })
 }
 
 function finishingWorkout(source: WorkoutState = startWorkout()): WorkoutState {
-  return transitionWorkout(source, { type: 'finishRequested' })
+  return transitionWorkout(source, {
+    type: 'finishRequested',
+    atMs: VALID_EVENT_AT_MS,
+  })
 }
 
 function expectIgnored(state: WorkoutState, event: WorkoutEvent) {
   expect(transitionWorkout(state, event)).toBe(state)
+}
+
+function expectLiveWorkout(
+  state: WorkoutState,
+): asserts state is LiveWorkoutState {
+  if (
+    state.status !== 'active-set' &&
+    state.status !== 'resting' &&
+    state.status !== 'resting-overtime'
+  ) {
+    throw new Error('Expected a live workout')
+  }
+}
+
+function completedSetCount(state: WorkoutState) {
+  switch (state.status) {
+    case 'idle':
+      return 0
+    case 'paused':
+      return state.previous.session.sets.length
+    case 'active-set':
+    case 'resting':
+    case 'resting-overtime':
+    case 'finishing':
+    case 'completed':
+      return state.session.sets.length
+  }
 }
 
 describe('workout state transitions', () => {
@@ -70,7 +115,10 @@ describe('workout state transitions', () => {
       ],
       [
         'paused',
-        transitionWorkout(restingWorkout(), { type: 'workoutPaused' }),
+        transitionWorkout(restingWorkout(), {
+          type: 'workoutPaused',
+          atMs: 5_000,
+        }),
         ['workoutResumed', 'workoutDiscarded'],
       ],
       [
@@ -85,13 +133,17 @@ describe('workout state transitions', () => {
       ],
     ] as const
     const events: WorkoutEvent[] = [
-      { type: 'workoutStarted' },
-      { type: 'setCompleted' },
-      { type: 'restTargetReached' },
-      { type: 'workoutPaused' },
-      { type: 'workoutResumed' },
-      { type: 'finishRequested' },
-      { type: 'finishCancelled' },
+      { type: 'workoutStarted', atMs: VALID_EVENT_AT_MS },
+      {
+        type: 'setCompleted',
+        atMs: VALID_EVENT_AT_MS,
+        restTargetMs: REST_TARGET_MS,
+      },
+      { type: 'restTargetReached', atMs: VALID_EVENT_AT_MS },
+      { type: 'workoutPaused', atMs: VALID_EVENT_AT_MS },
+      { type: 'workoutResumed', atMs: VALID_EVENT_AT_MS },
+      { type: 'finishRequested', atMs: VALID_EVENT_AT_MS },
+      { type: 'finishCancelled', atMs: VALID_EVENT_AT_MS },
       { type: 'sessionSaved' },
       { type: 'workoutDiscarded' },
     ]
@@ -117,39 +169,58 @@ describe('workout state transitions', () => {
   it('starts exactly one workout from idle', () => {
     const active = startWorkout()
 
-    expect(active).toEqual({ status: 'active-set', completedSetCount: 0 })
-    expectIgnored(active, { type: 'workoutStarted' })
+    expect(active).toEqual({
+      status: 'active-set',
+      session: {
+        startedAtMs: STARTED_AT_MS,
+        accumulatedPauseMs: 0,
+        liveEventFloorAtMs: STARTED_AT_MS,
+        sets: [],
+      },
+    })
+    expectIgnored(active, { type: 'workoutStarted', atMs: VALID_EVENT_AT_MS })
   })
 
   it('completes sets into rest and starts a fresh rest when completing the next set', () => {
-    const firstRest = transitionWorkout(startWorkout(), {
+    const firstRest = restingWorkout()
+    const nextRest = transitionWorkout(firstRest, {
       type: 'setCompleted',
+      atMs: 2_500,
+      restTargetMs: 2_000,
     })
-    const nextRest = transitionWorkout(firstRest, { type: 'setCompleted' })
-
-    const overtime = transitionWorkout(firstRest, { type: 'restTargetReached' })
-    const overtimeNextRest = transitionWorkout(overtime, {
+    const overtimeNextRest = transitionWorkout(overtimeWorkout(), {
       type: 'setCompleted',
+      atMs: 4_000,
+      restTargetMs: 2_000,
     })
 
-    expect(firstRest).toEqual({ status: 'resting', completedSetCount: 1 })
-    expect(nextRest).toEqual({ status: 'resting', completedSetCount: 2 })
-    expect(overtimeNextRest).toEqual({
-      status: 'resting',
-      completedSetCount: 2,
-    })
+    expect(firstRest.status).toBe('resting')
+    expect(completedSetCount(firstRest)).toBe(1)
+    expect(nextRest.status).toBe('resting')
+    expect(completedSetCount(nextRest)).toBe(2)
+    expect(overtimeNextRest.status).toBe('resting')
+    expect(completedSetCount(overtimeNextRest)).toBe(2)
   })
 
   it('moves resting into overtime only when the rest target is reached', () => {
     const resting = restingWorkout()
-    const overtime = transitionWorkout(resting, { type: 'restTargetReached' })
 
-    expect(overtime).toEqual({
-      status: 'resting-overtime',
-      completedSetCount: 1,
+    expectIgnored(resting, { type: 'restTargetReached', atMs: 2_999 })
+
+    const overtime = transitionWorkout(resting, {
+      type: 'restTargetReached',
+      atMs: 3_000,
     })
-    expectIgnored(startWorkout(), { type: 'restTargetReached' })
-    expectIgnored(overtime, { type: 'restTargetReached' })
+
+    expect(overtime.status).toBe('resting-overtime')
+    expectIgnored(startWorkout(), {
+      type: 'restTargetReached',
+      atMs: VALID_EVENT_AT_MS,
+    })
+    expectIgnored(overtime, {
+      type: 'restTargetReached',
+      atMs: VALID_EVENT_AT_MS,
+    })
   })
 
   it.each([
@@ -159,23 +230,58 @@ describe('workout state transitions', () => {
   ] as const)(
     'pauses and resumes the exact %s live sub-state',
     (_name, liveState) => {
-      const paused = transitionWorkout(liveState, { type: 'workoutPaused' })
+      expectLiveWorkout(liveState)
+      const paused = transitionWorkout(liveState, {
+        type: 'workoutPaused',
+        atMs: 10_000,
+      })
 
-      expect(paused).toEqual({ status: 'paused', previous: liveState })
-      expect(transitionWorkout(paused, { type: 'workoutResumed' })).toBe(
-        liveState,
-      )
+      expect(paused.status).toBe('paused')
+      if (paused.status !== 'paused') {
+        throw new Error('Expected a paused workout')
+      }
+
+      expect(paused.previous).toBe(liveState)
+
+      const resumed = transitionWorkout(paused, {
+        type: 'workoutResumed',
+        atMs: 10_000,
+      })
+
+      expect(resumed.status).toBe(liveState.status)
+      expectLiveWorkout(resumed)
+      expect(resumed.session.sets).toBe(liveState.session.sets)
+      if (
+        'rest' in resumed &&
+        (liveState.status === 'resting' ||
+          liveState.status === 'resting-overtime')
+      ) {
+        expect(resumed.rest.targetDurationMs).toBe(
+          liveState.rest.targetDurationMs,
+        )
+      }
     },
   )
 
   it('does not allow set completion, finish, or another pause while paused', () => {
     const paused = transitionWorkout(restingWorkout(), {
       type: 'workoutPaused',
+      atMs: 5_000,
     })
 
-    expectIgnored(paused, { type: 'setCompleted' })
-    expectIgnored(paused, { type: 'finishRequested' })
-    expectIgnored(paused, { type: 'workoutPaused' })
+    expectIgnored(paused, {
+      type: 'setCompleted',
+      atMs: VALID_EVENT_AT_MS,
+      restTargetMs: REST_TARGET_MS,
+    })
+    expectIgnored(paused, {
+      type: 'finishRequested',
+      atMs: VALID_EVENT_AT_MS,
+    })
+    expectIgnored(paused, {
+      type: 'workoutPaused',
+      atMs: VALID_EVENT_AT_MS,
+    })
   })
 
   it.each([
@@ -183,16 +289,36 @@ describe('workout state transitions', () => {
     ['resting', restingWorkout()],
     ['resting-overtime', overtimeWorkout()],
   ] as const)(
-    'finishes from %s and Continue restores the exact live state',
+    'finishes from %s and Continue restores the same live sub-state',
     (_name, liveState) => {
+      expectLiveWorkout(liveState)
       const finishing = transitionWorkout(liveState, {
         type: 'finishRequested',
+        atMs: 10_000,
       })
 
-      expect(finishing).toEqual({ status: 'finishing', previous: liveState })
-      expect(transitionWorkout(finishing, { type: 'finishCancelled' })).toBe(
-        liveState,
-      )
+      expect(finishing.status).toBe('finishing')
+      if (finishing.status !== 'finishing') {
+        throw new Error('Expected a finishing workout')
+      }
+
+      expect(finishing.previous).toBe(liveState)
+
+      const continued = transitionWorkout(finishing, {
+        type: 'finishCancelled',
+        atMs: 10_000,
+      })
+
+      expect(continued.status).toBe(liveState.status)
+      expectLiveWorkout(continued)
+      expect(continued.session.sets).toBe(liveState.session.sets)
+      if (
+        'rest' in continued &&
+        (liveState.status === 'resting' ||
+          liveState.status === 'resting-overtime')
+      ) {
+        expect(continued.rest).toEqual(liveState.rest)
+      }
     },
   )
 
@@ -201,22 +327,27 @@ describe('workout state transitions', () => {
       type: 'sessionSaved',
     })
 
-    expect(completed).toEqual({ status: 'completed', completedSetCount: 0 })
+    expect(completed.status).toBe('completed')
+    expect(completedSetCount(completed)).toBe(0)
   })
 
-  it('saves the completed set count from a finishing workout', () => {
+  it('saves the completed set timing from a finishing workout', () => {
     const completed = transitionWorkout(finishingWorkout(restingWorkout(3)), {
       type: 'sessionSaved',
     })
 
-    expect(completed).toEqual({ status: 'completed', completedSetCount: 3 })
+    expect(completed.status).toBe('completed')
+    expect(completedSetCount(completed)).toBe(3)
   })
 
   it.each([
     startWorkout(),
     restingWorkout(),
     overtimeWorkout(),
-    transitionWorkout(restingWorkout(), { type: 'workoutPaused' }),
+    transitionWorkout(restingWorkout(), {
+      type: 'workoutPaused',
+      atMs: 5_000,
+    }),
     finishingWorkout(restingWorkout()),
   ])('discards any unfinished workout back to idle', (state) => {
     expect(transitionWorkout(state, { type: 'workoutDiscarded' })).toEqual({
@@ -224,14 +355,41 @@ describe('workout state transitions', () => {
     })
   })
 
+  it('rejects non-monotonic timestamps and invalid rest targets without mutation', () => {
+    const active = startWorkout()
+    expectIgnored(active, {
+      type: 'setCompleted',
+      atMs: STARTED_AT_MS - 1,
+      restTargetMs: REST_TARGET_MS,
+    })
+    expectIgnored(active, {
+      type: 'setCompleted',
+      atMs: 2_000,
+      restTargetMs: -1,
+    })
+
+    const resting = restingWorkout()
+    expectIgnored(resting, { type: 'workoutPaused', atMs: 1_999 })
+
+    const paused = transitionWorkout(resting, {
+      type: 'workoutPaused',
+      atMs: 5_000,
+    })
+    expectIgnored(paused, { type: 'workoutResumed', atMs: 4_999 })
+  })
+
   it('rejects events that are not valid for idle', () => {
     for (const event of [
-      { type: 'setCompleted' },
-      { type: 'restTargetReached' },
-      { type: 'workoutPaused' },
-      { type: 'workoutResumed' },
-      { type: 'finishRequested' },
-      { type: 'finishCancelled' },
+      {
+        type: 'setCompleted',
+        atMs: VALID_EVENT_AT_MS,
+        restTargetMs: REST_TARGET_MS,
+      },
+      { type: 'restTargetReached', atMs: VALID_EVENT_AT_MS },
+      { type: 'workoutPaused', atMs: VALID_EVENT_AT_MS },
+      { type: 'workoutResumed', atMs: VALID_EVENT_AT_MS },
+      { type: 'finishRequested', atMs: VALID_EVENT_AT_MS },
+      { type: 'finishCancelled', atMs: VALID_EVENT_AT_MS },
       { type: 'sessionSaved' },
       { type: 'workoutDiscarded' },
     ] satisfies WorkoutEvent[]) {
@@ -245,29 +403,21 @@ describe('workout state transitions', () => {
     })
 
     for (const event of [
-      { type: 'workoutStarted' },
-      { type: 'setCompleted' },
-      { type: 'restTargetReached' },
-      { type: 'workoutPaused' },
-      { type: 'workoutResumed' },
-      { type: 'finishRequested' },
-      { type: 'finishCancelled' },
+      { type: 'workoutStarted', atMs: VALID_EVENT_AT_MS },
+      {
+        type: 'setCompleted',
+        atMs: VALID_EVENT_AT_MS,
+        restTargetMs: REST_TARGET_MS,
+      },
+      { type: 'restTargetReached', atMs: VALID_EVENT_AT_MS },
+      { type: 'workoutPaused', atMs: VALID_EVENT_AT_MS },
+      { type: 'workoutResumed', atMs: VALID_EVENT_AT_MS },
+      { type: 'finishRequested', atMs: VALID_EVENT_AT_MS },
+      { type: 'finishCancelled', atMs: VALID_EVENT_AT_MS },
       { type: 'sessionSaved' },
       { type: 'workoutDiscarded' },
     ] satisfies WorkoutEvent[]) {
       expectIgnored(completed, event)
     }
-  })
-
-  it('rejects resume, save, and continue outside their owning states', () => {
-    const active = startWorkout()
-    const resting = restingWorkout()
-
-    expectIgnored(active, { type: 'workoutResumed' })
-    expectIgnored(active, { type: 'finishCancelled' })
-    expectIgnored(active, { type: 'sessionSaved' })
-    expectIgnored(resting, { type: 'workoutResumed' })
-    expectIgnored(resting, { type: 'finishCancelled' })
-    expectIgnored(resting, { type: 'sessionSaved' })
   })
 })
