@@ -81,6 +81,7 @@ export type WorkoutEvent =
       restTargetMs: number
     }>
   | Readonly<{ type: 'restTargetReached'; atMs: number }>
+  | Readonly<{ type: 'restTargetAdjusted'; atMs: number; deltaMs: number }>
   | Readonly<{ type: 'workoutPaused'; atMs: number }>
   | Readonly<{ type: 'workoutResumed'; atMs: number }>
   | Readonly<{ type: 'finishRequested'; atMs: number }>
@@ -268,6 +269,50 @@ export function transitionWorkout(
         status: 'resting-overtime',
         session: advanceLiveEventFloor(state.session, event.atMs),
       }
+
+    case 'restTargetAdjusted': {
+      if (
+        (state.status !== 'resting' && state.status !== 'resting-overtime') ||
+        !isTimestamp(event.atMs) ||
+        !Number.isFinite(event.deltaMs) ||
+        event.deltaMs === 0 ||
+        event.atMs < getLiveTimestampFloor(state)
+      ) {
+        return state
+      }
+
+      const targetDurationMs = Math.max(
+        0,
+        state.rest.targetDurationMs + event.deltaMs,
+      )
+      if (targetDurationMs === state.rest.targetDurationMs) {
+        return state
+      }
+
+      const lastSet = getLastSet(state.session)
+      if (!lastSet) {
+        return state
+      }
+
+      const elapsedMs = Math.max(0, event.atMs - state.rest.startedAtMs)
+      const updatedLastSet: WorkoutSetTiming = {
+        ...lastSet,
+        restTargetMs: targetDurationMs,
+      }
+      const session = advanceLiveEventFloor(
+        {
+          ...state.session,
+          sets: [...state.session.sets.slice(0, -1), updatedLastSet],
+        },
+        event.atMs,
+      )
+
+      return {
+        status: elapsedMs >= targetDurationMs ? 'resting-overtime' : 'resting',
+        session,
+        rest: { ...state.rest, targetDurationMs },
+      }
+    }
 
     case 'workoutPaused':
       if (

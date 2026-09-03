@@ -1,24 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 
 import { Button, IconButton } from '../../../shared/ui'
 import { createStableId } from '../../../shared/lib/stableId'
-import { openWorkoutPersistenceController } from '../controller/workoutPersistenceController'
 import { type WorkoutEvent, type WorkoutState } from '../model/workoutState'
-import { getActiveDurationMs } from '../model/workoutTiming'
-
+import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
+import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
 import './WorkoutTimer.css'
 
 const DEFAULT_REST_TARGET_MS = 90_000
 const DISPLAY_TICK_MS = 1_000
-
-export type WorkoutTimerController = Readonly<{
-  getState: () => WorkoutState
-  dispatch: (event: WorkoutEvent) => Promise<WorkoutState>
-  dispose: () => Promise<void>
-}>
+const REST_ADJUSTMENT_MS = 10_000
 
 export type WorkoutTimerProps = Readonly<{
-  controllerFactory?: () => Promise<WorkoutTimerController>
+  runtime: WorkoutRuntimeContract
   createId?: () => string
   now?: () => number
   restTargetMs?: number
@@ -61,16 +61,19 @@ function isLiveState(state: WorkoutState) {
 }
 
 export function WorkoutTimer({
-  controllerFactory = openWorkoutPersistenceController,
+  runtime,
   createId = createStableId,
   now = Date.now,
   restTargetMs = DEFAULT_REST_TARGET_MS,
 }: WorkoutTimerProps) {
-  const controllerRef = useRef<WorkoutTimerController | null>(null)
   const mountedRef = useRef(true)
   const pendingRef = useRef(false)
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  const [state, setState] = useState<WorkoutState | null>(null)
+  const subscribe = useCallback(
+    (listener: () => void) => runtime.subscribe(() => listener()),
+    [runtime],
+  )
+  const getSnapshot = useCallback(() => runtime.getState(), [runtime])
+  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
   const [renderNowMs, setRenderNowMs] = useState(() => now())
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -78,38 +81,10 @@ export function WorkoutTimer({
 
   useEffect(() => {
     mountedRef.current = true
-    let active = true
-    let resolvedController: WorkoutTimerController | null = null
-
-    void controllerFactory()
-      .then((controller) => {
-        if (!active) {
-          void controller.dispose()
-          return
-        }
-
-        resolvedController = controller
-        controllerRef.current = controller
-        setState(controller.getState())
-        setRenderNowMs(now())
-      })
-      .catch(() => {
-        if (active) {
-          setError('Unable to load the active workout. Try again.')
-        }
-      })
-
     return () => {
-      active = false
       mountedRef.current = false
-      if (controllerRef.current === resolvedController) {
-        controllerRef.current = null
-      }
-      if (resolvedController) {
-        void resolvedController.dispose()
-      }
     }
-  }, [controllerFactory, loadAttempt, now])
+  }, [])
 
   useEffect(() => {
     if (!state || !isLiveState(state)) {
@@ -125,8 +100,7 @@ export function WorkoutTimer({
 
   const dispatch = useCallback(
     async (event: WorkoutEvent) => {
-      const controller = controllerRef.current
-      if (!controller || pendingRef.current) {
+      if (pendingRef.current) {
         return
       }
 
@@ -136,60 +110,26 @@ export function WorkoutTimer({
       setOverflowOpen(false)
 
       try {
-        const nextState = await controller.dispatch(event)
-        if (mountedRef.current && controllerRef.current === controller) {
-          setState(nextState)
+        await runtime.dispatch(event)
+        if (mountedRef.current) {
           setRenderNowMs(now())
         }
       } catch {
-        if (mountedRef.current && controllerRef.current === controller) {
+        if (mountedRef.current) {
           setError('Unable to update workout. Try again.')
         }
       } finally {
         pendingRef.current = false
-        if (mountedRef.current && controllerRef.current === controller) {
+        if (mountedRef.current) {
           setPending(false)
         }
       }
     },
-    [now],
+    [now, runtime],
   )
 
-  if (state === null) {
-    return (
-      <section
-        aria-labelledby="timer-loading-title"
-        className="timer-surface timer-surface--loading"
-      >
-        <p className="timer-surface__eyebrow">Timer</p>
-        <h1 id="timer-loading-title">
-          {error ? 'Timer unavailable' : 'Loading timer'}
-        </h1>
-        {error ? (
-          <>
-            <p className="timer-surface__message" role="alert">
-              {error}
-            </p>
-            <Button
-              onClick={() => {
-                setState(null)
-                setError(null)
-                setLoadAttempt((attempt) => attempt + 1)
-              }}
-            >
-              Retry
-            </Button>
-          </>
-        ) : (
-          <p className="timer-surface__message">
-            Checking for an active workout.
-          </p>
-        )}
-      </section>
-    )
-  }
-
   const elapsed = formatElapsed(getActiveDurationMs(state, renderNowMs))
+  const restTiming = getRestTiming(state, renderNowMs)
   const setCount = getSessionSetCount(state)
   const upcomingSetNumber = setCount + 1
 
@@ -274,6 +214,12 @@ export function WorkoutTimer({
         <div className="timer-surface__state">
           <h1 id="timer-paused-title">Paused</h1>
           <p className="timer-surface__elapsed">Workout {elapsed}</p>
+          {restTiming ? (
+            <p className="timer-surface__rest-frozen">
+              Rest {formatElapsed(restTiming.elapsedMs)} · Target{' '}
+              {formatElapsed(restTiming.targetMs)}
+            </p>
+          ) : null}
           <p className="timer-surface__message">Workout timing is frozen.</p>
         </div>
         <div className="timer-surface__actions">
@@ -315,14 +261,15 @@ export function WorkoutTimer({
           <Button
             disabled={pending}
             fullWidth
-            onClick={() =>
+            onClick={() => {
+              runtime.primeRestAlert()
               void dispatch({
                 type: 'setCompleted',
                 atMs: now(),
                 setId: createId(),
                 restTargetMs,
               })
-            }
+            }}
             variant="primary"
           >
             Complete set
@@ -389,22 +336,107 @@ export function WorkoutTimer({
     )
   }
 
+  if (
+    (state.status !== 'resting' && state.status !== 'resting-overtime') ||
+    !restTiming
+  ) {
+    return null
+  }
+
+  const currentSet = state.session.sets[state.session.sets.length - 1]
+  if (!currentSet) {
+    return null
+  }
+
+  const overtime = state.status === 'resting-overtime'
+  const restDisplay = overtime
+    ? `-${formatElapsed(restTiming.overtimeMs)}`
+    : formatElapsed(Math.max(0, restTiming.remainingMs))
+
   return (
     <section
       aria-labelledby="timer-rest-title"
-      className="timer-surface timer-surface--handoff"
+      className={`timer-surface timer-surface--rest${overtime ? ' timer-surface--overtime' : ''}`}
     >
       <div className="timer-surface__topline">
         <p className="timer-surface__eyebrow">
-          {state.status === 'resting-overtime' ? 'Rest overtime' : 'Resting'}
+          {overtime ? 'Overtime' : 'Resting'}
         </p>
-        {overflow}
+        <div className="timer-surface__top-actions">
+          {overtime && runtime.isRestAlertDismissible() ? (
+            <IconButton
+              label="Dismiss rest alert"
+              onClick={() => runtime.dismissRestAlert(currentSet.id)}
+            >
+              ×
+            </IconButton>
+          ) : null}
+          {overflow}
+        </div>
       </div>
-      <div className="timer-surface__state">
-        <h1 id="timer-rest-title">Rest</h1>
+
+      <div className="timer-surface__state timer-rest-state">
+        <p className="timer-rest-state__context">
+          Rest · Set {currentSet.setNumber}
+        </p>
+        <h1 className="timer-rest-state__timer" id="timer-rest-title">
+          {restDisplay}
+        </h1>
+        <p className="timer-rest-state__target">
+          Target {formatElapsed(restTiming.targetMs)}
+        </p>
         <p className="timer-surface__elapsed">Workout {elapsed}</p>
       </div>
-      <div className="timer-surface__actions">
+
+      <div className="timer-surface__actions timer-rest-actions">
+        <div
+          aria-label="Adjust rest target"
+          className="timer-rest-actions__adjustments"
+          role="group"
+        >
+          <Button
+            disabled={pending || restTiming.targetMs === 0}
+            onClick={() =>
+              void dispatch({
+                type: 'restTargetAdjusted',
+                atMs: now(),
+                deltaMs: -REST_ADJUSTMENT_MS,
+              })
+            }
+          >
+            −10s
+          </Button>
+          <Button
+            disabled={pending}
+            onClick={() =>
+              void dispatch({
+                type: 'restTargetAdjusted',
+                atMs: now(),
+                deltaMs: REST_ADJUSTMENT_MS,
+              })
+            }
+          >
+            +10s
+          </Button>
+        </div>
+
+        <Button
+          disabled={pending}
+          fullWidth
+          onClick={() => {
+            runtime.primeRestAlert()
+            void dispatch({
+              type: 'setCompleted',
+              atMs: now(),
+              setId: createId(),
+              restTargetMs,
+            })
+          }}
+          variant="primary"
+        >
+          Complete next set
+        </Button>
+
         <div className="timer-surface__secondary-actions">
           <Button
             disabled={pending}

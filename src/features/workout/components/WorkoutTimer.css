@@ -152,3 +152,78 @@
     min-height: 480px;
   }
 }
+
+.timer-surface__top-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.timer-surface__rest-frozen {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+
+.timer-rest-state {
+  gap: var(--space-2);
+}
+
+.timer-rest-state__context,
+.timer-rest-state__target {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-rest-state__context {
+  color: var(--color-utility-label);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--tracking-instrument);
+  text-transform: uppercase;
+}
+
+.timer-rest-state__target {
+  color: var(--color-text-muted);
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: var(--font-weight-semibold);
+}
+
+.timer-surface .timer-rest-state__timer {
+  color: var(--color-text);
+  font-size: clamp(4rem, 12vw, 5.875rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  text-transform: none;
+}
+
+.timer-surface--overtime .timer-surface__eyebrow,
+.timer-surface--overtime .timer-rest-state__timer {
+  color: var(--color-signal);
+}
+
+.timer-rest-actions {
+  gap: var(--space-3);
+}
+
+.timer-rest-actions__adjustments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 700px) {
+  .timer-surface--rest {
+    gap: var(--space-3);
+  }
+
+  .timer-surface .timer-rest-state__timer {
+    font-size: clamp(3.75rem, 18vw, 4.5rem);
+  }
+
+  .timer-surface--rest .timer-surface__secondary-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
