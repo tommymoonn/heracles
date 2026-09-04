@@ -301,6 +301,24 @@ describe('WorkoutStorage', () => {
       storage.loadCompletedSession(original.session.id),
     ).resolves.toEqual(original)
   })
+
+  it('deletes only the targeted completed session', async () => {
+    const driver = new MemoryWorkoutStorageDriver()
+    const storage = new WorkoutStorage(driver)
+    const target = completedWorkout(1_000, 4_000, 'target-session')
+    const survivor = completedWorkout(10_000, 14_000, 'survivor-session')
+
+    await storage.saveCompletedSession(target)
+    await storage.saveCompletedSession(survivor)
+    await storage.deleteCompletedSession(target.session.id)
+
+    await expect(
+      storage.loadCompletedSession(target.session.id),
+    ).resolves.toBeNull()
+    await expect(
+      storage.loadCompletedSession(survivor.session.id),
+    ).resolves.toEqual(survivor)
+  })
 })
 
 describe('WorkoutStorage active/completed move', () => {

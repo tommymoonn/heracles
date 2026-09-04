@@ -152,6 +152,16 @@ export class WorkoutStorage {
     )
   }
 
+  async deleteCompletedSession(id: string) {
+    await this.driver.transaction(
+      [COMPLETED_SESSIONS_STORE],
+      'readwrite',
+      async (transaction) => {
+        await transaction.delete(COMPLETED_SESSIONS_STORE, id)
+      },
+    )
+  }
+
   async listCompletedSessions(): Promise<CompletedWorkoutState[]> {
     return this.driver.transaction(
       [COMPLETED_SESSIONS_STORE],

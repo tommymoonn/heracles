@@ -3,8 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { RecordsDestination } from '../features/records/components/RecordsDestination'
 import { SavedSessionSurface } from '../features/records/components/SavedSessionSurface'
 import {
+  deleteSavedRecordsSession,
   loadCompletedRecordsSessions,
+  loadSavedRecordsSession,
   type RecordsSessionLoader,
+  type SavedSessionDeleter,
+  type SavedSessionLoader,
 } from '../features/records/recordsData'
 import { Button } from '../shared/ui'
 import {
@@ -26,6 +30,9 @@ type AppDestination =
 export type AppProps = Readonly<{
   runtimeFactory?: () => Promise<WorkoutRuntimeContract>
   recordsLoader?: RecordsSessionLoader
+  savedSessionLoader?: SavedSessionLoader
+  savedSessionDeleter?: SavedSessionDeleter
+  savedSessionDeleteConfirmationRequired?: boolean
   createId?: WorkoutTimerProps['createId']
   now?: WorkoutTimerProps['now']
   restTargetMs?: WorkoutTimerProps['restTargetMs']
@@ -37,6 +44,9 @@ export type AppProps = Readonly<{
 export function App({
   runtimeFactory,
   recordsLoader = loadCompletedRecordsSessions,
+  savedSessionLoader = loadSavedRecordsSession,
+  savedSessionDeleter = deleteSavedRecordsSession,
+  savedSessionDeleteConfirmationRequired = true,
   createId,
   now = Date.now,
   restTargetMs,
@@ -123,6 +133,15 @@ export function App({
   } else if (destination.kind === 'saved-session') {
     content = (
       <SavedSessionSurface
+        deleteConfirmationRequired={savedSessionDeleteConfirmationRequired}
+        deleteSession={savedSessionDeleter}
+        loadSession={savedSessionLoader}
+        onDeleted={() =>
+          setDestination({
+            kind: 'records',
+            restoreFocusSessionId: destination.sessionId,
+          })
+        }
         onBack={() =>
           setDestination({
             kind: 'records',

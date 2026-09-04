@@ -1,0 +1,140 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { CompletedWorkoutState } from '../../workout'
+import { SavedSessionSurface } from './SavedSessionSurface'
+
+function completedSession(id = 'session-42'): CompletedWorkoutState {
+  return {
+    status: 'completed',
+    finishedAtMs: 61_000,
+    session: {
+      id,
+      startedAtMs: 1_000,
+      accumulatedPauseMs: 0,
+      liveEventFloorAtMs: 61_000,
+      sets: [
+        {
+          id: 'set-1',
+          setNumber: 1,
+          completedAtMs: 11_000,
+          activeElapsedAtCompletionMs: 10_000,
+          restTargetMs: 30_000,
+          restIntervalMs: 20_000,
+        },
+        {
+          id: 'set-2',
+          setNumber: 2,
+          completedAtMs: 31_000,
+          activeElapsedAtCompletionMs: 30_000,
+          restTargetMs: 30_000,
+          restIntervalMs: 30_000,
+        },
+      ],
+    },
+  }
+}
+
+describe('SavedSessionSurface', () => {
+  it('loads immutable timing-only set detail with finalized rest intervals', async () => {
+    render(
+      <SavedSessionSurface
+        deleteSession={vi.fn()}
+        loadSession={async () => completedSession()}
+        onBack={() => undefined}
+        onDeleted={() => undefined}
+        sessionId="session-42"
+      />,
+    )
+
+    expect(screen.getByRole('heading', { name: 'Saved session' })).toHaveFocus()
+    expect(await screen.findByText('Set 1')).toBeInTheDocument()
+    expect(screen.getByText('Set 2')).toBeInTheDocument()
+    expect(screen.getByText('00:10')).toBeInTheDocument()
+    expect(screen.getAllByText('Rest interval')).toHaveLength(2)
+    expect(screen.getByText('00:20')).toBeInTheDocument()
+    expect(screen.getAllByText('00:30')).toHaveLength(2)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+  })
+
+  it('keeps whole-session Delete behind overflow and Cancel leaves the session untouched', async () => {
+    const deleteSession = vi.fn(async () => undefined)
+    render(
+      <SavedSessionSurface
+        deleteSession={deleteSession}
+        loadSession={async () => completedSession()}
+        onBack={() => undefined}
+        onDeleted={() => undefined}
+        sessionId="session-42"
+      />,
+    )
+
+    await screen.findByText('Set 1')
+    expect(screen.queryByRole('button', { name: 'Delete session' })).toBeNull()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+
+    expect(
+      screen.getByRole('heading', { name: 'Delete saved session?' }),
+    ).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(deleteSession).not.toHaveBeenCalled()
+    expect(screen.getByText('Set 1')).toBeInTheDocument()
+  })
+
+  it('confirms deletion for only the stable session id and reports completion', async () => {
+    const deleteSession = vi.fn(async () => undefined)
+    const onDeleted = vi.fn()
+    render(
+      <SavedSessionSurface
+        deleteSession={deleteSession}
+        loadSession={async () => completedSession('target-session')}
+        onBack={() => undefined}
+        onDeleted={onDeleted}
+        sessionId="target-session"
+      />,
+    )
+
+    await screen.findByText('Set 1')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+
+    expect(deleteSession).toHaveBeenCalledWith('target-session')
+    await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
+  })
+
+  it('can apply a later lower-risk confirmation policy without exposing a primary Delete action', async () => {
+    const deleteSession = vi.fn(async () => undefined)
+    const onDeleted = vi.fn()
+    render(
+      <SavedSessionSurface
+        deleteConfirmationRequired={false}
+        deleteSession={deleteSession}
+        loadSession={async () => completedSession()}
+        onBack={() => undefined}
+        onDeleted={onDeleted}
+        sessionId="session-42"
+      />,
+    )
+
+    await screen.findByText('Set 1')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+
+    expect(
+      screen.queryByRole('heading', { name: 'Delete saved session?' }),
+    ).toBeNull()
+    expect(deleteSession).toHaveBeenCalledWith('session-42')
+    await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
+  })
+})

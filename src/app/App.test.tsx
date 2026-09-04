@@ -172,4 +172,47 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Records' })).toHaveFocus()
     expect(recordsLoader).toHaveBeenCalledTimes(2)
   })
+
+  it('deletes the targeted saved session and returns to refreshed Records without removing another session', async () => {
+    const runtime = runtimeWithState()
+    const target = completedSession('target-session', 1_000, 61_000)
+    const survivor = completedSession('survivor-session', 100_000, 160_000)
+    let sessions = [target, survivor]
+    const savedSessionDeleter = vi.fn(async (sessionId: string) => {
+      sessions = sessions.filter((session) => session.session.id !== sessionId)
+    })
+
+    render(
+      <App
+        recordsLoader={async () => sessions}
+        runtimeFactory={async () => runtime}
+        savedSessionDeleter={savedSessionDeleter}
+        savedSessionLoader={async (sessionId) =>
+          sessions.find((session) => session.session.id === sessionId) ?? null
+        }
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    const rows = await screen.findAllByRole('button', { name: /workout/ })
+    const targetRow = rows[1]
+    if (!targetRow) throw new Error('Expected target Records row to render.')
+    fireEvent.click(targetRow)
+    await screen.findByText('Sets')
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+
+    await screen.findByRole('heading', { name: 'Records' })
+    const remainingRows = await screen.findAllByRole('button', {
+      name: /workout/,
+    })
+    expect(savedSessionDeleter).toHaveBeenCalledWith('target-session')
+    expect(remainingRows).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'Records' })).toHaveFocus()
+  })
 })
