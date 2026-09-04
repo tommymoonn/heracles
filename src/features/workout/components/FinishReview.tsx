@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
 import { Button } from '../../../shared/ui'
 import type { FinishReviewSummary } from '../model/finishReview'
@@ -13,6 +13,7 @@ export type FinishReviewProps = Readonly<{
   pending?: boolean
   saving?: boolean
   error?: string | null
+  secondaryActions?: ReactNode
 }>
 
 export function FinishReview({
@@ -23,6 +24,7 @@ export function FinishReview({
   pending = false,
   saving = false,
   error = null,
+  secondaryActions,
 }: FinishReviewProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
 
@@ -38,7 +40,10 @@ export function FinishReview({
       className="finish-review"
     >
       <header className="finish-review__header">
-        <p className="finish-review__eyebrow">Finish review</p>
+        <div className="finish-review__topline">
+          <p className="finish-review__eyebrow">Finish review</p>
+          {secondaryActions}
+        </div>
         <h1 id="finish-review-title" ref={titleRef} tabIndex={-1}>
           Finish workout
         </h1>

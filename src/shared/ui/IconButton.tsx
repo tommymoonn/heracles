@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 export interface IconButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -8,20 +8,27 @@ export interface IconButtonProps extends Omit<
   children: ReactNode
 }
 
-export function IconButton({
-  label,
-  children,
-  className,
-  type = 'button',
-  ...props
-}: IconButtonProps) {
-  const classes = ['ui-icon-button', className ?? ''].filter(Boolean).join(' ')
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
+  function IconButton(
+    { label, children, className, type = 'button', ...props },
+    ref,
+  ) {
+    const classes = ['ui-icon-button', className ?? '']
+      .filter(Boolean)
+      .join(' ')
 
-  return (
-    <button aria-label={label} className={classes} type={type} {...props}>
-      <span aria-hidden="true" className="ui-icon-button__glyph">
-        {children}
-      </span>
-    </button>
-  )
-}
+    return (
+      <button
+        aria-label={label}
+        className={classes}
+        ref={ref}
+        type={type}
+        {...props}
+      >
+        <span aria-hidden="true" className="ui-icon-button__glyph">
+          {children}
+        </span>
+      </button>
+    )
+  },
+)

@@ -128,6 +128,18 @@ function overtimeWorkout(): ActiveWorkoutState {
   return state
 }
 
+function completedWorkout(): CompletedWorkoutState {
+  const finishing = transitionWorkout(startedWorkout(), {
+    type: 'finishRequested',
+    atMs: 2_000,
+  })
+  const completed = transitionWorkout(finishing, { type: 'sessionSaved' })
+  if (completed.status !== 'completed') {
+    throw new Error('Expected completed fixture')
+  }
+  return completed
+}
+
 async function initializedController(
   storage = new MemoryDurabilityStorage(),
   nowMs = 1_000,
@@ -367,7 +379,10 @@ describe('WorkoutPersistenceController', () => {
   })
 
   it('durably discards before reporting idle and keeps prior state on clear failure', async () => {
-    const { controller, storage, scheduler } = await initializedController()
+    const storage = new MemoryDurabilityStorage()
+    const existingCompleted = completedWorkout()
+    storage.completed.set(existingCompleted.session.id, existingCompleted)
+    const { controller, scheduler } = await initializedController(storage)
     await controller.dispatch({
       type: 'workoutStarted',
       sessionId: 'session-discard',
@@ -385,6 +400,10 @@ describe('WorkoutPersistenceController', () => {
     await controller.dispatch({ type: 'workoutDiscarded' })
     expect(controller.getState()).toEqual(initialWorkoutState)
     expect(storage.active).toBeNull()
+    expect(storage.completed.get(existingCompleted.session.id)).toBe(
+      existingCompleted,
+    )
+    expect(storage.completedMoveCount).toBe(0)
     expect(scheduler.cancelled).toBe(true)
   })
 

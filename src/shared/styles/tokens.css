@@ -37,6 +37,10 @@
   --color-signal-pressed: #c94f1d;
   --color-signal-text: #201c16;
   --color-utility-text: #f4f0e3;
+  --color-destructive: #8b3e2f;
+  --color-destructive-hover: #7a3428;
+  --color-destructive-pressed: #692b22;
+  --color-destructive-text: #f4f0e3;
   --color-backdrop: rgb(34 37 30 / 38%);
   --surface-inset-highlight: rgb(255 255 255 / 18%);
 

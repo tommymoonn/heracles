@@ -12,6 +12,14 @@
   gap: var(--space-3);
 }
 
+.finish-review__topline {
+  display: flex;
+  min-height: var(--mobile-target-min);
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+
 .finish-review__eyebrow,
 .finish-review__description,
 .finish-review__summary,

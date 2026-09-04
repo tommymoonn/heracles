@@ -164,16 +164,18 @@ describe('WorkoutTimer', () => {
     })
   })
 
-  it('does not expose discard before the safe destructive flow exists', () => {
+  it('keeps Discard out of the primary action surface', () => {
     const controller = createController(activeAt())
     const runtime = new WorkoutRuntime(controller, { now: () => 21_000 })
 
     render(<WorkoutTimer now={() => 21_000} runtime={runtime} />)
 
-    expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
     expect(
-      screen.queryByRole('button', { name: 'More workout actions' }),
+      screen.queryByRole('menuitem', { name: 'Discard workout' }),
     ).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'More workout actions' }),
+    ).toBeInTheDocument()
     expect(controller.dispatch).not.toHaveBeenCalledWith({
       type: 'workoutDiscarded',
     })

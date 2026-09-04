@@ -19,8 +19,10 @@ import { getFinishReviewSummary } from '../model/finishReview'
 import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
 import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
 import { CurrentSessionRegion } from './CurrentSessionRegion'
+import { DiscardWorkoutConfirmation } from './DiscardWorkoutConfirmation'
 import { FinishReview } from './FinishReview'
 import { MobileSetLog } from './MobileSetLog'
+import { WorkoutActionsMenu } from './WorkoutActionsMenu'
 import { SaveSuccess } from './SaveSuccess'
 import './WorkoutTimer.css'
 
@@ -34,6 +36,7 @@ export type WorkoutTimerProps = Readonly<{
   createId?: () => string
   now?: () => number
   restTargetMs?: number
+  discardConfirmationRequired?: boolean
 }>
 
 function formatElapsed(ms: number) {
@@ -86,6 +89,7 @@ export function WorkoutTimer({
   createId = createStableId,
   now = Date.now,
   restTargetMs = DEFAULT_REST_TARGET_MS,
+  discardConfirmationRequired = true,
 }: WorkoutTimerProps) {
   const mountedRef = useRef(true)
   const pendingRef = useRef(false)
@@ -100,12 +104,15 @@ export function WorkoutTimer({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [surface, setSurface] = useState<'timer' | 'set-log'>('timer')
+  const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false)
   const setLogTriggerRef = useRef<HTMLButtonElement>(null)
+  const workoutActionsTriggerRef = useRef<HTMLButtonElement>(null)
   const liveHeadingRef = useRef<HTMLHeadingElement>(null)
   const idleHeadingRef = useRef<HTMLHeadingElement>(null)
   const restoreSetLogFocusRef = useRef(false)
   const restoreFinishFocusRef = useRef(false)
   const restoreIdleFocusRef = useRef(false)
+  const restoreDiscardTriggerFocusRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -176,13 +183,26 @@ export function WorkoutTimer({
   }, [dispatch, state.status])
 
   useEffect(() => {
-    if (state.status !== 'idle' || !restoreIdleFocusRef.current) {
+    if (
+      state.status !== 'idle' ||
+      discardConfirmationOpen ||
+      !restoreIdleFocusRef.current
+    ) {
       return
     }
 
     restoreIdleFocusRef.current = false
     idleHeadingRef.current?.focus()
-  }, [state.status])
+  }, [discardConfirmationOpen, state.status])
+
+  useEffect(() => {
+    if (discardConfirmationOpen || !restoreDiscardTriggerFocusRef.current) {
+      return
+    }
+
+    restoreDiscardTriggerFocusRef.current = false
+    workoutActionsTriggerRef.current?.focus()
+  }, [discardConfirmationOpen])
 
   const elapsed = formatElapsed(getActiveDurationMs(state, renderNowMs))
   const restTiming = getRestTiming(state, renderNowMs)
@@ -213,6 +233,38 @@ export function WorkoutTimer({
     setSurface('timer')
   }
 
+  const discardWorkout = async () => {
+    restoreIdleFocusRef.current = true
+    await dispatch(
+      { type: 'workoutDiscarded' },
+      'Unable to discard workout. Your workout is still available.',
+    )
+
+    if (runtime.getState().status === 'idle') {
+      setDiscardConfirmationOpen(false)
+    } else {
+      restoreIdleFocusRef.current = false
+    }
+  }
+
+  const requestDiscardWorkout = () => {
+    if (discardConfirmationRequired) {
+      setError(null)
+      setDiscardConfirmationOpen(true)
+      return
+    }
+
+    void discardWorkout()
+  }
+
+  const workoutActions = (
+    <WorkoutActionsMenu
+      disabled={pending}
+      onDiscardRequested={requestDiscardWorkout}
+      triggerRef={workoutActionsTriggerRef}
+    />
+  )
+
   const setLogTrigger =
     currentSessionRows.length > 0 ? (
       <button
@@ -240,6 +292,21 @@ export function WorkoutTimer({
       ) : null}
     </div>
   )
+
+  if (discardConfirmationOpen) {
+    return (
+      <DiscardWorkoutConfirmation
+        error={error}
+        onCancel={() => {
+          restoreDiscardTriggerFocusRef.current = true
+          setError(null)
+          setDiscardConfirmationOpen(false)
+        }}
+        onConfirm={() => void discardWorkout()}
+        pending={pending}
+      />
+    )
+  }
 
   if (state.status === 'completed') {
     return <SaveSuccess />
@@ -292,7 +359,10 @@ export function WorkoutTimer({
       >
         <div className="timer-surface__topline">
           <p className="timer-surface__eyebrow">{pausedContext}</p>
-          {setLogTrigger}
+          <div className="timer-surface__top-actions">
+            {setLogTrigger}
+            {workoutActions}
+          </div>
         </div>
         <div className="timer-surface__state">
           <h1 id="timer-paused-title">Paused</h1>
@@ -333,7 +403,10 @@ export function WorkoutTimer({
       >
         <div className="timer-surface__topline">
           <p className="timer-surface__eyebrow">Set {upcomingSetNumber}</p>
-          {setLogTrigger}
+          <div className="timer-surface__top-actions">
+            {setLogTrigger}
+            {workoutActions}
+          </div>
         </div>
         <div className="timer-surface__state">
           <h1 id="timer-active-title" ref={liveHeadingRef} tabIndex={-1}>
@@ -416,6 +489,7 @@ export function WorkoutTimer({
         }}
         pending={pending}
         saving={saving}
+        secondaryActions={workoutActions}
         summary={getFinishReviewSummary(state)}
       />
     )
@@ -455,6 +529,7 @@ export function WorkoutTimer({
               ×
             </IconButton>
           ) : null}
+          {workoutActions}
         </div>
       </div>
 

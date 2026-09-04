@@ -1,0 +1,39 @@
+.workout-actions {
+  position: relative;
+}
+
+.workout-actions__menu {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  width: max-content;
+  min-width: 180px;
+  padding: var(--space-1);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: 0 8px 20px rgb(34 37 30 / 14%);
+}
+
+.workout-actions__discard {
+  width: 100%;
+  min-height: var(--mobile-target-min);
+  padding: var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-destructive);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+}
+
+.workout-actions__discard:hover,
+.workout-actions__discard:focus-visible {
+  background: var(--color-surface-hover);
+}
+
+.workout-actions__discard:active {
+  background: var(--color-surface-pressed);
+}
