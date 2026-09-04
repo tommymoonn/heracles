@@ -69,8 +69,7 @@
   text-transform: uppercase;
 }
 
-.timer-surface--paused .timer-surface__state h1,
-.timer-surface--handoff .timer-surface__state h1 {
+.timer-surface--paused .timer-surface__state h1 {
   font-size: clamp(3rem, 8vw, 4.75rem);
 }
 
@@ -128,8 +127,7 @@
     font-size: clamp(3.5rem, 18vw, 4.25rem);
   }
 
-  .timer-surface--paused .timer-surface__state h1,
-  .timer-surface--handoff .timer-surface__state h1 {
+  .timer-surface--paused .timer-surface__state h1 {
     font-size: clamp(3rem, 15vw, 3.75rem);
   }
 

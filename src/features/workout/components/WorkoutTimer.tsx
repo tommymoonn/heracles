@@ -15,9 +15,11 @@ import {
   type WorkoutState,
 } from '../model/workoutState'
 import { getCurrentSessionLogRows } from '../model/currentSessionLog'
+import { getFinishReviewSummary } from '../model/finishReview'
 import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
 import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
 import { CurrentSessionRegion } from './CurrentSessionRegion'
+import { FinishReview } from './FinishReview'
 import { MobileSetLog } from './MobileSetLog'
 import './WorkoutTimer.css'
 
@@ -96,7 +98,9 @@ export function WorkoutTimer({
   const [error, setError] = useState<string | null>(null)
   const [surface, setSurface] = useState<'timer' | 'set-log'>('timer')
   const setLogTriggerRef = useRef<HTMLButtonElement>(null)
+  const liveHeadingRef = useRef<HTMLHeadingElement>(null)
   const restoreSetLogFocusRef = useRef(false)
+  const restoreFinishFocusRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -164,6 +168,15 @@ export function WorkoutTimer({
     restoreSetLogFocusRef.current = false
     setLogTriggerRef.current?.focus()
   }, [surface])
+
+  useEffect(() => {
+    if (!restoreFinishFocusRef.current || !isLiveState(state)) {
+      return
+    }
+
+    restoreFinishFocusRef.current = false
+    liveHeadingRef.current?.focus()
+  }, [state])
 
   const closeSetLog = () => {
     restoreSetLogFocusRef.current = true
@@ -287,7 +300,9 @@ export function WorkoutTimer({
           {setLogTrigger}
         </div>
         <div className="timer-surface__state">
-          <h1 id="timer-active-title">Ready</h1>
+          <h1 id="timer-active-title" ref={liveHeadingRef} tabIndex={-1}>
+            Ready
+          </h1>
           <p className="timer-surface__elapsed">Workout {elapsed}</p>
         </div>
         <div className="timer-surface__actions">
@@ -336,35 +351,21 @@ export function WorkoutTimer({
   }
 
   if (state.status === 'finishing') {
-    return renderWorkspace(
-      <section
-        aria-labelledby="timer-finishing-title"
-        className="timer-surface timer-surface--handoff"
-      >
-        <div className="timer-surface__topline">
-          <p className="timer-surface__eyebrow">Finishing</p>
-        </div>
-        <div className="timer-surface__state">
-          <h1 id="timer-finishing-title">Finish workout</h1>
-          <p className="timer-surface__elapsed">Workout {elapsed}</p>
-        </div>
-        <div className="timer-surface__actions">
-          <Button
-            disabled={pending}
-            fullWidth
-            onClick={() =>
-              void dispatch({ type: 'finishCancelled', atMs: now() })
+    return (
+      <FinishReview
+        error={error}
+        formatDuration={formatElapsed}
+        onContinue={() => {
+          restoreFinishFocusRef.current = true
+          void dispatch({ type: 'finishCancelled', atMs: now() }).then(() => {
+            if (!isLiveState(runtime.getState())) {
+              restoreFinishFocusRef.current = false
             }
-          >
-            Continue workout
-          </Button>
-        </div>
-        {error ? (
-          <p className="timer-surface__error" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </section>,
+          })
+        }}
+        pending={pending}
+        summary={getFinishReviewSummary(state)}
+      />
     )
   }
 
@@ -406,7 +407,12 @@ export function WorkoutTimer({
       </div>
 
       <div className="timer-surface__state timer-rest-state">
-        <h1 className="timer-rest-state__timer" id="timer-rest-title">
+        <h1
+          className="timer-rest-state__timer"
+          id="timer-rest-title"
+          ref={liveHeadingRef}
+          tabIndex={-1}
+        >
           {restDisplay}
         </h1>
         <p className="timer-rest-state__target">
