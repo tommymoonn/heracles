@@ -104,12 +104,12 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
     })
 
     const first = render(<WorkoutTimer runtime={runtime} now={() => nowMs} />)
-    expect(screen.getByText('00:20')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '00:20' })).toBeInTheDocument()
     first.unmount()
 
     nowMs = 17_000
     render(<WorkoutTimer runtime={runtime} now={() => nowMs} />)
-    expect(screen.getByText('00:15')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '00:15' })).toBeInTheDocument()
     expect(runtime.getState().status).toBe('resting')
   })
 

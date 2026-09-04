@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react'
 
 import { Button, IconButton } from '../../../shared/ui'
@@ -13,8 +14,10 @@ import {
   type WorkoutEvent,
   type WorkoutState,
 } from '../model/workoutState'
+import { getCurrentSessionLogRows } from '../model/currentSessionLog'
 import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
 import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
+import { CurrentSessionRegion } from './CurrentSessionRegion'
 import './WorkoutTimer.css'
 
 const DEFAULT_REST_TARGET_MS = 90_000
@@ -143,9 +146,21 @@ export function WorkoutTimer({
   const restTiming = getRestTiming(state, renderNowMs)
   const setCount = getSessionSetCount(state)
   const upcomingSetNumber = setCount + 1
+  const currentSessionRows = getCurrentSessionLogRows(state, renderNowMs)
+
+  const renderWorkspace = (surface: ReactNode) => (
+    <div
+      className={`workout-workspace${currentSessionRows.length > 0 ? ' workout-workspace--with-session' : ''}`}
+    >
+      {surface}
+      {currentSessionRows.length > 0 ? (
+        <CurrentSessionRegion rows={currentSessionRows} />
+      ) : null}
+    </div>
+  )
 
   if (state.status === 'idle' || state.status === 'completed') {
-    return (
+    return renderWorkspace(
       <section
         aria-labelledby="timer-idle-title"
         className="timer-surface timer-surface--idle"
@@ -176,13 +191,13 @@ export function WorkoutTimer({
             {error}
           </p>
         ) : null}
-      </section>
+      </section>,
     )
   }
 
   if (state.status === 'paused') {
     const pausedContext = getLiveContextLabel(state.previous)
-    return (
+    return renderWorkspace(
       <section
         aria-labelledby="timer-paused-title"
         className="timer-surface timer-surface--paused"
@@ -217,12 +232,12 @@ export function WorkoutTimer({
             {error}
           </p>
         ) : null}
-      </section>
+      </section>,
     )
   }
 
   if (state.status === 'active-set') {
-    return (
+    return renderWorkspace(
       <section
         aria-labelledby="timer-active-title"
         className="timer-surface timer-surface--active"
@@ -275,12 +290,12 @@ export function WorkoutTimer({
             {error}
           </p>
         ) : null}
-      </section>
+      </section>,
     )
   }
 
   if (state.status === 'finishing') {
-    return (
+    return renderWorkspace(
       <section
         aria-labelledby="timer-finishing-title"
         className="timer-surface timer-surface--handoff"
@@ -308,7 +323,7 @@ export function WorkoutTimer({
             {error}
           </p>
         ) : null}
-      </section>
+      </section>,
     )
   }
 
@@ -329,7 +344,7 @@ export function WorkoutTimer({
     ? `-${formatElapsed(restTiming.overtimeMs)}`
     : formatElapsed(Math.max(0, restTiming.remainingMs))
 
-  return (
+  return renderWorkspace(
     <section
       aria-labelledby="timer-rest-title"
       className={`timer-surface timer-surface--rest${overtime ? ' timer-surface--overtime' : ''}`}
@@ -431,6 +446,6 @@ export function WorkoutTimer({
           {error}
         </p>
       ) : null}
-    </section>
+    </section>,
   )
 }

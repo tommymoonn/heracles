@@ -1,10 +1,39 @@
-.timer-surface {
+.workout-workspace {
   display: grid;
   width: min(100%, 760px);
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+}
+
+.workout-workspace--with-session {
+  width: min(100%, 1120px);
+}
+
+.timer-surface {
+  display: grid;
+  width: 100%;
   min-height: min(620px, calc(100dvh - (2 * var(--page-gutter)) - 170px));
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: var(--space-5);
   align-self: stretch;
+}
+
+@media (min-width: 1000px) {
+  .workout-workspace--with-session {
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+    gap: var(--space-5);
+  }
+}
+
+@media (max-width: 999px) {
+  .workout-workspace--with-session {
+    width: min(100%, 760px);
+  }
+
+  .current-session-region {
+    display: none;
+  }
 }
 
 .timer-surface__topline {
