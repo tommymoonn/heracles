@@ -9,7 +9,9 @@ export type FinishReviewProps = Readonly<{
   summary: FinishReviewSummary
   formatDuration: (ms: number) => string
   onContinue: () => void
+  onSave: () => void
   pending?: boolean
+  saving?: boolean
   error?: string | null
 }>
 
@@ -17,7 +19,9 @@ export function FinishReview({
   summary,
   formatDuration,
   onContinue,
+  onSave,
   pending = false,
+  saving = false,
   error = null,
 }: FinishReviewProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -28,6 +32,7 @@ export function FinishReview({
 
   return (
     <section
+      aria-busy={pending}
       aria-labelledby="finish-review-title"
       aria-describedby="finish-review-description"
       className="finish-review"
@@ -61,6 +66,9 @@ export function FinishReview({
       </dl>
 
       <div className="finish-review__actions">
+        <Button disabled={pending} fullWidth onClick={onSave} variant="primary">
+          {saving ? 'Saving…' : 'Save session'}
+        </Button>
         <Button disabled={pending} fullWidth onClick={onContinue}>
           Continue workout
         </Button>

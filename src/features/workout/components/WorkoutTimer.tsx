@@ -21,11 +21,13 @@ import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
 import { CurrentSessionRegion } from './CurrentSessionRegion'
 import { FinishReview } from './FinishReview'
 import { MobileSetLog } from './MobileSetLog'
+import { SaveSuccess } from './SaveSuccess'
 import './WorkoutTimer.css'
 
 const DEFAULT_REST_TARGET_MS = 90_000
 const DISPLAY_TICK_MS = 1_000
 const REST_ADJUSTMENT_MS = 10_000
+const SAVE_SUCCESS_DURATION_MS = 1_400
 
 export type WorkoutTimerProps = Readonly<{
   runtime: WorkoutRuntimeContract
@@ -95,12 +97,15 @@ export function WorkoutTimer({
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
   const [renderNowMs, setRenderNowMs] = useState(() => now())
   const [pending, setPending] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [surface, setSurface] = useState<'timer' | 'set-log'>('timer')
   const setLogTriggerRef = useRef<HTMLButtonElement>(null)
   const liveHeadingRef = useRef<HTMLHeadingElement>(null)
+  const idleHeadingRef = useRef<HTMLHeadingElement>(null)
   const restoreSetLogFocusRef = useRef(false)
   const restoreFinishFocusRef = useRef(false)
+  const restoreIdleFocusRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -122,7 +127,10 @@ export function WorkoutTimer({
   }, [now, state])
 
   const dispatch = useCallback(
-    async (event: WorkoutEvent) => {
+    async (
+      event: WorkoutEvent,
+      failureMessage = 'Unable to update workout. Try again.',
+    ) => {
       if (pendingRef.current) {
         return
       }
@@ -142,7 +150,7 @@ export function WorkoutTimer({
         }
       } catch {
         if (mountedRef.current) {
-          setError('Unable to update workout. Try again.')
+          setError(failureMessage)
         }
       } finally {
         pendingRef.current = false
@@ -153,6 +161,28 @@ export function WorkoutTimer({
     },
     [now, runtime],
   )
+
+  useEffect(() => {
+    if (state.status !== 'completed') {
+      return
+    }
+
+    const handle = globalThis.setTimeout(() => {
+      restoreIdleFocusRef.current = true
+      void dispatch({ type: 'completionAcknowledged' })
+    }, SAVE_SUCCESS_DURATION_MS)
+
+    return () => globalThis.clearTimeout(handle)
+  }, [dispatch, state.status])
+
+  useEffect(() => {
+    if (state.status !== 'idle' || !restoreIdleFocusRef.current) {
+      return
+    }
+
+    restoreIdleFocusRef.current = false
+    idleHeadingRef.current?.focus()
+  }, [state.status])
 
   const elapsed = formatElapsed(getActiveDurationMs(state, renderNowMs))
   const restTiming = getRestTiming(state, renderNowMs)
@@ -211,7 +241,11 @@ export function WorkoutTimer({
     </div>
   )
 
-  if (state.status === 'idle' || state.status === 'completed') {
+  if (state.status === 'completed') {
+    return <SaveSuccess />
+  }
+
+  if (state.status === 'idle') {
     return renderWorkspace(
       <section
         aria-labelledby="timer-idle-title"
@@ -219,7 +253,9 @@ export function WorkoutTimer({
       >
         <div className="timer-surface__state">
           <p className="timer-surface__eyebrow">Timer</p>
-          <h1 id="timer-idle-title">Ready</h1>
+          <h1 id="timer-idle-title" ref={idleHeadingRef} tabIndex={-1}>
+            Ready
+          </h1>
           <p className="timer-surface__message">No active workout.</p>
         </div>
         <div className="timer-surface__actions">
@@ -363,7 +399,23 @@ export function WorkoutTimer({
             }
           })
         }}
+        onSave={() => {
+          if (pendingRef.current) {
+            return
+          }
+
+          setSaving(true)
+          void dispatch(
+            { type: 'sessionSaved' },
+            'Unable to save workout. Your workout is still available.',
+          ).finally(() => {
+            if (mountedRef.current) {
+              setSaving(false)
+            }
+          })
+        }}
         pending={pending}
+        saving={saving}
         summary={getFinishReviewSummary(state)}
       />
     )

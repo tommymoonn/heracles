@@ -133,7 +133,7 @@ describe('workout state transitions', () => {
       [
         'completed',
         transitionWorkout(finishingWorkout(), { type: 'sessionSaved' }),
-        [],
+        ['completionAcknowledged'],
       ],
     ] as const
     const events: WorkoutEvent[] = [
@@ -155,6 +155,7 @@ describe('workout state transitions', () => {
       { type: 'finishRequested', atMs: VALID_EVENT_AT_MS },
       { type: 'finishCancelled', atMs: VALID_EVENT_AT_MS },
       { type: 'sessionSaved' },
+      { type: 'completionAcknowledged' },
       { type: 'workoutDiscarded' },
     ]
 
@@ -436,6 +437,7 @@ describe('workout state transitions', () => {
       { type: 'finishRequested', atMs: VALID_EVENT_AT_MS },
       { type: 'finishCancelled', atMs: VALID_EVENT_AT_MS },
       { type: 'sessionSaved' },
+      { type: 'completionAcknowledged' },
       { type: 'workoutDiscarded' },
     ] satisfies WorkoutEvent[]) {
       expectIgnored(initialWorkoutState, event)

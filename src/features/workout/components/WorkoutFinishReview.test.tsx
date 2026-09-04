@@ -54,7 +54,7 @@ function overtimeState() {
 }
 
 describe('WorkoutTimer finish review', () => {
-  it('renders a read-only zero-set review without pretending Save exists', async () => {
+  it('renders a read-only zero-set review with Save and no editable metadata', async () => {
     const controller = createController(activeState())
     const runtime = new WorkoutRuntime(controller, { now: () => 21_000 })
 
@@ -72,7 +72,9 @@ describe('WorkoutTimer finish review', () => {
     expect(screen.getByText('Total rest interval')).toBeInTheDocument()
     expect(screen.getByText('00:00')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: /save/i })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Save session' }),
+    ).toBeInTheDocument()
     expect(screen.queryByText('Current session')).toBeNull()
   })
 

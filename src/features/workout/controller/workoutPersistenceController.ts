@@ -195,7 +195,9 @@ export class WorkoutPersistenceController {
       if (nextState.status === 'completed') {
         await this.storage.saveCompletedSessionAndClearActiveWorkout(nextState)
       } else if (nextState.status === 'idle') {
-        await this.storage.clearActiveWorkout()
+        if (this.state.status !== 'completed') {
+          await this.storage.clearActiveWorkout()
+        }
       } else {
         await this.storage.saveActiveWorkout(nextState)
       }

@@ -87,6 +87,7 @@ export type WorkoutEvent =
   | Readonly<{ type: 'finishRequested'; atMs: number }>
   | Readonly<{ type: 'finishCancelled'; atMs: number }>
   | Readonly<{ type: 'sessionSaved' }>
+  | Readonly<{ type: 'completionAcknowledged' }>
   | Readonly<{ type: 'workoutDiscarded' }>
 
 export const initialWorkoutState: IdleWorkoutState = { status: 'idle' }
@@ -381,6 +382,13 @@ export function transitionWorkout(
         session: state.session,
         finishedAtMs: state.finishedAtMs,
       }
+
+    case 'completionAcknowledged':
+      if (state.status !== 'completed') {
+        return state
+      }
+
+      return initialWorkoutState
 
     case 'workoutDiscarded':
       if (state.status === 'idle' || state.status === 'completed') {

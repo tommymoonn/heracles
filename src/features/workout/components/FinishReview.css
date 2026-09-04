@@ -80,6 +80,7 @@
 
 .finish-review__actions {
   display: grid;
+  gap: var(--space-3);
 }
 
 .finish-review__error {

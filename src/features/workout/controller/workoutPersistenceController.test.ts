@@ -417,6 +417,34 @@ describe('WorkoutPersistenceController', () => {
     expect(scheduler.cancelled).toBe(true)
   })
 
+  it('commits a completed session exactly once and returns completed success to idle without another storage write', async () => {
+    const { controller, storage } = await initializedController()
+    await dispatchAll(controller, [
+      { type: 'workoutStarted', sessionId: 'session-save-once', atMs: 1_000 },
+      {
+        type: 'setCompleted',
+        setId: 'set-save-once',
+        atMs: 2_000,
+        restTargetMs: 60_000,
+      },
+      { type: 'finishRequested', atMs: 5_000 },
+    ])
+
+    await controller.dispatch({ type: 'sessionSaved' })
+    await controller.dispatch({ type: 'sessionSaved' })
+
+    expect(storage.completedMoveCount).toBe(1)
+    const saved = storage.completed.get('session-save-once')
+    expect(saved?.session.sets[0]?.restIntervalMs).toBe(3_000)
+
+    const clearsBeforeAcknowledgement = storage.clearCount
+    await controller.dispatch({ type: 'completionAcknowledged' })
+
+    expect(controller.getState()).toEqual(initialWorkoutState)
+    expect(storage.completedMoveCount).toBe(1)
+    expect(storage.clearCount).toBe(clearsBeforeAcknowledgement)
+  })
+
   it('keeps product state unchanged when an ordinary transition write fails', async () => {
     const { controller, storage } = await initializedController()
     await controller.dispatch({
