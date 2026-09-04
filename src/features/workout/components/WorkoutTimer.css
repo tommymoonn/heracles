@@ -150,6 +150,21 @@
   align-items: center;
 }
 
+.timer-surface__set-log-trigger {
+  display: none;
+  min-height: var(--mobile-target-min);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 999px) {
+  .timer-surface__set-log-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
 .timer-surface__rest-frozen {
   margin: 0;
   color: var(--color-text);

@@ -18,6 +18,7 @@ import { getCurrentSessionLogRows } from '../model/currentSessionLog'
 import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
 import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
 import { CurrentSessionRegion } from './CurrentSessionRegion'
+import { MobileSetLog } from './MobileSetLog'
 import './WorkoutTimer.css'
 
 const DEFAULT_REST_TARGET_MS = 90_000
@@ -93,6 +94,9 @@ export function WorkoutTimer({
   const [renderNowMs, setRenderNowMs] = useState(() => now())
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [surface, setSurface] = useState<'timer' | 'set-log'>('timer')
+  const setLogTriggerRef = useRef<HTMLButtonElement>(null)
+  const restoreSetLogFocusRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -124,8 +128,12 @@ export function WorkoutTimer({
       setError(null)
 
       try {
-        await runtime.dispatch(event)
+        const nextState = await runtime.dispatch(event)
         if (mountedRef.current) {
+          if (getCurrentSessionLogRows(nextState, now()).length === 0) {
+            restoreSetLogFocusRef.current = false
+            setSurface('timer')
+          }
           setRenderNowMs(now())
         }
       } catch {
@@ -148,11 +156,42 @@ export function WorkoutTimer({
   const upcomingSetNumber = setCount + 1
   const currentSessionRows = getCurrentSessionLogRows(state, renderNowMs)
 
-  const renderWorkspace = (surface: ReactNode) => (
+  useEffect(() => {
+    if (surface !== 'timer' || !restoreSetLogFocusRef.current) {
+      return
+    }
+
+    restoreSetLogFocusRef.current = false
+    setLogTriggerRef.current?.focus()
+  }, [surface])
+
+  const closeSetLog = () => {
+    restoreSetLogFocusRef.current = true
+    setSurface('timer')
+  }
+
+  const setLogTrigger =
+    currentSessionRows.length > 0 ? (
+      <button
+        aria-label="Open set log"
+        className="ui-button ui-button--secondary timer-surface__set-log-trigger"
+        onClick={() => setSurface('set-log')}
+        ref={setLogTriggerRef}
+        type="button"
+      >
+        Set log
+      </button>
+    ) : null
+
+  if (surface === 'set-log' && currentSessionRows.length > 0) {
+    return <MobileSetLog onClose={closeSetLog} rows={currentSessionRows} />
+  }
+
+  const renderWorkspace = (timerSurface: ReactNode) => (
     <div
       className={`workout-workspace${currentSessionRows.length > 0 ? ' workout-workspace--with-session' : ''}`}
     >
-      {surface}
+      {timerSurface}
       {currentSessionRows.length > 0 ? (
         <CurrentSessionRegion rows={currentSessionRows} />
       ) : null}
@@ -204,6 +243,7 @@ export function WorkoutTimer({
       >
         <div className="timer-surface__topline">
           <p className="timer-surface__eyebrow">{pausedContext}</p>
+          {setLogTrigger}
         </div>
         <div className="timer-surface__state">
           <h1 id="timer-paused-title">Paused</h1>
@@ -244,6 +284,7 @@ export function WorkoutTimer({
       >
         <div className="timer-surface__topline">
           <p className="timer-surface__eyebrow">Set {upcomingSetNumber}</p>
+          {setLogTrigger}
         </div>
         <div className="timer-surface__state">
           <h1 id="timer-active-title">Ready</h1>
@@ -351,16 +392,17 @@ export function WorkoutTimer({
     >
       <div className="timer-surface__topline">
         <p className="timer-surface__eyebrow">{getLiveContextLabel(state)}</p>
-        {overtime && runtime.isRestAlertDismissible() ? (
-          <div className="timer-surface__top-actions">
+        <div className="timer-surface__top-actions">
+          {setLogTrigger}
+          {overtime && runtime.isRestAlertDismissible() ? (
             <IconButton
               label="Dismiss rest alert"
               onClick={() => runtime.dismissRestAlert(currentSet.id)}
             >
               ×
             </IconButton>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
       <div className="timer-surface__state timer-rest-state">

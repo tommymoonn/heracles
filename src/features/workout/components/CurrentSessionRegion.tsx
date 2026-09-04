@@ -3,6 +3,10 @@ import type {
   CurrentSessionSetLogAction,
   CurrentSessionSetLogRow,
 } from '../model/currentSessionLog'
+import {
+  formatSetLogDuration,
+  getSetLogIntervalPresentation,
+} from './currentSessionPresentation'
 
 import './CurrentSessionRegion.css'
 
@@ -13,36 +17,6 @@ export type CurrentSessionRegionProps = Readonly<{
     action: CurrentSessionSetLogAction,
   ) => void
 }>
-
-function formatDuration(ms: number) {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1_000))
-  const hours = Math.floor(totalSeconds / 3_600)
-  const minutes = Math.floor((totalSeconds % 3_600) / 60)
-  const seconds = totalSeconds % 60
-
-  if (hours > 0) {
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-  }
-
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-}
-
-function getIntervalPresentation(row: CurrentSessionSetLogRow) {
-  switch (row.restInterval.status) {
-    case 'finalized':
-      return {
-        label: 'Rest interval',
-        value: formatDuration(row.restInterval.durationMs),
-      }
-    case 'live':
-      return {
-        label: row.restInterval.paused ? 'Paused interval' : 'Live interval',
-        value: formatDuration(row.restInterval.elapsedMs),
-      }
-    case 'unavailable':
-      return { label: 'Rest interval', value: '—' }
-  }
-}
 
 export function CurrentSessionRegion({
   rows,
@@ -69,7 +43,7 @@ export function CurrentSessionRegion({
 
       <ol className="current-session-region__list">
         {rows.map((row) => {
-          const interval = getIntervalPresentation(row)
+          const interval = getSetLogIntervalPresentation(row)
           const canRequestDelete =
             onActionRequested !== undefined &&
             row.overflowActions.includes('delete-set')
@@ -79,7 +53,7 @@ export function CurrentSessionRegion({
               <div className="current-session-row__identity">
                 <p className="current-session-row__set">Set {row.setNumber}</p>
                 <p className="current-session-row__completed">
-                  Completed {formatDuration(row.completionElapsedMs)}
+                  Completed {formatSetLogDuration(row.completionElapsedMs)}
                 </p>
               </div>
 
