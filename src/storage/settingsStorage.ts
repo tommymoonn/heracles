@@ -17,7 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function parseSettings(value: unknown): AppSettings {
+export function validateAppSettings(value: unknown): AppSettings {
   if (!isRecord(value)) {
     throw new PersistedDataError('Persisted settings must be an object')
   }
@@ -79,7 +79,7 @@ export class SettingsStorage {
   constructor(private readonly storage: Storage = globalThis.localStorage) {}
 
   save(settings: AppSettings) {
-    const validated = parseSettings(settings)
+    const validated = validateAppSettings(settings)
     this.storage.setItem(
       SETTINGS_STORAGE_KEY,
       JSON.stringify({ version: SETTINGS_SCHEMA_VERSION, settings: validated }),
@@ -119,7 +119,7 @@ export class SettingsStorage {
       )
     }
 
-    return parseSettings(parsed.settings)
+    return validateAppSettings(parsed.settings)
   }
 
   clear() {
