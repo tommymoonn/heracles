@@ -29,7 +29,8 @@
   --color-text: #22251e;
   --color-text-muted: #5b6054;
   --color-line: #aaa28e;
-  --color-control-line: #7c7564;
+  --color-line-strong: #7c7564;
+  --color-control-line: var(--color-line-strong);
   --color-utility: #4a5a34;
   --color-utility-label: #586344;
   --color-signal: #e8662c;
@@ -78,15 +79,54 @@
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/*
- * Dark Field Instrument is intentionally deferred. Semantic component tokens
- * remain theme-agnostic so the approved dark palette can be introduced later
- * without changing component contracts. Until then, every theme preference
- * resolves to the approved light baseline.
- */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Field Instrument dark palette */
+  --color-canvas: #151611;
+  --color-surface: #1d1f18;
+  --color-surface-subtle: #262920;
+  --color-text: #f0ead8;
+  --color-text-muted: #b6b1a0;
+  --color-line: #4a4d3e;
+  --color-line-strong: #686c56;
+  --color-control-line: var(--color-line-strong);
+  --color-utility: #97a56d;
+  --color-utility-label: #b2be88;
+  --color-signal: #f0783a;
+  --color-signal-text: #1b1712;
+  --color-utility-text: #171812;
+
+  /* Theme-scoped material and interaction states */
+  --color-surface-hover: color-mix(
+    in srgb,
+    var(--color-surface-subtle) 90%,
+    var(--color-text) 10%
+  );
+  --color-surface-pressed: color-mix(
+    in srgb,
+    var(--color-surface-subtle) 78%,
+    var(--color-text) 22%
+  );
+  --color-signal-hover: color-mix(
+    in srgb,
+    var(--color-signal) 90%,
+    var(--color-text) 10%
+  );
+  --color-signal-pressed: color-mix(
+    in srgb,
+    var(--color-signal) 84%,
+    var(--color-signal-text) 16%
+  );
+  --surface-inset-highlight: rgb(240 234 216 / 4.5%);
+  --focus-color: var(--color-utility-label);
+}
 
 @media (max-width: 700px) {
-  :root {
+  :root,
+  :root[data-theme='light'],
+  :root[data-theme='system'],
+  :root[data-theme='dark'] {
     --page-gutter: var(--space-4);
   }
 }
