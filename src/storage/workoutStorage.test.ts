@@ -302,6 +302,52 @@ describe('WorkoutStorage', () => {
     ).resolves.toEqual(original)
   })
 
+  it('merges completed sessions conservatively by stable id without overwriting local conflicts', async () => {
+    const driver = new MemoryWorkoutStorageDriver()
+    const storage = new WorkoutStorage(driver)
+    const duplicate = completedWorkout(1_000, 4_000, 'duplicate-session')
+    const localConflict = completedWorkout(5_000, 8_000, 'conflict-session')
+    const importedConflict = completedWorkout(5_000, 9_000, 'conflict-session')
+    const localOnly = completedWorkout(10_000, 14_000, 'local-only')
+    const added = completedWorkout(20_000, 24_000, 'new-session')
+
+    await storage.saveCompletedSession(duplicate)
+    await storage.saveCompletedSession(localConflict)
+    await storage.saveCompletedSession(localOnly)
+
+    await expect(
+      storage.mergeCompletedSessions([added, duplicate, importedConflict]),
+    ).resolves.toEqual({
+      addedSessionIds: ['new-session'],
+      duplicateSessionIds: ['duplicate-session'],
+      conflictSessionIds: ['conflict-session'],
+    })
+
+    await expect(
+      storage.loadCompletedSession(added.session.id),
+    ).resolves.toEqual(added)
+    await expect(
+      storage.loadCompletedSession(localConflict.session.id),
+    ).resolves.toEqual(localConflict)
+    await expect(
+      storage.loadCompletedSession(localOnly.session.id),
+    ).resolves.toEqual(localOnly)
+  })
+
+  it('does not partially add imported sessions when the merge transaction fails', async () => {
+    const driver = new MemoryWorkoutStorageDriver()
+    const storage = new WorkoutStorage(driver)
+    const first = completedWorkout(1_000, 4_000, 'import-first')
+    const second = completedWorkout(5_000, 8_000, 'import-second')
+
+    driver.failNextCommit = true
+
+    await expect(
+      storage.mergeCompletedSessions([first, second]),
+    ).rejects.toThrow('fixture transaction failure')
+    await expect(storage.listCompletedSessions()).resolves.toEqual([])
+  })
+
   it('deletes only the targeted completed session', async () => {
     const driver = new MemoryWorkoutStorageDriver()
     const storage = new WorkoutStorage(driver)

@@ -1,25 +1,17 @@
 import type { CompletedWorkoutState } from '../workout/model/workoutState'
 import {
   SettingsStorage,
-  validateAppSettings,
   type AppSettings,
 } from '../../storage/settingsStorage'
-import { PersistedDataError } from '../../storage/storageErrors'
-import {
-  deserializeCompletedSession,
-  serializeCompletedSession,
-} from '../../storage/workoutSerialization'
 import { WorkoutStorage } from '../../storage/workoutStorage'
+import { createBackupDocument } from './backupFormat'
 
-export const BACKUP_FORMAT = 'heracles-backup'
-export const BACKUP_VERSION = 1
-
-export type HeraclesBackupV1 = Readonly<{
-  format: typeof BACKUP_FORMAT
-  version: typeof BACKUP_VERSION
-  sessions: readonly Record<string, unknown>[]
-  settings: AppSettings | null
-}>
+export {
+  BACKUP_FORMAT,
+  BACKUP_VERSION,
+  createBackupDocument,
+  type HeraclesBackupV1,
+} from './backupFormat'
 
 type BackupWorkoutReader = Readonly<{
   listCompletedSessions: () => Promise<CompletedWorkoutState[]>
@@ -36,51 +28,6 @@ type BackupExportDependencies = Readonly<{
   download?: (documentText: string, filename: string) => void
   now?: () => Date
 }>
-
-function compareStableIds(
-  first: CompletedWorkoutState,
-  second: CompletedWorkoutState,
-) {
-  if (first.session.id < second.session.id) return -1
-  if (first.session.id > second.session.id) return 1
-  return 0
-}
-
-function validateAndSerializeSessions(
-  sessions: readonly CompletedWorkoutState[],
-): readonly Record<string, unknown>[] {
-  const validated = sessions.map((session) =>
-    deserializeCompletedSession(serializeCompletedSession(session)),
-  )
-
-  const ids = new Set<string>()
-  for (const session of validated) {
-    if (ids.has(session.session.id)) {
-      throw new PersistedDataError(
-        'Backup source contains duplicate completed-session identifiers',
-      )
-    }
-    ids.add(session.session.id)
-  }
-
-  return [...validated]
-    .sort(compareStableIds)
-    .map((session) => serializeCompletedSession(session))
-}
-
-export function createBackupDocument(
-  sessions: readonly CompletedWorkoutState[],
-  settings: AppSettings | null,
-) {
-  const envelope: HeraclesBackupV1 = {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    sessions: validateAndSerializeSessions(sessions),
-    settings: settings === null ? null : validateAppSettings(settings),
-  }
-
-  return `${JSON.stringify(envelope, null, 2)}\n`
-}
 
 function pad2(value: number) {
   return String(value).padStart(2, '0')

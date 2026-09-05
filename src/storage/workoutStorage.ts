@@ -18,6 +18,22 @@ export type { ActiveWorkoutState } from './workoutSerialization'
 
 const ACTIVE_WORKOUT_KEY = 'active'
 
+export type CompletedSessionMergeResult = Readonly<{
+  addedSessionIds: readonly string[]
+  duplicateSessionIds: readonly string[]
+  conflictSessionIds: readonly string[]
+}>
+
+function completedSessionsAreIdentical(
+  local: CompletedWorkoutState,
+  incoming: CompletedWorkoutState,
+) {
+  return (
+    JSON.stringify(serializeCompletedSession(local)) ===
+    JSON.stringify(serializeCompletedSession(incoming))
+  )
+}
+
 function deserializeCompletedSessionForKey(key: unknown, value: unknown) {
   if (typeof key !== 'string') {
     throw new PersistedDataError(
@@ -148,6 +164,55 @@ export class WorkoutStorage {
         }
 
         return deserializeCompletedSessionForKey(id, stored)
+      },
+    )
+  }
+
+  async mergeCompletedSessions(
+    sessions: readonly CompletedWorkoutState[],
+  ): Promise<CompletedSessionMergeResult> {
+    return this.driver.transaction(
+      [COMPLETED_SESSIONS_STORE],
+      'readwrite',
+      async (transaction) => {
+        const entries = await transaction.getAllEntries(
+          COMPLETED_SESSIONS_STORE,
+        )
+        const localById = new Map(
+          entries.map(({ key, value }) => {
+            const session = deserializeCompletedSessionForKey(key, value)
+            return [session.session.id, session] as const
+          }),
+        )
+        const addedSessionIds: string[] = []
+        const duplicateSessionIds: string[] = []
+        const conflictSessionIds: string[] = []
+
+        for (const incoming of sessions) {
+          const local = localById.get(incoming.session.id)
+          if (local === undefined) {
+            await transaction.put(
+              COMPLETED_SESSIONS_STORE,
+              incoming.session.id,
+              serializeCompletedSession(incoming),
+            )
+            localById.set(incoming.session.id, incoming)
+            addedSessionIds.push(incoming.session.id)
+            continue
+          }
+
+          if (completedSessionsAreIdentical(local, incoming)) {
+            duplicateSessionIds.push(incoming.session.id)
+          } else {
+            conflictSessionIds.push(incoming.session.id)
+          }
+        }
+
+        return {
+          addedSessionIds,
+          duplicateSessionIds,
+          conflictSessionIds,
+        }
       },
     )
   }
