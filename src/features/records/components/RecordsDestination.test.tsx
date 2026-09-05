@@ -81,7 +81,7 @@ describe('RecordsDestination', () => {
     ).toBeInTheDocument()
   })
 
-  it('keeps Calendar visible but intentionally unimplemented until its later phase', async () => {
+  it('switches the Records representation to the rolling Calendar surface', async () => {
     render(
       <RecordsDestination
         loadSessions={async () => []}
@@ -93,7 +93,10 @@ describe('RecordsDestination', () => {
     fireEvent.click(screen.getByLabelText('Calendar'))
 
     expect(
-      screen.getByText('Calendar is not available yet.'),
+      screen.getByRole('heading', { name: 'Activity' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('grid', { name: 'Workout activity, rolling 12 months' }),
     ).toBeInTheDocument()
     expect(screen.queryByText('No completed sessions yet.')).toBeNull()
 
@@ -117,7 +120,9 @@ describe('RecordsDestination', () => {
       await screen.findByRole('button', { name: /Sep 4 · 12:00/ }),
     )
 
-    expect(onOpenSession).toHaveBeenCalledWith('session-detail')
+    expect(onOpenSession).toHaveBeenCalledWith('session-detail', {
+      representation: 'list',
+    })
   })
 
   it('exposes load failure and retries the same Records read path', async () => {

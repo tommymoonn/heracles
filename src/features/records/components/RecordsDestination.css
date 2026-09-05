@@ -5,6 +5,10 @@
   align-self: start;
 }
 
+.records-destination--calendar {
+  width: min(100%, 1120px);
+}
+
 .records-destination__header {
   display: flex;
   gap: var(--space-5);

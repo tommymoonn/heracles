@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -214,5 +220,48 @@ describe('App', () => {
     expect(savedSessionDeleter).toHaveBeenCalledWith('target-session')
     expect(remainingRows).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Records' })).toHaveFocus()
+  })
+  it('returns from Calendar session detail to the selected day and originating session', async () => {
+    const runtime = runtimeWithState()
+    const referenceAtMs = new Date(2026, 8, 4, 12).getTime()
+    const session = completedSession(
+      'calendar-session',
+      new Date(2026, 8, 3, 18).getTime(),
+      new Date(2026, 8, 3, 18, 30).getTime(),
+    )
+
+    render(
+      <App
+        now={() => referenceAtMs}
+        recordsLoader={async () => [session]}
+        runtimeFactory={async () => runtime}
+        savedSessionLoader={async () => session}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    await screen.findByRole('button', { name: /workout/ })
+    fireEvent.click(screen.getByLabelText('Calendar'))
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /activity level 1 of 4/i }),
+    )
+    const selectedDay = screen.getByRole('region', { name: 'Selected day' })
+    const originRow = within(selectedDay).getByRole('button', {
+      name: /workout/i,
+    })
+    originRow.focus()
+    fireEvent.click(originRow)
+
+    expect(screen.getByRole('heading', { name: 'Saved session' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Records' }))
+
+    expect(await screen.findByLabelText('Calendar')).toBeChecked()
+    const restoredDay = screen.getByRole('region', { name: 'Selected day' })
+    const restoredRow = within(restoredDay).getByRole('button', {
+      name: /workout/i,
+    })
+    await waitFor(() => expect(restoredRow).toHaveFocus())
   })
 })

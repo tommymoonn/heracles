@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { RecordsDestination } from '../features/records/components/RecordsDestination'
+import {
+  RecordsDestination,
+  type RecordsOpenSessionContext,
+} from '../features/records/components/RecordsDestination'
 import { SavedSessionSurface } from '../features/records/components/SavedSessionSurface'
 import {
   deleteSavedRecordsSession,
@@ -22,10 +25,41 @@ import {
 import type { RestAlertServiceContract } from '../features/workout/services/restAlertService'
 import { AppShell, type AppPrimaryDestination } from './shell/AppShell'
 
+type RecordsDestinationState = Readonly<{
+  kind: 'records'
+  restoreFocusSessionId?: string
+  representation?: 'list' | 'calendar'
+  selectedDateKey?: string
+}>
+
 type AppDestination =
   | Readonly<{ kind: 'timer' }>
-  | Readonly<{ kind: 'records'; restoreFocusSessionId?: string }>
-  | Readonly<{ kind: 'saved-session'; sessionId: string }>
+  | RecordsDestinationState
+  | Readonly<{
+      kind: 'saved-session'
+      sessionId: string
+      recordsOrigin: RecordsOpenSessionContext
+    }>
+
+function recordsReturnDestination(
+  origin: RecordsOpenSessionContext,
+  sessionId: string,
+): RecordsDestinationState {
+  if (origin.representation === 'calendar') {
+    return {
+      kind: 'records',
+      representation: 'calendar',
+      selectedDateKey: origin.selectedDateKey,
+      restoreFocusSessionId: sessionId,
+    }
+  }
+
+  return {
+    kind: 'records',
+    representation: 'list',
+    restoreFocusSessionId: sessionId,
+  }
+}
 
 export type AppProps = Readonly<{
   runtimeFactory?: () => Promise<WorkoutRuntimeContract>
@@ -121,10 +155,15 @@ export function App({
   if (destination.kind === 'records') {
     content = (
       <RecordsDestination
+        calendarReferenceTimestampMs={now()}
+        initialRepresentation={destination.representation ?? 'list'}
         loadSessions={recordsLoader}
-        onOpenSession={(sessionId) =>
-          setDestination({ kind: 'saved-session', sessionId })
+        onOpenSession={(sessionId, recordsOrigin) =>
+          setDestination({ kind: 'saved-session', sessionId, recordsOrigin })
         }
+        {...(destination.selectedDateKey !== undefined
+          ? { initialCalendarDateKey: destination.selectedDateKey }
+          : {})}
         {...(destination.restoreFocusSessionId !== undefined
           ? { restoreFocusSessionId: destination.restoreFocusSessionId }
           : {})}
@@ -137,16 +176,20 @@ export function App({
         deleteSession={savedSessionDeleter}
         loadSession={savedSessionLoader}
         onDeleted={() =>
-          setDestination({
-            kind: 'records',
-            restoreFocusSessionId: destination.sessionId,
-          })
+          setDestination(
+            recordsReturnDestination(
+              destination.recordsOrigin,
+              destination.sessionId,
+            ),
+          )
         }
         onBack={() =>
-          setDestination({
-            kind: 'records',
-            restoreFocusSessionId: destination.sessionId,
-          })
+          setDestination(
+            recordsReturnDestination(
+              destination.recordsOrigin,
+              destination.sessionId,
+            ),
+          )
         }
         sessionId={destination.sessionId}
       />
