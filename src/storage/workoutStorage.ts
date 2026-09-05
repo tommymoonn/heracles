@@ -59,6 +59,7 @@ export type StorageTransaction = Readonly<{
   getAllEntries: (store: WorkoutStoreName) => Promise<StorageEntry[]>
   put: (store: WorkoutStoreName, key: string, value: unknown) => Promise<void>
   delete: (store: WorkoutStoreName, key: string) => Promise<void>
+  clear: (store: WorkoutStoreName) => Promise<void>
 }>
 
 export type WorkoutStorageDriver = Readonly<{
@@ -164,6 +165,39 @@ export class WorkoutStorage {
         }
 
         return deserializeCompletedSessionForKey(id, stored)
+      },
+    )
+  }
+
+  async replaceAllWorkoutData(sessions: readonly CompletedWorkoutState[]) {
+    const serializedSessions = sessions.map((session) => ({
+      id: session.session.id,
+      value: serializeCompletedSession(session),
+    }))
+    const ids = new Set<string>()
+    for (const session of serializedSessions) {
+      if (ids.has(session.id)) {
+        throw new PersistedDataError(
+          'Full workout-data replacement contains duplicate session identifiers',
+        )
+      }
+      ids.add(session.id)
+    }
+
+    await this.driver.transaction(
+      [ACTIVE_WORKOUT_STORE, COMPLETED_SESSIONS_STORE],
+      'readwrite',
+      async (transaction) => {
+        await transaction.clear(ACTIVE_WORKOUT_STORE)
+        await transaction.clear(COMPLETED_SESSIONS_STORE)
+
+        for (const session of serializedSessions) {
+          await transaction.put(
+            COMPLETED_SESSIONS_STORE,
+            session.id,
+            session.value,
+          )
+        }
       },
     )
   }

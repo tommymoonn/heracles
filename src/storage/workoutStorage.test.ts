@@ -72,6 +72,12 @@ class MemoryWorkoutStorageDriver implements WorkoutStorageDriver {
         }
         ensureStore(store).delete(key)
       },
+      clear: async (store) => {
+        if (mode !== 'readwrite') {
+          throw new Error('Cannot clear in a readonly transaction')
+        }
+        ensureStore(store).clear()
+      },
     }
 
     const result = await operation(transaction)
@@ -399,5 +405,50 @@ describe('WorkoutStorage active/completed move', () => {
     await expect(
       storage.loadCompletedSession(completed.session.id),
     ).resolves.toBeNull()
+  })
+})
+
+describe('WorkoutStorage full restore replacement', () => {
+  it('atomically clears the active workout and replaces all completed sessions', async () => {
+    const driver = new MemoryWorkoutStorageDriver()
+    const storage = new WorkoutStorage(driver)
+    const active = activeWorkout()
+    const localA = completedWorkout(1_000, 4_000, 'local-a')
+    const localB = completedWorkout(5_000, 8_000, 'local-b')
+    const restored = completedWorkout(10_000, 14_000, 'restored')
+
+    await storage.saveActiveWorkout(active)
+    await storage.saveCompletedSession(localA)
+    await storage.saveCompletedSession(localB)
+
+    await storage.replaceAllWorkoutData([restored])
+
+    await expect(storage.loadActiveWorkout()).resolves.toBeNull()
+    await expect(storage.listCompletedSessions()).resolves.toEqual([restored])
+    await expect(
+      storage.loadCompletedSession(localA.session.id),
+    ).resolves.toBeNull()
+    await expect(
+      storage.loadCompletedSession(localB.session.id),
+    ).resolves.toBeNull()
+  })
+
+  it('keeps the prior active workout and completed history when full replacement fails', async () => {
+    const driver = new MemoryWorkoutStorageDriver()
+    const storage = new WorkoutStorage(driver)
+    const active = activeWorkout()
+    const local = completedWorkout(1_000, 4_000, 'local-session')
+    const restored = completedWorkout(10_000, 14_000, 'restored-session')
+
+    await storage.saveActiveWorkout(active)
+    await storage.saveCompletedSession(local)
+    driver.failNextCommit = true
+
+    await expect(storage.replaceAllWorkoutData([restored])).rejects.toThrow(
+      'fixture transaction failure',
+    )
+
+    await expect(storage.loadActiveWorkout()).resolves.toEqual(active)
+    await expect(storage.listCompletedSessions()).resolves.toEqual([local])
   })
 })

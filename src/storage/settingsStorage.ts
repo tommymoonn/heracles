@@ -122,6 +122,26 @@ export class SettingsStorage {
     return validateAppSettings(parsed.settings)
   }
 
+  replace(settings: AppSettings | null) {
+    if (settings === null) {
+      this.clear()
+      return
+    }
+    this.save(settings)
+  }
+
+  captureRollbackSnapshot() {
+    return this.storage.getItem(SETTINGS_STORAGE_KEY)
+  }
+
+  restoreRollbackSnapshot(snapshot: string | null) {
+    if (snapshot === null) {
+      this.clear()
+      return
+    }
+    this.storage.setItem(SETTINGS_STORAGE_KEY, snapshot)
+  }
+
   clear() {
     this.storage.removeItem(SETTINGS_STORAGE_KEY)
   }

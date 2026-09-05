@@ -80,6 +80,10 @@ class IndexedDbStorageTransaction implements StorageTransaction {
   async delete(store: WorkoutStoreName, key: string) {
     await requestResult(this.transaction.objectStore(store).delete(key))
   }
+
+  async clear(store: WorkoutStoreName) {
+    await requestResult(this.transaction.objectStore(store).clear())
+  }
 }
 
 class IndexedDbWorkoutStorageDriver implements WorkoutStorageDriver {
