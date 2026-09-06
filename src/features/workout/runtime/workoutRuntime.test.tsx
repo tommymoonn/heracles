@@ -356,4 +356,43 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
     expect(storage.saveActiveWorkout).toHaveBeenCalledTimes(1)
     await runtime.dispose()
   })
+
+  it('applies sound and repeat changes to the current overtime alert without recreating runtime state', () => {
+    const overtime = transitionWorkout(restingState(), {
+      type: 'restTargetReached',
+      atMs: 32_000,
+    })
+    const alertService = createAlertService()
+    const controller = createController(overtime)
+    const runtime = new WorkoutRuntime(controller, {
+      alertService,
+      now: () => 37_000,
+      repeatRestAlertEnabled: false,
+      restSoundEnabled: true,
+    })
+
+    vi.mocked(alertService.activate).mockClear()
+    runtime.updateRestAlertSettings({
+      soundEnabled: false,
+      repeatEnabled: true,
+    })
+
+    expect(runtime.getState()).toBe(overtime)
+    expect(controller.dispatch).not.toHaveBeenCalled()
+    expect(alertService.activate).toHaveBeenCalledWith('set-1', {
+      soundEnabled: false,
+      repeatEnabled: true,
+    })
+    expect(runtime.isRestAlertDismissible()).toBe(false)
+
+    runtime.updateRestAlertSettings({
+      soundEnabled: true,
+      repeatEnabled: true,
+    })
+    expect(alertService.activate).toHaveBeenLastCalledWith('set-1', {
+      soundEnabled: true,
+      repeatEnabled: true,
+    })
+    expect(runtime.isRestAlertDismissible()).toBe(true)
+  })
 })

@@ -8,6 +8,13 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  DEFAULT_APP_SETTINGS,
+  type AppSettings,
+  type AppTheme,
+} from '../storage/settingsStorage'
+import type { WorkoutPreferences } from '../features/settings/themePreference'
+
+import {
   initialWorkoutState,
   transitionWorkout,
   type WorkoutState,
@@ -271,12 +278,19 @@ describe('App theme Settings', () => {
     const runtime = runtimeWithState()
     const dispose = vi.spyOn(runtime, 'dispose')
     let preference: 'system' | 'light' | 'dark' = 'system'
+    let settings: AppSettings = { ...DEFAULT_APP_SETTINGS }
     const themePreferenceController = {
       applyInitialTheme: vi.fn(),
       dispose: vi.fn(),
       getPreference: () => preference,
+      getSettings: () => settings,
       setPreference: vi.fn((next: 'system' | 'light' | 'dark') => {
         preference = next
+        settings = { ...settings, theme: next }
+      }),
+      setWorkoutPreferences: vi.fn((next: WorkoutPreferences) => {
+        settings = { ...settings, ...next }
+        return settings
       }),
       start: vi.fn(),
     }
@@ -310,5 +324,106 @@ describe('App theme Settings', () => {
     ).toBeInTheDocument()
     expect(settingsButton).toHaveFocus()
     expect(dispose).not.toHaveBeenCalled()
+  })
+})
+
+describe('App Timer and Sound Settings', () => {
+  function settingsController(overrides: Partial<AppSettings> = {}) {
+    let settings: AppSettings = { ...DEFAULT_APP_SETTINGS, ...overrides }
+    return {
+      applyInitialTheme: vi.fn(),
+      dispose: vi.fn(),
+      getPreference: () => settings.theme,
+      getSettings: () => settings,
+      setPreference: vi.fn((theme: AppTheme) => {
+        settings = { ...settings, theme }
+      }),
+      setWorkoutPreferences: vi.fn((next: WorkoutPreferences) => {
+        settings = { ...settings, ...next }
+        return settings
+      }),
+      start: vi.fn(),
+    }
+  }
+
+  it('uses a changed default rest duration for the next rest without mutating the current rest', async () => {
+    const currentRest = transitionWorkout(
+      transitionWorkout(initialWorkoutState, {
+        type: 'workoutStarted',
+        atMs: 1_000,
+        sessionId: 'active-session',
+      }),
+      {
+        type: 'setCompleted',
+        atMs: 2_000,
+        setId: 'set-1',
+        restTargetMs: 30_000,
+      },
+    )
+    const runtime = runtimeWithState(currentRest)
+    const dispatch = vi.spyOn(runtime, 'dispatch')
+    const themePreferenceController = settingsController({
+      defaultRestDurationMs: 30_000,
+    })
+
+    render(
+      <App
+        createId={() => 'set-2'}
+        now={() => 12_000}
+        runtimeFactory={async () => runtime}
+        themePreferenceController={themePreferenceController}
+      />,
+    )
+
+    expect(await screen.findByText('Target 00:30')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    const duration = screen.getByLabelText('Default rest duration')
+    fireEvent.change(duration, { target: { value: '45' } })
+    fireEvent.blur(duration)
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(await screen.findByText('Target 00:30')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Complete next set' }))
+
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'setCompleted',
+      atMs: 12_000,
+      setId: 'set-2',
+      restTargetMs: 45_000,
+    })
+  })
+
+  it('updates current rest-alert options without recreating or resetting the workout runtime', async () => {
+    const runtime = runtimeWithState()
+    const updateRestAlertSettings = vi.spyOn(runtime, 'updateRestAlertSettings')
+    const dispose = vi.spyOn(runtime, 'dispose')
+    const runtimeFactory = vi.fn(async () => runtime)
+    const themePreferenceController = settingsController({
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: false,
+    })
+
+    render(
+      <App
+        runtimeFactory={runtimeFactory}
+        themePreferenceController={themePreferenceController}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    updateRestAlertSettings.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByLabelText('Rest sound'))
+    fireEvent.click(screen.getByLabelText('Repeat rest alert'))
+
+    await waitFor(() =>
+      expect(updateRestAlertSettings).toHaveBeenLastCalledWith({
+        soundEnabled: false,
+        repeatEnabled: true,
+      }),
+    )
+    expect(runtimeFactory).toHaveBeenCalledTimes(1)
+    expect(dispose).not.toHaveBeenCalled()
+    expect(runtime.getState().status).toBe('idle')
   })
 })

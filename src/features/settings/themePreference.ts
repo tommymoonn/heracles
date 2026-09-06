@@ -7,6 +7,13 @@ import {
 
 export type ResolvedAppTheme = 'light' | 'dark'
 
+export type WorkoutPreferences = Readonly<
+  Pick<
+    AppSettings,
+    'defaultRestDurationMs' | 'restSoundEnabled' | 'repeatRestAlertEnabled'
+  >
+>
+
 type SystemThemeChangeListener = () => void
 
 export interface SystemThemeMediaQuery {
@@ -31,7 +38,9 @@ export interface ThemePreferenceControllerContract {
   start: () => void
   dispose: () => void
   getPreference: () => AppTheme
+  getSettings: () => AppSettings
   setPreference: (preference: AppTheme) => void
+  setWorkoutPreferences: (preferences: WorkoutPreferences) => AppSettings
 }
 
 export interface ThemePreferenceControllerOptions {
@@ -108,6 +117,10 @@ export class ThemePreferenceController implements ThemePreferenceControllerContr
     return this.settings.theme
   }
 
+  getSettings() {
+    return this.settings
+  }
+
   setPreference(preference: AppTheme) {
     const nextSettings: AppSettings = {
       ...this.settings,
@@ -117,6 +130,17 @@ export class ThemePreferenceController implements ThemePreferenceControllerContr
     this.options.settingsStorage.save(nextSettings)
     this.settings = nextSettings
     this.applyCurrentTheme()
+  }
+
+  setWorkoutPreferences(preferences: WorkoutPreferences) {
+    const nextSettings: AppSettings = {
+      ...this.settings,
+      ...preferences,
+    }
+
+    this.options.settingsStorage.save(nextSettings)
+    this.settings = nextSettings
+    return nextSettings
   }
 
   private applyCurrentTheme() {

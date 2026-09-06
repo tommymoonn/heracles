@@ -171,4 +171,55 @@ describe('ThemePreferenceController', () => {
     expect(controller.getPreference()).toBe('system')
     expect(document.documentElement.dataset.theme).toBe('light')
   })
+
+  it('persists workout preferences without changing theme or confirmation settings', () => {
+    const storage = new SettingsStorage(localStorage)
+    storage.save(savedSettings)
+    const controller = new ThemePreferenceController({
+      root: document.documentElement,
+      settingsStorage: storage,
+      systemThemeMediaQuery: new FakeSystemThemeMediaQuery(false),
+    })
+
+    expect(controller.getSettings()).toEqual(savedSettings)
+
+    const nextSettings = controller.setWorkoutPreferences({
+      defaultRestDurationMs: 75_000,
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: false,
+    })
+
+    expect(nextSettings).toEqual({
+      ...savedSettings,
+      defaultRestDurationMs: 75_000,
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: false,
+    })
+    expect(storage.load()).toEqual(nextSettings)
+  })
+
+  it('keeps the previous workout preferences when persistence rejects the write', () => {
+    const backingStorage = new SettingsStorage(localStorage)
+    backingStorage.save(savedSettings)
+    const settingsStorage = {
+      load: () => backingStorage.load(),
+      save: vi.fn(() => {
+        throw new Error('storage unavailable')
+      }),
+    }
+    const controller = new ThemePreferenceController({
+      root: document.documentElement,
+      settingsStorage,
+      systemThemeMediaQuery: new FakeSystemThemeMediaQuery(false),
+    })
+
+    expect(() =>
+      controller.setWorkoutPreferences({
+        defaultRestDurationMs: 60_000,
+        restSoundEnabled: true,
+        repeatRestAlertEnabled: false,
+      }),
+    ).toThrow('storage unavailable')
+    expect(controller.getSettings()).toEqual(savedSettings)
+  })
 })

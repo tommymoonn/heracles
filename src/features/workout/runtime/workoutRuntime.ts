@@ -5,6 +5,7 @@ import {
 import { type WorkoutEvent, type WorkoutState } from '../model/workoutState'
 import {
   RestAlertService,
+  type RestAlertOptions,
   type RestAlertServiceContract,
 } from '../services/restAlertService'
 
@@ -25,6 +26,7 @@ export type WorkoutRuntimeContract = Readonly<{
   primeRestAlert: () => void
   dismissRestAlert: (setId: string) => void
   isRestAlertDismissible: () => boolean
+  updateRestAlertSettings: (options: RestAlertOptions) => void
   dispose: () => Promise<void>
 }>
 
@@ -54,8 +56,8 @@ export class WorkoutRuntime implements WorkoutRuntimeContract {
   private readonly now: () => number
   private readonly targetScheduler: RestTargetScheduler
   private readonly alertService: RestAlertServiceContract
-  private readonly restSoundEnabled: boolean
-  private readonly repeatRestAlertEnabled: boolean
+  private restSoundEnabled: boolean
+  private repeatRestAlertEnabled: boolean
   private targetHandle: unknown = null
   private activeAlertSetId: string | null = null
   private disposed = false
@@ -118,6 +120,16 @@ export class WorkoutRuntime implements WorkoutRuntimeContract {
     if (!this.disposed) {
       this.alertService.dismiss(setId)
     }
+  }
+
+  updateRestAlertSettings(options: RestAlertOptions) {
+    if (this.disposed) {
+      return
+    }
+
+    this.restSoundEnabled = options.soundEnabled
+    this.repeatRestAlertEnabled = options.repeatEnabled
+    this.syncRestAlert()
   }
 
   isRestAlertDismissible() {

@@ -6,7 +6,8 @@
 }
 
 .settings-surface__heading-row,
-.settings-surface__setting {
+.settings-surface__setting,
+.settings-surface__native-setting {
   display: flex;
   gap: var(--space-4);
   align-items: center;
@@ -71,7 +72,16 @@
   padding-block: var(--space-2);
 }
 
+.settings-surface__setting--field {
+  justify-content: start;
+}
+
+.settings-surface__setting--field .ui-field {
+  width: min(100%, 240px);
+}
+
 .settings-surface__label {
+  display: block;
   color: var(--color-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
@@ -79,8 +89,26 @@
 
 .settings-surface__description,
 .settings-surface__error {
+  display: block;
   margin-top: var(--space-1);
   font-size: var(--font-size-xs);
+}
+
+.settings-surface__native-setting {
+  min-height: var(--mobile-target-min);
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+
+.settings-surface__native-setting > span {
+  min-width: 0;
+}
+
+.settings-surface__native-setting > input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  accent-color: var(--color-utility);
 }
 
 .settings-surface__error {
@@ -103,7 +131,18 @@
     align-items: stretch;
   }
 
-  .settings-surface__setting .ui-segmented-control {
+  .settings-surface__setting--field {
+    justify-content: stretch;
+  }
+
+  .settings-surface__setting .ui-segmented-control,
+  .settings-surface__setting--field .ui-field {
     width: 100%;
+  }
+}
+
+@media (pointer: fine) and (min-width: 701px) {
+  .settings-surface__native-setting {
+    min-height: 40px;
   }
 }

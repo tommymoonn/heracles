@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { AppTheme } from '../../../storage/settingsStorage'
-import { Button, SegmentedControl } from '../../../shared/ui'
-import type { ThemePreferenceControllerContract } from '../themePreference'
+import type { AppSettings, AppTheme } from '../../../storage/settingsStorage'
+import { Button, Field, SegmentedControl } from '../../../shared/ui'
+import type {
+  ThemePreferenceControllerContract,
+  WorkoutPreferences,
+} from '../themePreference'
 
 import './SettingsSurface.css'
 
@@ -12,20 +15,34 @@ const THEME_OPTIONS = [
   { value: 'dark', label: 'Dark' },
 ] as const
 
+function workoutPreferencesFrom(settings: AppSettings): WorkoutPreferences {
+  return {
+    defaultRestDurationMs: settings.defaultRestDurationMs,
+    restSoundEnabled: settings.restSoundEnabled,
+    repeatRestAlertEnabled: settings.repeatRestAlertEnabled,
+  }
+}
+
 export interface SettingsSurfaceProps {
   onBack: () => void
+  onWorkoutSettingsChange?: (preferences: WorkoutPreferences) => void
   themePreferenceController: ThemePreferenceControllerContract
 }
 
 export function SettingsSurface({
   onBack,
+  onWorkoutSettingsChange,
   themePreferenceController,
 }: SettingsSurfaceProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const [theme, setTheme] = useState<AppTheme>(() =>
-    themePreferenceController.getPreference(),
+  const [settings, setSettings] = useState<AppSettings>(() =>
+    themePreferenceController.getSettings(),
   )
-  const [saveError, setSaveError] = useState(false)
+  const [restDurationDraft, setRestDurationDraft] = useState(() =>
+    String(settings.defaultRestDurationMs / 1_000),
+  )
+  const [restDurationError, setRestDurationError] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -34,11 +51,46 @@ export function SettingsSurface({
   const changeTheme = (nextTheme: AppTheme) => {
     try {
       themePreferenceController.setPreference(nextTheme)
-      setTheme(nextTheme)
-      setSaveError(false)
+      setSettings((current) => ({ ...current, theme: nextTheme }))
+      setSaveError(null)
     } catch {
-      setSaveError(true)
+      setSaveError('Unable to save theme preference. Try again.')
     }
+  }
+
+  const changeWorkoutPreferences = (next: WorkoutPreferences) => {
+    try {
+      const nextSettings = themePreferenceController.setWorkoutPreferences(next)
+      const nextPreferences = workoutPreferencesFrom(nextSettings)
+      setSettings(nextSettings)
+      setRestDurationDraft(
+        String(nextPreferences.defaultRestDurationMs / 1_000),
+      )
+      setRestDurationError(false)
+      setSaveError(null)
+      onWorkoutSettingsChange?.(nextPreferences)
+    } catch {
+      setSaveError('Unable to save workout settings. Try again.')
+    }
+  }
+
+  const commitRestDuration = () => {
+    const seconds = Number(restDurationDraft)
+    const milliseconds = seconds * 1_000
+    if (
+      restDurationDraft.trim() === '' ||
+      !Number.isFinite(seconds) ||
+      seconds < 0 ||
+      !Number.isFinite(milliseconds)
+    ) {
+      setRestDurationError(true)
+      return
+    }
+
+    changeWorkoutPreferences({
+      ...workoutPreferencesFrom(settings),
+      defaultRestDurationMs: milliseconds,
+    })
   }
 
   return (
@@ -71,16 +123,110 @@ export function SettingsSurface({
             name="theme"
             onChange={changeTheme}
             options={THEME_OPTIONS}
-            value={theme}
+            value={settings.theme}
           />
         </div>
-
-        {saveError ? (
-          <p className="settings-surface__error" role="alert">
-            Unable to save theme preference. Try again.
-          </p>
-        ) : null}
       </div>
+
+      <div className="settings-surface__section">
+        <div className="settings-surface__section-copy">
+          <h2>Timer</h2>
+          <p>Changes to the default apply when the next rest starts.</p>
+        </div>
+
+        <div className="settings-surface__setting settings-surface__setting--field">
+          <Field
+            description="Seconds used for each new rest target."
+            error={
+              restDurationError
+                ? 'Enter a duration of 0 seconds or more.'
+                : undefined
+            }
+            id="default-rest-duration"
+            inputProps={{
+              inputMode: 'decimal',
+              min: 0,
+              onBlur: commitRestDuration,
+              onChange: (event) => {
+                setRestDurationDraft(event.currentTarget.value)
+                setRestDurationError(false)
+              },
+              step: 'any',
+              type: 'number',
+              value: restDurationDraft,
+            }}
+            label="Default rest duration"
+          />
+        </div>
+      </div>
+
+      <div className="settings-surface__section">
+        <div className="settings-surface__section-copy">
+          <h2>Sound</h2>
+          <p>Sound changes apply to the current rest alert and future rests.</p>
+        </div>
+
+        <label className="settings-surface__native-setting">
+          <span>
+            <span className="settings-surface__label" id="rest-sound-label">
+              Rest sound
+            </span>
+            <span
+              className="settings-surface__description"
+              id="rest-sound-description"
+            >
+              Play a sound when a rest reaches its target.
+            </span>
+          </span>
+          <input
+            aria-describedby="rest-sound-description"
+            aria-labelledby="rest-sound-label"
+            checked={settings.restSoundEnabled}
+            onChange={(event) =>
+              changeWorkoutPreferences({
+                ...workoutPreferencesFrom(settings),
+                restSoundEnabled: event.currentTarget.checked,
+              })
+            }
+            type="checkbox"
+          />
+        </label>
+
+        <label className="settings-surface__native-setting">
+          <span>
+            <span
+              className="settings-surface__label"
+              id="repeat-rest-alert-label"
+            >
+              Repeat rest alert
+            </span>
+            <span
+              className="settings-surface__description"
+              id="repeat-rest-alert-description"
+            >
+              Repeat the sound while the overtime alert remains active.
+            </span>
+          </span>
+          <input
+            aria-describedby="repeat-rest-alert-description"
+            aria-labelledby="repeat-rest-alert-label"
+            checked={settings.repeatRestAlertEnabled}
+            onChange={(event) =>
+              changeWorkoutPreferences({
+                ...workoutPreferencesFrom(settings),
+                repeatRestAlertEnabled: event.currentTarget.checked,
+              })
+            }
+            type="checkbox"
+          />
+        </label>
+      </div>
+
+      {saveError ? (
+        <p className="settings-surface__error" role="alert">
+          {saveError}
+        </p>
+      ) : null}
     </section>
   )
 }

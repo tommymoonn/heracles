@@ -9,6 +9,7 @@ import { SettingsSurface } from '../features/settings/components/SettingsSurface
 import {
   createThemePreferenceController,
   type ThemePreferenceControllerContract,
+  type WorkoutPreferences,
 } from '../features/settings/themePreference'
 import {
   deleteSavedRecordsSession,
@@ -90,14 +91,24 @@ export function App({
   createId,
   now = Date.now,
   restTargetMs,
-  restSoundEnabled = true,
-  repeatRestAlertEnabled = false,
+  restSoundEnabled,
+  repeatRestAlertEnabled,
   alertService,
   themePreferenceController,
 }: AppProps) {
   const [themeController] = useState<ThemePreferenceControllerContract>(
     () => themePreferenceController ?? createThemePreferenceController(),
   )
+  const [workoutPreferences, setWorkoutPreferences] =
+    useState<WorkoutPreferences>(() => {
+      const settings = themeController.getSettings()
+      return {
+        defaultRestDurationMs: settings.defaultRestDurationMs,
+        restSoundEnabled: settings.restSoundEnabled,
+        repeatRestAlertEnabled: settings.repeatRestAlertEnabled,
+      }
+    })
+  const initialWorkoutPreferencesRef = useRef(workoutPreferences)
   const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [runtime, setRuntime] = useState<WorkoutRuntimeContract | null>(null)
@@ -118,8 +129,12 @@ export function App({
         ? runtimeFactory()
         : openWorkoutRuntime({
             now,
-            restSoundEnabled,
-            repeatRestAlertEnabled,
+            restSoundEnabled:
+              restSoundEnabled ??
+              initialWorkoutPreferencesRef.current.restSoundEnabled,
+            repeatRestAlertEnabled:
+              repeatRestAlertEnabled ??
+              initialWorkoutPreferencesRef.current.repeatRestAlertEnabled,
             ...(alertService ? { alertService } : {}),
           }),
     [
@@ -161,6 +176,24 @@ export function App({
     }
   }, [loadAttempt, openRuntime])
 
+  useEffect(() => {
+    if (!runtime) {
+      return
+    }
+
+    runtime.updateRestAlertSettings({
+      soundEnabled: restSoundEnabled ?? workoutPreferences.restSoundEnabled,
+      repeatEnabled:
+        repeatRestAlertEnabled ?? workoutPreferences.repeatRestAlertEnabled,
+    })
+  }, [
+    repeatRestAlertEnabled,
+    restSoundEnabled,
+    runtime,
+    workoutPreferences.repeatRestAlertEnabled,
+    workoutPreferences.restSoundEnabled,
+  ])
+
   const navigatePrimary = (next: AppPrimaryDestination) => {
     setSettingsOpen(false)
     setDestination({ kind: next })
@@ -179,6 +212,7 @@ export function App({
     content = (
       <SettingsSurface
         onBack={closeSettings}
+        onWorkoutSettingsChange={setWorkoutPreferences}
         themePreferenceController={themeController}
       />
     )
@@ -230,7 +264,7 @@ export function App({
         now={now}
         runtime={runtime}
         {...(createId ? { createId } : {})}
-        {...(restTargetMs !== undefined ? { restTargetMs } : {})}
+        restTargetMs={restTargetMs ?? workoutPreferences.defaultRestDurationMs}
       />
     )
   } else {
