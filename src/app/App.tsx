@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
   RecordsDestination,
   type RecordsOpenSessionContext,
 } from '../features/records/components/RecordsDestination'
 import { SavedSessionSurface } from '../features/records/components/SavedSessionSurface'
+import { SettingsSurface } from '../features/settings/components/SettingsSurface'
+import {
+  createThemePreferenceController,
+  type ThemePreferenceControllerContract,
+} from '../features/settings/themePreference'
 import {
   deleteSavedRecordsSession,
   loadCompletedRecordsSessions,
@@ -73,6 +78,7 @@ export type AppProps = Readonly<{
   restSoundEnabled?: boolean
   repeatRestAlertEnabled?: boolean
   alertService?: RestAlertServiceContract
+  themePreferenceController?: ThemePreferenceControllerContract
 }>
 
 export function App({
@@ -87,13 +93,24 @@ export function App({
   restSoundEnabled = true,
   repeatRestAlertEnabled = false,
   alertService,
+  themePreferenceController,
 }: AppProps) {
+  const [themeController] = useState<ThemePreferenceControllerContract>(
+    () => themePreferenceController ?? createThemePreferenceController(),
+  )
+  const settingsButtonRef = useRef<HTMLButtonElement>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [runtime, setRuntime] = useState<WorkoutRuntimeContract | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [destination, setDestination] = useState<AppDestination>({
     kind: 'timer',
   })
+
+  useEffect(() => {
+    themeController.start()
+    return () => themeController.dispose()
+  }, [themeController])
 
   const openRuntime = useCallback(
     () =>
@@ -145,14 +162,27 @@ export function App({
   }, [loadAttempt, openRuntime])
 
   const navigatePrimary = (next: AppPrimaryDestination) => {
+    setSettingsOpen(false)
     setDestination({ kind: next })
+  }
+
+  const closeSettings = () => {
+    setSettingsOpen(false)
+    settingsButtonRef.current?.focus()
   }
 
   const activePrimaryDestination: AppPrimaryDestination =
     destination.kind === 'timer' ? 'timer' : 'records'
 
   let content
-  if (destination.kind === 'records') {
+  if (settingsOpen) {
+    content = (
+      <SettingsSurface
+        onBack={closeSettings}
+        themePreferenceController={themeController}
+      />
+    )
+  } else if (destination.kind === 'records') {
     content = (
       <RecordsDestination
         calendarReferenceTimestampMs={now()}
@@ -235,6 +265,8 @@ export function App({
     <AppShell
       activeDestination={activePrimaryDestination}
       onNavigate={navigatePrimary}
+      onOpenSettings={() => setSettingsOpen(true)}
+      settingsButtonRef={settingsButtonRef}
     >
       {content}
     </AppShell>

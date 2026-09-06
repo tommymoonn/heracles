@@ -13,6 +13,14 @@ export type AppSettings = Readonly<{
   confirmLowRiskDestructiveActions: boolean
 }>
 
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  defaultRestDurationMs: 90_000,
+  restSoundEnabled: true,
+  repeatRestAlertEnabled: false,
+  theme: 'system',
+  confirmLowRiskDestructiveActions: true,
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

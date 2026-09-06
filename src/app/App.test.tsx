@@ -265,3 +265,50 @@ describe('App', () => {
     await waitFor(() => expect(restoredRow).toHaveFocus())
   })
 })
+
+describe('App theme Settings', () => {
+  it('opens Settings as secondary access without disposing the Timer runtime and restores focus on Back', async () => {
+    const runtime = runtimeWithState()
+    const dispose = vi.spyOn(runtime, 'dispose')
+    let preference: 'system' | 'light' | 'dark' = 'system'
+    const themePreferenceController = {
+      applyInitialTheme: vi.fn(),
+      dispose: vi.fn(),
+      getPreference: () => preference,
+      setPreference: vi.fn((next: 'system' | 'light' | 'dark') => {
+        preference = next
+      }),
+      start: vi.fn(),
+    }
+
+    render(
+      <App
+        runtimeFactory={async () => runtime}
+        themePreferenceController={themePreferenceController}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    const primaryNavigation = screen.getByRole('navigation', {
+      name: 'Primary',
+    })
+    expect(
+      within(primaryNavigation).queryByRole('button', { name: 'Settings' }),
+    ).toBeNull()
+
+    const settingsButton = screen.getByRole('button', { name: 'Settings' })
+    fireEvent.click(settingsButton)
+
+    expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus()
+    expect(screen.getByLabelText('System')).toBeChecked()
+    expect(dispose).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(
+      await screen.findByRole('button', { name: 'Start workout' }),
+    ).toBeInTheDocument()
+    expect(settingsButton).toHaveFocus()
+    expect(dispose).not.toHaveBeenCalled()
+  })
+})

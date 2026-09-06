@@ -1,0 +1,109 @@
+.settings-surface {
+  display: grid;
+  width: min(100%, 680px);
+  gap: var(--space-7);
+  align-self: start;
+}
+
+.settings-surface__heading-row,
+.settings-surface__setting {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-surface__eyebrow,
+.settings-surface__label,
+.settings-surface__description,
+.settings-surface__section-copy p,
+.settings-surface__error {
+  margin: 0;
+}
+
+.settings-surface__eyebrow {
+  margin-bottom: var(--space-1);
+  color: var(--color-utility-label);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--tracking-instrument);
+  text-transform: uppercase;
+}
+
+.settings-surface h1,
+.settings-surface h2 {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.settings-surface h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  line-height: var(--line-height-tight);
+}
+
+.settings-surface h2 {
+  font-size: var(--font-size-lg);
+}
+
+.settings-surface__section {
+  display: grid;
+  gap: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+}
+
+.settings-surface__section-copy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.settings-surface__section-copy p,
+.settings-surface__description {
+  color: var(--color-text-muted);
+}
+
+.settings-surface__section-copy p {
+  max-width: 52ch;
+}
+
+.settings-surface__setting {
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+
+.settings-surface__label {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.settings-surface__description,
+.settings-surface__error {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-xs);
+}
+
+.settings-surface__error {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+@media (max-width: 700px) {
+  .settings-surface {
+    gap: var(--space-6);
+  }
+
+  .settings-surface__heading-row {
+    align-items: start;
+  }
+
+  .settings-surface__setting {
+    display: grid;
+    gap: var(--space-3);
+    align-items: stretch;
+  }
+
+  .settings-surface__setting .ui-segmented-control {
+    width: 100%;
+  }
+}

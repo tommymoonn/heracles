@@ -7,6 +7,7 @@ import '@fontsource/dm-sans/latin-600.css'
 import '@fontsource/dm-sans/latin-700.css'
 
 import { App } from './app/App'
+import { createThemePreferenceController } from './features/settings/themePreference'
 import './shared/styles/tokens.css'
 import './shared/styles/global.css'
 import './shared/styles/primitives.css'
@@ -17,8 +18,11 @@ if (!root) {
   throw new Error('Heracles root element is missing')
 }
 
+const themePreferenceController = createThemePreferenceController()
+themePreferenceController.applyInitialTheme()
+
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App themePreferenceController={themePreferenceController} />
   </StrictMode>,
 )

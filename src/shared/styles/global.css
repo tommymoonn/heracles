@@ -71,6 +71,10 @@ dialog:focus-visible {
   color: var(--color-utility-text);
 }
 
+:root[data-theme='pending'] body {
+  visibility: hidden;
+}
+
 #root {
   min-height: 100vh;
 }

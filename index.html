@@ -1,7 +1,75 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="pending">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      ;(() => {
+        const root = document.documentElement
+        let preference = 'system'
+
+        try {
+          const rawSettings = localStorage.getItem('heracles.settings')
+          if (rawSettings !== null) {
+            const envelope = JSON.parse(rawSettings)
+            const settings = envelope?.settings
+            const expectedKeys = [
+              'confirmLowRiskDestructiveActions',
+              'defaultRestDurationMs',
+              'repeatRestAlertEnabled',
+              'restSoundEnabled',
+              'theme',
+            ]
+            const actualKeys =
+              settings !== null &&
+              typeof settings === 'object' &&
+              !Array.isArray(settings)
+                ? Object.keys(settings).sort()
+                : []
+            const validShape =
+              envelope !== null &&
+              typeof envelope === 'object' &&
+              !Array.isArray(envelope) &&
+              Object.keys(envelope).sort().join(',') === 'settings,version' &&
+              envelope.version === 1 &&
+              actualKeys.length === expectedKeys.length &&
+              actualKeys.every((key, index) => key === expectedKeys[index])
+            const validSettings =
+              validShape &&
+              typeof settings.defaultRestDurationMs === 'number' &&
+              Number.isFinite(settings.defaultRestDurationMs) &&
+              settings.defaultRestDurationMs >= 0 &&
+              typeof settings.restSoundEnabled === 'boolean' &&
+              typeof settings.repeatRestAlertEnabled === 'boolean' &&
+              typeof settings.confirmLowRiskDestructiveActions === 'boolean' &&
+              (settings.theme === 'system' ||
+                settings.theme === 'light' ||
+                settings.theme === 'dark')
+
+            if (validSettings) {
+              preference = settings.theme
+            }
+          }
+        } catch {
+          preference = 'system'
+        }
+
+        let systemPrefersDark = false
+        try {
+          systemPrefersDark = window.matchMedia(
+            '(prefers-color-scheme: dark)',
+          ).matches
+        } catch {
+          systemPrefersDark = false
+        }
+
+        root.dataset.theme =
+          preference === 'system'
+            ? systemPrefersDark
+              ? 'dark'
+              : 'light'
+            : preference
+      })()
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Heracles, a local-only workout timer." />
     <title>Heracles</title>
