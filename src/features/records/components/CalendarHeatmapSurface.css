@@ -140,6 +140,10 @@
   z-index: 1;
 }
 
+.calendar-mobile-day-picker {
+  display: none;
+}
+
 .calendar-heatmap__legend {
   display: flex;
   padding: 0;
@@ -280,6 +284,31 @@
   .calendar-heatmap__grid {
     column-gap: 1px;
     row-gap: 2px;
+  }
+
+  .calendar-mobile-day-picker {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .calendar-mobile-day-picker input {
+    width: 100%;
+    min-height: var(--mobile-target-min);
+    padding-inline: var(--space-3);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .calendar-mobile-day-picker input:hover {
+    border-color: var(--color-text-muted);
   }
 
   .calendar-selected-day__session {

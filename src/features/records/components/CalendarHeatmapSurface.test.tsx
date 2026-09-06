@@ -136,6 +136,50 @@ describe('CalendarHeatmapSurface', () => {
     expect(within(selectedDay).queryByText(/other-day/i)).toBeNull()
   })
 
+  it('gives mobile users an explicit large-target date path backed by the same activity day data', () => {
+    const session = completedSession({
+      id: 'mobile-date',
+      startedAtMs: localTimestamp(2026, 8, 3),
+      workoutDurationMs: 45 * MINUTE_MS,
+    })
+    const originalInnerWidth = window.innerWidth
+
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    })
+
+    try {
+      renderCalendar([session])
+
+      const dateSelector = screen.getByLabelText('Select calendar date')
+      expect(dateSelector).toHaveAttribute('min', '2025-09-05')
+      expect(dateSelector).toHaveAttribute('max', '2026-09-04')
+      expect(dateSelector).toHaveValue('2026-09-04')
+
+      fireEvent.change(dateSelector, { target: { value: '2026-09-03' } })
+
+      const selectedDay = screen.getByRole('region', { name: 'Selected day' })
+      expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
+        '2026-09-03',
+      )
+      expect(within(selectedDay).getByText('45:00 workout')).toBeInTheDocument()
+      expect(
+        within(selectedDay).getByText('Activity level 2 of 4'),
+      ).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Today' }))
+
+      expect(dateSelector).toHaveValue('2026-09-04')
+      expect(dateSelector).toHaveFocus()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: originalInnerWidth,
+      })
+    }
+  })
+
   it('supports roving arrow-key focus and keyboard day selection', () => {
     renderCalendar()
 

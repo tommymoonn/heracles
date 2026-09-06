@@ -23,6 +23,8 @@ const defaultMonthFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'short',
 })
 
+const mobileCalendarBreakpointPx = 600
+
 const defaultSessionFormatter = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',
   minute: '2-digit',
@@ -113,6 +115,7 @@ export function CalendarHeatmapSurface({
   const [selectedDateKeyState, setSelectedDateKey] = useState(initialDateKey)
   const [focusedDateKeyState, setFocusedDateKey] = useState(initialDateKey)
   const dayButtonRefs = useRef(new Map<string, HTMLButtonElement>())
+  const mobileDateInputRef = useRef<HTMLInputElement>(null)
   const sessionButtonRefs = useRef(new Map<string, HTMLButtonElement>())
   const focusRestoredRef = useRef(false)
   const selectedDateKey = dayByKey.has(selectedDateKeyState)
@@ -214,9 +217,21 @@ export function CalendarHeatmapSurface({
     }
   }
 
+  function selectDate(dateKey: string) {
+    if (!dayByKey.has(dateKey)) return
+
+    setSelectedDateKey(dateKey)
+    setFocusedDateKey(dateKey)
+  }
+
   function selectToday() {
-    setSelectedDateKey(model.endDateKey)
-    setFocusedDateKey(model.endDateKey)
+    selectDate(model.endDateKey)
+
+    if (window.innerWidth <= mobileCalendarBreakpointPx) {
+      mobileDateInputRef.current?.focus()
+      return
+    }
+
     dayButtonRefs.current.get(model.endDateKey)?.focus()
   }
 
@@ -288,10 +303,7 @@ export function CalendarHeatmapSurface({
                     aria-pressed={selected}
                     className="calendar-heatmap__day"
                     data-activity-level={day.level}
-                    onClick={() => {
-                      setSelectedDateKey(day.dateKey)
-                      setFocusedDateKey(day.dateKey)
-                    }}
+                    onClick={() => selectDate(day.dateKey)}
                     onFocus={() => setFocusedDateKey(day.dateKey)}
                     onKeyDown={(event) => handleDayKeyDown(event, day.dateKey)}
                     ref={(node) => {
@@ -309,6 +321,19 @@ export function CalendarHeatmapSurface({
             })}
           </div>
         </div>
+
+        <label className="calendar-mobile-day-picker">
+          <span>Select date</span>
+          <input
+            aria-label="Select calendar date"
+            max={model.endDateKey}
+            min={model.startDateKey}
+            onChange={(event) => selectDate(event.currentTarget.value)}
+            ref={mobileDateInputRef}
+            type="date"
+            value={selectedDateKey}
+          />
+        </label>
 
         <ul aria-label="Activity levels" className="calendar-heatmap__legend">
           {activityLegend.map((item) => (
