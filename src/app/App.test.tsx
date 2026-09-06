@@ -288,6 +288,10 @@ describe('App theme Settings', () => {
         preference = next
         settings = { ...settings, theme: next }
       }),
+      setConfirmationPreference: vi.fn((required: boolean) => {
+        settings = { ...settings, confirmLowRiskDestructiveActions: required }
+        return settings
+      }),
       setWorkoutPreferences: vi.fn((next: WorkoutPreferences) => {
         settings = { ...settings, ...next }
         return settings
@@ -337,6 +341,10 @@ describe('App Timer and Sound Settings', () => {
       getSettings: () => settings,
       setPreference: vi.fn((theme: AppTheme) => {
         settings = { ...settings, theme }
+      }),
+      setConfirmationPreference: vi.fn((required: boolean) => {
+        settings = { ...settings, confirmLowRiskDestructiveActions: required }
+        return settings
       }),
       setWorkoutPreferences: vi.fn((next: WorkoutPreferences) => {
         settings = { ...settings, ...next }
@@ -425,5 +433,157 @@ describe('App Timer and Sound Settings', () => {
     expect(runtimeFactory).toHaveBeenCalledTimes(1)
     expect(dispose).not.toHaveBeenCalled()
     expect(runtime.getState().status).toBe('idle')
+  })
+})
+
+describe('App Confirmation and Data Settings', () => {
+  function settingsController(overrides: Partial<AppSettings> = {}) {
+    let settings: AppSettings = { ...DEFAULT_APP_SETTINGS, ...overrides }
+    return {
+      applyInitialTheme: vi.fn(),
+      dispose: vi.fn(),
+      getPreference: () => settings.theme,
+      getSettings: () => settings,
+      setPreference: vi.fn((theme: AppTheme) => {
+        settings = { ...settings, theme }
+      }),
+      setConfirmationPreference: vi.fn((required: boolean) => {
+        settings = { ...settings, confirmLowRiskDestructiveActions: required }
+        return settings
+      }),
+      setWorkoutPreferences: vi.fn((next: WorkoutPreferences) => {
+        settings = { ...settings, ...next }
+        return settings
+      }),
+      start: vi.fn(),
+    }
+  }
+
+  it('changes the lower-risk confirmation policy without recreating or resetting an active workout', async () => {
+    const active = transitionWorkout(initialWorkoutState, {
+      type: 'workoutStarted',
+      atMs: 1_000,
+      sessionId: 'active-session',
+    })
+    const runtime = runtimeWithState(active)
+    const dispatch = vi.spyOn(runtime, 'dispatch')
+    const dispose = vi.spyOn(runtime, 'dispose')
+    const runtimeFactory = vi.fn(async () => runtime)
+    const themePreferenceController = settingsController()
+
+    render(
+      <App
+        runtimeFactory={runtimeFactory}
+        themePreferenceController={themePreferenceController}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Complete set' })
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(
+      screen.getByLabelText('Confirm lower-risk destructive actions'),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(runtimeFactory).toHaveBeenCalledTimes(1)
+    expect(dispose).not.toHaveBeenCalled()
+    expect(runtime.getState()).toBe(active)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More workout actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Discard workout' }))
+
+    expect(
+      screen.queryByRole('heading', { name: 'Discard workout?' }),
+    ).toBeNull()
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({ type: 'workoutDiscarded' }),
+    )
+  })
+
+  it('applies the lower-risk policy to whole saved-session deletion', async () => {
+    const runtime = runtimeWithState()
+    const session = completedSession('saved-session')
+    const savedSessionDeleter = vi.fn(async () => undefined)
+
+    render(
+      <App
+        recordsLoader={async () => [session]}
+        runtimeFactory={async () => runtime}
+        savedSessionDeleter={savedSessionDeleter}
+        savedSessionLoader={async () => session}
+        themePreferenceController={settingsController({
+          confirmLowRiskDestructiveActions: false,
+        })}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(await screen.findByRole('button', { name: /workout/ }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+
+    expect(
+      screen.queryByRole('heading', { name: 'Delete saved session?' }),
+    ).toBeNull()
+    await waitFor(() =>
+      expect(savedSessionDeleter).toHaveBeenCalledWith('saved-session'),
+    )
+  })
+
+  it('routes data actions without mutating the live workout and reloads only after a successful Restore', async () => {
+    const active = transitionWorkout(initialWorkoutState, {
+      type: 'workoutStarted',
+      atMs: 1_000,
+      sessionId: 'active-session',
+    })
+    const runtime = runtimeWithState(active)
+    const runtimeFactory = vi.fn(async () => runtime)
+    const backup = vi.fn(async () => ({
+      filename: 'backup.json',
+      sessionCount: 1,
+    }))
+    const importBackup = vi.fn(async () => ({
+      sessionsAdded: 1,
+      duplicatesSkipped: 0,
+      conflictsLeftUnchanged: 0,
+      conflictSessionIds: [],
+    }))
+    const restore = vi.fn(async () => ({ sessionCount: 1 }))
+    const reloadApplication = vi.fn()
+
+    render(
+      <App
+        backup={backup}
+        importBackup={importBackup}
+        reloadApplication={reloadApplication}
+        restore={restore}
+        runtimeFactory={runtimeFactory}
+        themePreferenceController={settingsController({
+          confirmLowRiskDestructiveActions: false,
+        })}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Complete set' })
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Backup' }))
+    await waitFor(() => expect(backup).toHaveBeenCalledTimes(1))
+    expect(runtimeFactory).toHaveBeenCalledTimes(1)
+    expect(runtime.getState()).toBe(active)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    await waitFor(() => expect(importBackup).toHaveBeenCalledTimes(1))
+    expect(runtimeFactory).toHaveBeenCalledTimes(1)
+    expect(runtime.getState()).toBe(active)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
+    expect(reloadApplication).toHaveBeenCalledTimes(1)
   })
 })

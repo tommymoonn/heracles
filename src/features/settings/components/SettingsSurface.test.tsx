@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -21,6 +21,10 @@ function controller(initial: AppTheme = 'system') {
       preference = next
       settings = { ...settings, theme: next }
     }),
+    setConfirmationPreference: vi.fn((required: boolean) => {
+      settings = { ...settings, confirmLowRiskDestructiveActions: required }
+      return settings
+    }),
     setWorkoutPreferences: vi.fn((next) => {
       settings = { ...settings, ...next }
       return settings
@@ -35,7 +39,7 @@ beforeEach(() => {
 })
 
 describe('SettingsSurface', () => {
-  it('exposes only the approved Appearance, Timer, and Sound settings and moves focus into the surface', () => {
+  it('exposes the approved 0.1.0 settings scope and moves focus into the surface', () => {
     const themeController = controller('system')
     render(
       <SettingsSurface
@@ -51,8 +55,14 @@ describe('SettingsSurface', () => {
     expect(screen.getByLabelText('Default rest duration')).toHaveValue(90)
     expect(screen.getByLabelText('Rest sound')).toBeChecked()
     expect(screen.getByLabelText('Repeat rest alert')).not.toBeChecked()
-    expect(screen.queryByText(/backup|import|restore/i)).toBeNull()
-    expect(screen.queryByText(/confirmation/i)).toBeNull()
+    expect(
+      screen.getByLabelText('Confirm lower-risk destructive actions'),
+    ).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Backup' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Restore backup' }),
+    ).toBeInTheDocument()
 
     fireEvent.click(screen.getByLabelText('Dark'))
     expect(themeController.setPreference).toHaveBeenCalledWith('dark')
@@ -180,5 +190,107 @@ describe('SettingsSurface', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Unable to save workout settings. Try again.',
     )
+  })
+
+  it('persists the lower-risk destructive confirmation preference without changing other settings', () => {
+    const themeController = controller('dark')
+    const onConfirmationPreferenceChange = vi.fn()
+    render(
+      <SettingsSurface
+        onBack={vi.fn()}
+        onConfirmationPreferenceChange={onConfirmationPreferenceChange}
+        themePreferenceController={themeController}
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByLabelText('Confirm lower-risk destructive actions'),
+    )
+
+    expect(themeController.setConfirmationPreference).toHaveBeenCalledWith(
+      false,
+    )
+    expect(onConfirmationPreferenceChange).toHaveBeenCalledWith(false)
+    expect(
+      screen.getByLabelText('Confirm lower-risk destructive actions'),
+    ).not.toBeChecked()
+    expect(screen.getByLabelText('Dark')).toBeChecked()
+  })
+
+  it('routes Backup, Import, and Restore through the supplied data actions and reports results', async () => {
+    const backup = vi.fn(async () => ({
+      filename: 'heracles-backup-20260906T050000Z.json',
+      sessionCount: 4,
+    }))
+    const importBackup = vi.fn(async () => ({
+      sessionsAdded: 2,
+      duplicatesSkipped: 1,
+      conflictsLeftUnchanged: 1,
+      conflictSessionIds: ['conflict-session'],
+    }))
+    const restore = vi.fn(async () => ({ sessionCount: 3 }))
+    const onRestoreCompleted = vi.fn()
+
+    render(
+      <SettingsSurface
+        backup={backup}
+        importBackup={importBackup}
+        onBack={vi.fn()}
+        onRestoreCompleted={onRestoreCompleted}
+        restore={restore}
+        themePreferenceController={controller()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Backup' }))
+    expect(
+      await screen.findByText(
+        'Backup created: heracles-backup-20260906T050000Z.json · 4 sessions',
+      ),
+    ).toBeInTheDocument()
+    expect(backup).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    const importStatus = await screen.findByRole('status')
+    expect(importStatus).toHaveTextContent('Import complete')
+    expect(importStatus).toHaveTextContent('2 sessions added')
+    expect(importStatus).toHaveTextContent('1 duplicates skipped')
+    expect(importStatus).toHaveTextContent('1 conflicts left unchanged')
+    expect(importBackup).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
+    expect(onRestoreCompleted).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Restore available when lower-risk confirmations are disabled and exposes action failures without inventing partial success', async () => {
+    const themeController = controller()
+    themeController.setConfirmationPreference(false)
+    const importBackup = vi.fn(async () => {
+      throw new Error('invalid backup')
+    })
+    const restore = vi.fn(async () => null)
+
+    render(
+      <SettingsSurface
+        importBackup={importBackup}
+        onBack={vi.fn()}
+        restore={restore}
+        themePreferenceController={themeController}
+      />,
+    )
+
+    expect(
+      screen.getByLabelText('Confirm lower-risk destructive actions'),
+    ).not.toBeChecked()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to import backup. Try again.',
+    )
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled()
   })
 })

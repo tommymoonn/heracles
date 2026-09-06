@@ -222,4 +222,42 @@ describe('ThemePreferenceController', () => {
     ).toThrow('storage unavailable')
     expect(controller.getSettings()).toEqual(savedSettings)
   })
+
+  it('persists the lower-risk destructive confirmation preference without changing other settings', () => {
+    const storage = new SettingsStorage(localStorage)
+    storage.save({ ...savedSettings, confirmLowRiskDestructiveActions: true })
+    const controller = new ThemePreferenceController({
+      root: document.documentElement,
+      settingsStorage: storage,
+      systemThemeMediaQuery: new FakeSystemThemeMediaQuery(false),
+    })
+
+    const nextSettings = controller.setConfirmationPreference(false)
+
+    expect(nextSettings).toEqual({
+      ...savedSettings,
+      confirmLowRiskDestructiveActions: false,
+    })
+    expect(storage.load()).toEqual(nextSettings)
+  })
+
+  it('keeps the previous confirmation preference when persistence rejects the write', () => {
+    const backingStorage = new SettingsStorage(localStorage)
+    backingStorage.save(savedSettings)
+    const controller = new ThemePreferenceController({
+      root: document.documentElement,
+      settingsStorage: {
+        load: () => backingStorage.load(),
+        save: vi.fn(() => {
+          throw new Error('storage unavailable')
+        }),
+      },
+      systemThemeMediaQuery: new FakeSystemThemeMediaQuery(false),
+    })
+
+    expect(() => controller.setConfirmationPreference(true)).toThrow(
+      'storage unavailable',
+    )
+    expect(controller.getSettings()).toEqual(savedSettings)
+  })
 })

@@ -40,6 +40,7 @@ export interface ThemePreferenceControllerContract {
   getPreference: () => AppTheme
   getSettings: () => AppSettings
   setPreference: (preference: AppTheme) => void
+  setConfirmationPreference: (required: boolean) => AppSettings
   setWorkoutPreferences: (preferences: WorkoutPreferences) => AppSettings
 }
 
@@ -130,6 +131,17 @@ export class ThemePreferenceController implements ThemePreferenceControllerContr
     this.options.settingsStorage.save(nextSettings)
     this.settings = nextSettings
     this.applyCurrentTheme()
+  }
+
+  setConfirmationPreference(required: boolean) {
+    const nextSettings: AppSettings = {
+      ...this.settings,
+      confirmLowRiskDestructiveActions: required,
+    }
+
+    this.options.settingsStorage.save(nextSettings)
+    this.settings = nextSettings
+    return nextSettings
   }
 
   setWorkoutPreferences(preferences: WorkoutPreferences) {

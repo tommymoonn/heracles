@@ -5,6 +5,9 @@ import {
   type RecordsOpenSessionContext,
 } from '../features/records/components/RecordsDestination'
 import { SavedSessionSurface } from '../features/records/components/SavedSessionSurface'
+import { exportBackup } from '../features/data/backupExport'
+import { importBackupFromNativeFileInput } from '../features/data/backupImport'
+import { restoreBackupFromNativeFileInput } from '../features/data/backupRestore'
 import { SettingsSurface } from '../features/settings/components/SettingsSurface'
 import {
   createThemePreferenceController,
@@ -69,6 +72,10 @@ function recordsReturnDestination(
 
 export type AppProps = Readonly<{
   runtimeFactory?: () => Promise<WorkoutRuntimeContract>
+  backup?: () => ReturnType<typeof exportBackup>
+  importBackup?: () => ReturnType<typeof importBackupFromNativeFileInput>
+  restore?: () => ReturnType<typeof restoreBackupFromNativeFileInput>
+  reloadApplication?: () => void
   recordsLoader?: RecordsSessionLoader
   savedSessionLoader?: SavedSessionLoader
   savedSessionDeleter?: SavedSessionDeleter
@@ -84,10 +91,14 @@ export type AppProps = Readonly<{
 
 export function App({
   runtimeFactory,
+  backup = () => exportBackup(),
+  importBackup = () => importBackupFromNativeFileInput(),
+  restore = () => restoreBackupFromNativeFileInput(),
+  reloadApplication = () => window.location.reload(),
   recordsLoader = loadCompletedRecordsSessions,
   savedSessionLoader = loadSavedRecordsSession,
   savedSessionDeleter = deleteSavedRecordsSession,
-  savedSessionDeleteConfirmationRequired = true,
+  savedSessionDeleteConfirmationRequired,
   createId,
   now = Date.now,
   restTargetMs,
@@ -109,6 +120,9 @@ export function App({
       }
     })
   const initialWorkoutPreferencesRef = useRef(workoutPreferences)
+  const [confirmationRequired, setConfirmationRequired] = useState(
+    () => themeController.getSettings().confirmLowRiskDestructiveActions,
+  )
   const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [runtime, setRuntime] = useState<WorkoutRuntimeContract | null>(null)
@@ -211,8 +225,13 @@ export function App({
   if (settingsOpen) {
     content = (
       <SettingsSurface
+        backup={backup}
+        importBackup={importBackup}
         onBack={closeSettings}
+        onConfirmationPreferenceChange={setConfirmationRequired}
+        onRestoreCompleted={reloadApplication}
         onWorkoutSettingsChange={setWorkoutPreferences}
+        restore={restore}
         themePreferenceController={themeController}
       />
     )
@@ -236,7 +255,9 @@ export function App({
   } else if (destination.kind === 'saved-session') {
     content = (
       <SavedSessionSurface
-        deleteConfirmationRequired={savedSessionDeleteConfirmationRequired}
+        deleteConfirmationRequired={
+          savedSessionDeleteConfirmationRequired ?? confirmationRequired
+        }
         deleteSession={savedSessionDeleter}
         loadSession={savedSessionLoader}
         onDeleted={() =>
@@ -261,6 +282,7 @@ export function App({
   } else if (runtime) {
     content = (
       <WorkoutTimer
+        discardConfirmationRequired={confirmationRequired}
         now={now}
         runtime={runtime}
         {...(createId ? { createId } : {})}

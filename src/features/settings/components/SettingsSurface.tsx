@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { exportBackup } from '../../data/backupExport'
+import {
+  formatSessionImportSummary,
+  importBackupFromNativeFileInput,
+} from '../../data/backupImport'
+import { restoreBackupFromNativeFileInput } from '../../data/backupRestore'
+
 import type { AppSettings, AppTheme } from '../../../storage/settingsStorage'
 import { Button, Field, SegmentedControl } from '../../../shared/ui'
 import type {
@@ -24,14 +31,24 @@ function workoutPreferencesFrom(settings: AppSettings): WorkoutPreferences {
 }
 
 export interface SettingsSurfaceProps {
+  backup?: () => ReturnType<typeof exportBackup>
+  importBackup?: () => ReturnType<typeof importBackupFromNativeFileInput>
   onBack: () => void
+  onConfirmationPreferenceChange?: (required: boolean) => void
+  onRestoreCompleted?: () => void
   onWorkoutSettingsChange?: (preferences: WorkoutPreferences) => void
+  restore?: () => ReturnType<typeof restoreBackupFromNativeFileInput>
   themePreferenceController: ThemePreferenceControllerContract
 }
 
 export function SettingsSurface({
+  backup = () => exportBackup(),
+  importBackup = () => importBackupFromNativeFileInput(),
   onBack,
+  onConfirmationPreferenceChange,
+  onRestoreCompleted,
   onWorkoutSettingsChange,
+  restore = () => restoreBackupFromNativeFileInput(),
   themePreferenceController,
 }: SettingsSurfaceProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -43,6 +60,11 @@ export function SettingsSurface({
   )
   const [restDurationError, setRestDurationError] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [dataPending, setDataPending] = useState<
+    'backup' | 'import' | 'restore' | null
+  >(null)
+  const [dataStatus, setDataStatus] = useState<string | null>(null)
+  const [dataError, setDataError] = useState<string | null>(null)
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -91,6 +113,66 @@ export function SettingsSurface({
       ...workoutPreferencesFrom(settings),
       defaultRestDurationMs: milliseconds,
     })
+  }
+
+  const changeConfirmationPreference = (required: boolean) => {
+    try {
+      const nextSettings =
+        themePreferenceController.setConfirmationPreference(required)
+      setSettings(nextSettings)
+      setSaveError(null)
+      onConfirmationPreferenceChange?.(required)
+    } catch {
+      setSaveError('Unable to save confirmation preference. Try again.')
+    }
+  }
+
+  const createBackup = async () => {
+    setDataPending('backup')
+    setDataStatus(null)
+    setDataError(null)
+    try {
+      const result = await backup()
+      setDataStatus(
+        `Backup created: ${result.filename} · ${result.sessionCount} sessions`,
+      )
+    } catch {
+      setDataError('Unable to create backup. Try again.')
+    } finally {
+      setDataPending(null)
+    }
+  }
+
+  const importSessions = async () => {
+    setDataPending('import')
+    setDataStatus(null)
+    setDataError(null)
+    try {
+      const result = await importBackup()
+      if (result !== null) {
+        setDataStatus(formatSessionImportSummary(result))
+      }
+    } catch {
+      setDataError('Unable to import backup. Try again.')
+    } finally {
+      setDataPending(null)
+    }
+  }
+
+  const restoreInstallation = async () => {
+    setDataPending('restore')
+    setDataStatus(null)
+    setDataError(null)
+    try {
+      const result = await restore()
+      if (result !== null) {
+        onRestoreCompleted?.()
+      }
+    } catch {
+      setDataError('Unable to restore backup. Try again.')
+    } finally {
+      setDataPending(null)
+    }
   }
 
   return (
@@ -220,6 +302,107 @@ export function SettingsSurface({
             type="checkbox"
           />
         </label>
+      </div>
+
+      <div className="settings-surface__section">
+        <div className="settings-surface__section-copy">
+          <h2>Confirmations</h2>
+          <p>Choose whether lower-risk destructive actions ask first.</p>
+        </div>
+
+        <label className="settings-surface__native-setting">
+          <span>
+            <span
+              className="settings-surface__label"
+              id="low-risk-confirmation-label"
+            >
+              Confirm lower-risk destructive actions
+            </span>
+            <span
+              className="settings-surface__description"
+              id="low-risk-confirmation-description"
+            >
+              Applies to Discard workout and Delete saved session. Restore
+              backup always asks for confirmation.
+            </span>
+          </span>
+          <input
+            aria-describedby="low-risk-confirmation-description"
+            aria-labelledby="low-risk-confirmation-label"
+            checked={settings.confirmLowRiskDestructiveActions}
+            onChange={(event) =>
+              changeConfirmationPreference(event.currentTarget.checked)
+            }
+            type="checkbox"
+          />
+        </label>
+      </div>
+
+      <div className="settings-surface__section">
+        <div className="settings-surface__section-copy">
+          <h2>Data management</h2>
+          <p>
+            Move or replace local Heracles data with versioned JSON backups.
+          </p>
+        </div>
+
+        <div className="settings-surface__data-action">
+          <div>
+            <p className="settings-surface__label">Backup</p>
+            <p className="settings-surface__description">
+              Download completed sessions and settings.
+            </p>
+          </div>
+          <Button
+            disabled={dataPending !== null}
+            onClick={() => void createBackup()}
+          >
+            {dataPending === 'backup' ? 'Backing up…' : 'Backup'}
+          </Button>
+        </div>
+
+        <div className="settings-surface__data-action">
+          <div>
+            <p className="settings-surface__label">Import</p>
+            <p className="settings-surface__description">
+              Add new sessions without replacing local history.
+            </p>
+          </div>
+          <Button
+            disabled={dataPending !== null}
+            onClick={() => void importSessions()}
+          >
+            {dataPending === 'import' ? 'Importing…' : 'Import'}
+          </Button>
+        </div>
+
+        <div className="settings-surface__data-action">
+          <div>
+            <p className="settings-surface__label">Restore</p>
+            <p className="settings-surface__description">
+              Replace sessions and settings and discard any unfinished workout.
+              Always requires confirmation.
+            </p>
+          </div>
+          <Button
+            className="settings-surface__restore-action"
+            disabled={dataPending !== null}
+            onClick={() => void restoreInstallation()}
+          >
+            {dataPending === 'restore' ? 'Restoring…' : 'Restore backup'}
+          </Button>
+        </div>
+
+        {dataStatus ? (
+          <p className="settings-surface__data-status" role="status">
+            {dataStatus}
+          </p>
+        ) : null}
+        {dataError ? (
+          <p className="settings-surface__error" role="alert">
+            {dataError}
+          </p>
+        ) : null}
       </div>
 
       {saveError ? (
