@@ -7,7 +7,10 @@ import {
 import { SavedSessionSurface } from '../features/records/components/SavedSessionSurface'
 import { exportBackup } from '../features/data/backupExport'
 import { importBackupFromNativeFileInput } from '../features/data/backupImport'
-import { restoreBackupFromNativeFileInput } from '../features/data/backupRestore'
+import {
+  restoreBackupFromNativeFileInput,
+  type BackupRestoreMutationLifecycle,
+} from '../features/data/backupRestore'
 import { SettingsSurface } from '../features/settings/components/SettingsSurface'
 import {
   createThemePreferenceController,
@@ -74,7 +77,9 @@ export type AppProps = Readonly<{
   runtimeFactory?: () => Promise<WorkoutRuntimeContract>
   backup?: () => ReturnType<typeof exportBackup>
   importBackup?: () => ReturnType<typeof importBackupFromNativeFileInput>
-  restore?: () => ReturnType<typeof restoreBackupFromNativeFileInput>
+  restore?: (
+    lifecycle?: BackupRestoreMutationLifecycle,
+  ) => ReturnType<typeof restoreBackupFromNativeFileInput>
   reloadApplication?: () => void
   recordsLoader?: RecordsSessionLoader
   savedSessionLoader?: SavedSessionLoader
@@ -93,7 +98,7 @@ export function App({
   runtimeFactory,
   backup = () => exportBackup(),
   importBackup = () => importBackupFromNativeFileInput(),
-  restore = () => restoreBackupFromNativeFileInput(),
+  restore = (lifecycle) => restoreBackupFromNativeFileInput(lifecycle),
   reloadApplication = () => window.location.reload(),
   recordsLoader = loadCompletedRecordsSessions,
   savedSessionLoader = loadSavedRecordsSession,
@@ -126,6 +131,11 @@ export function App({
   const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [runtime, setRuntime] = useState<WorkoutRuntimeContract | null>(null)
+  const runtimeRef = useRef<WorkoutRuntimeContract | null>(null)
+  const runtimeOpeningRef = useRef<Promise<WorkoutRuntimeContract> | null>(null)
+  const pendingDataMutationsRef = useRef(new Set<Promise<unknown>>())
+  const restoreExclusiveRef = useRef(false)
+  const [restoreExclusive, setRestoreExclusive] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [destination, setDestination] = useState<AppDestination>({
@@ -163,20 +173,32 @@ export function App({
   useEffect(() => {
     let active = true
     let resolvedRuntime: WorkoutRuntimeContract | null = null
+    const openingRuntime = openRuntime()
+    runtimeOpeningRef.current = openingRuntime
 
-    void openRuntime()
+    void openingRuntime
       .then((nextRuntime) => {
-        if (!active) {
+        if (runtimeOpeningRef.current === openingRuntime) {
+          runtimeOpeningRef.current = null
+        }
+
+        if (!active || restoreExclusiveRef.current) {
           void nextRuntime.dispose()
           return
         }
 
         resolvedRuntime = nextRuntime
+        runtimeRef.current = nextRuntime
         setLoadError(false)
         setRuntime(nextRuntime)
       })
       .catch(() => {
-        if (active) {
+        if (runtimeOpeningRef.current === openingRuntime) {
+          runtimeOpeningRef.current = null
+        }
+
+        if (active && !restoreExclusiveRef.current) {
+          runtimeRef.current = null
           setRuntime(null)
           setLoadError(true)
         }
@@ -185,6 +207,9 @@ export function App({
     return () => {
       active = false
       if (resolvedRuntime) {
+        if (runtimeRef.current === resolvedRuntime) {
+          runtimeRef.current = null
+        }
         void resolvedRuntime.dispose()
       }
     }
@@ -208,12 +233,85 @@ export function App({
     workoutPreferences.restSoundEnabled,
   ])
 
+  const runDataMutation = useCallback(
+    <T,>(mutation: () => Promise<T>): Promise<T> => {
+      if (restoreExclusiveRef.current) {
+        return Promise.reject(
+          new Error('Restore is replacing the local installation.'),
+        )
+      }
+
+      const pendingMutation = mutation()
+      pendingDataMutationsRef.current.add(pendingMutation)
+      return pendingMutation.finally(() => {
+        pendingDataMutationsRef.current.delete(pendingMutation)
+      })
+    },
+    [],
+  )
+
+  const coordinatedImportBackup = useCallback(
+    () => runDataMutation(importBackup),
+    [importBackup, runDataMutation],
+  )
+  const coordinatedSavedSessionDeleter = useCallback(
+    (sessionId: string) =>
+      runDataMutation(() => savedSessionDeleter(sessionId)),
+    [runDataMutation, savedSessionDeleter],
+  )
+
+  const beginRestoreMutation = useCallback(async () => {
+    if (restoreExclusiveRef.current) {
+      return
+    }
+
+    restoreExclusiveRef.current = true
+    setRestoreExclusive(true)
+
+    const currentRuntime = runtimeRef.current
+    const openingRuntime = runtimeOpeningRef.current
+    const pendingDataMutations = [...pendingDataMutationsRef.current]
+
+    const runtimeQuiescence = (async () => {
+      if (currentRuntime) {
+        await currentRuntime.dispose()
+      }
+
+      if (openingRuntime) {
+        try {
+          const openedRuntime = await openingRuntime
+          if (openedRuntime !== currentRuntime) {
+            await openedRuntime.dispose()
+          }
+        } catch {
+          // A failed runtime open has no writer left to quiesce.
+        }
+      }
+    })()
+
+    await Promise.all([
+      runtimeQuiescence,
+      Promise.allSettled(pendingDataMutations),
+    ])
+
+    runtimeRef.current = null
+    setRuntime(null)
+  }, [])
+
   const navigatePrimary = (next: AppPrimaryDestination) => {
+    if (restoreExclusiveRef.current) {
+      return
+    }
+
     setSettingsOpen(false)
     setDestination({ kind: next })
   }
 
   const closeSettings = () => {
+    if (restoreExclusiveRef.current) {
+      return
+    }
+
     setSettingsOpen(false)
     settingsButtonRef.current?.focus()
   }
@@ -226,10 +324,12 @@ export function App({
     content = (
       <SettingsSurface
         backup={backup}
-        importBackup={importBackup}
+        importBackup={coordinatedImportBackup}
         onBack={closeSettings}
         onConfirmationPreferenceChange={setConfirmationRequired}
         onRestoreCompleted={reloadApplication}
+        onRestoreMutationStarting={beginRestoreMutation}
+        onRestoreRecoveryRequired={reloadApplication}
         onWorkoutSettingsChange={setWorkoutPreferences}
         restore={restore}
         themePreferenceController={themeController}
@@ -239,7 +339,9 @@ export function App({
     content = (
       <RecordsDestination
         calendarReferenceTimestampMs={now()}
-        initialRepresentation={destination.representation ?? 'list'}
+        {...(destination.representation !== undefined
+          ? { initialRepresentation: destination.representation }
+          : {})}
         loadSessions={recordsLoader}
         onOpenSession={(sessionId, recordsOrigin) =>
           setDestination({ kind: 'saved-session', sessionId, recordsOrigin })
@@ -258,7 +360,7 @@ export function App({
         deleteConfirmationRequired={
           savedSessionDeleteConfirmationRequired ?? confirmationRequired
         }
-        deleteSession={savedSessionDeleter}
+        deleteSession={coordinatedSavedSessionDeleter}
         loadSession={savedSessionLoader}
         onDeleted={() =>
           setDestination(
@@ -320,8 +422,13 @@ export function App({
   return (
     <AppShell
       activeDestination={activePrimaryDestination}
+      interactionDisabled={restoreExclusive}
       onNavigate={navigatePrimary}
-      onOpenSettings={() => setSettingsOpen(true)}
+      onOpenSettings={() => {
+        if (!restoreExclusiveRef.current) {
+          setSettingsOpen(true)
+        }
+      }}
       settingsButtonRef={settingsButtonRef}
     >
       {content}

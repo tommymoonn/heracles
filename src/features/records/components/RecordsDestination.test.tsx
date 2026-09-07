@@ -39,13 +39,34 @@ function completedSession(
 }
 
 describe('RecordsDestination', () => {
-  it('renders completed sessions newest-first with the required summary fields', async () => {
+  it('defaults fresh Records to Calendar with Calendar before List', async () => {
+    render(
+      <RecordsDestination
+        loadSessions={async () => []}
+        onOpenSession={() => undefined}
+      />,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Activity' }),
+    ).toBeInTheDocument()
+    const options = screen.getAllByRole('radio')
+    expect(options.map((option) => option.getAttribute('value'))).toEqual([
+      'calendar',
+      'list',
+    ])
+    expect(screen.getByLabelText('Calendar')).toBeChecked()
+    expect(screen.getByLabelText('List')).not.toBeChecked()
+  })
+
+  it('keeps List chronological and newest-first when selected', async () => {
     const older = completedSession('older', 1_000, 61_000)
     const newest = completedSession('newest', 100_000, 190_000)
 
     render(
       <RecordsDestination
         formatDateTime={(timestamp) => `date-${timestamp}`}
+        initialRepresentation="list"
         loadSessions={async () => [older, newest]}
         onOpenSession={() => undefined}
       />,
@@ -65,9 +86,10 @@ describe('RecordsDestination', () => {
     )
   })
 
-  it('shows an explicit empty history state', async () => {
+  it('shows an explicit empty history state in List', async () => {
     render(
       <RecordsDestination
+        initialRepresentation="list"
         loadSessions={async () => []}
         onOpenSession={() => undefined}
       />,
@@ -81,7 +103,7 @@ describe('RecordsDestination', () => {
     ).toBeInTheDocument()
   })
 
-  it('switches the Records representation to the rolling Calendar surface', async () => {
+  it('switches Calendar to List and back without replacing the Records header', async () => {
     render(
       <RecordsDestination
         loadSessions={async () => []}
@@ -89,28 +111,39 @@ describe('RecordsDestination', () => {
       />,
     )
 
-    await screen.findByText('No completed sessions yet.')
-    fireEvent.click(screen.getByLabelText('Calendar'))
-
+    const heading = await screen.findByRole('heading', { name: 'Records' })
+    const switcher = screen.getByRole('group', {
+      name: 'Records representation',
+    })
     expect(
       screen.getByRole('heading', { name: 'Activity' }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('grid', { name: 'Workout activity, rolling 12 months' }),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('No completed sessions yet.')).toBeNull()
 
     fireEvent.click(screen.getByLabelText('List'))
     expect(screen.getByText('No completed sessions yet.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Records' })).toBe(heading)
+    expect(screen.getByRole('group', { name: 'Records representation' })).toBe(
+      switcher,
+    )
+
+    fireEvent.click(screen.getByLabelText('Calendar'))
+    expect(
+      screen.getByRole('heading', { name: 'Activity' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Records' })).toBe(heading)
+    expect(screen.getByRole('group', { name: 'Records representation' })).toBe(
+      switcher,
+    )
   })
 
-  it('opens the saved-session surface contract with the stable session id', async () => {
+  it('opens List session detail with List context', async () => {
     const onOpenSession = vi.fn()
     const session = completedSession('session-detail', 1_000, 61_000)
 
     render(
       <RecordsDestination
         formatDateTime={() => 'Sep 4 · 12:00'}
+        initialRepresentation="list"
         loadSessions={async () => [session]}
         onOpenSession={onOpenSession}
       />,
@@ -125,7 +158,7 @@ describe('RecordsDestination', () => {
     })
   })
 
-  it('exposes load failure and retries the same Records read path', async () => {
+  it('keeps Calendar selected through a load failure and retry', async () => {
     const loadSessions = vi
       .fn()
       .mockRejectedValueOnce(new Error('fixture failure'))
@@ -141,11 +174,13 @@ describe('RecordsDestination', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Unable to load completed sessions.',
     )
+    expect(screen.getByLabelText('Calendar')).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
     expect(
-      await screen.findByText('No completed sessions yet.'),
+      await screen.findByRole('heading', { name: 'Activity' }),
     ).toBeInTheDocument()
+    expect(screen.getByLabelText('Calendar')).toBeChecked()
     expect(loadSessions).toHaveBeenCalledTimes(2)
   })
 })

@@ -98,6 +98,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Complete set' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(screen.getByLabelText('List'))
 
     expect(
       await screen.findByText('No completed sessions yet.'),
@@ -119,6 +120,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(screen.getByLabelText('List'))
     const originRow = await screen.findByRole('button', { name: /workout/ })
     originRow.focus()
     fireEvent.click(originRow)
@@ -149,6 +151,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(screen.getByLabelText('List'))
     const rows = await screen.findAllByRole('button', { name: /workout/ })
     expect(rows).toHaveLength(2)
 
@@ -185,6 +188,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(screen.getByLabelText('List'))
     fireEvent.click(await screen.findByRole('button', { name: /workout/ }))
 
     expect(screen.getByRole('heading', { name: 'Saved session' })).toHaveFocus()
@@ -217,6 +221,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(screen.getByLabelText('List'))
     const rows = await screen.findAllByRole('button', { name: /workout/ })
     const targetRow = rows[1]
     if (!targetRow) throw new Error('Expected target Records row to render.')
@@ -257,8 +262,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    await screen.findByRole('button', { name: /workout/ })
-    fireEvent.click(screen.getByLabelText('Calendar'))
+    expect(await screen.findByLabelText('Calendar')).toBeChecked()
 
     fireEvent.click(
       screen.getByRole('button', { name: /activity level 1 of 4/i }),
@@ -530,6 +534,7 @@ describe('App Confirmation and Data Settings', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(screen.getByLabelText('List'))
     fireEvent.click(await screen.findByRole('button', { name: /workout/ }))
     fireEvent.click(
       await screen.findByRole('button', { name: 'More session actions' }),
@@ -694,6 +699,7 @@ describe('App Confirmation and Data Settings', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(screen.getByLabelText('List'))
     fireEvent.click(await screen.findByRole('button', { name: /workout/ }))
     fireEvent.click(
       await screen.findByRole('button', { name: 'More session actions' }),

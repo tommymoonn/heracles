@@ -181,14 +181,13 @@
   border-radius: 6px;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
   line-height: 1.2;
 }
 
 .ui-segmented-control__option > input:checked + span {
   background: var(--color-surface);
   color: var(--color-text);
-  font-weight: var(--font-weight-semibold);
 }
 
 .ui-segmented-control__option > input:focus-visible + span {

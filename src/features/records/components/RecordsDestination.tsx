@@ -23,8 +23,8 @@ type LoadState =
     }>
 
 const representationOptions = [
-  { value: 'list', label: 'List' },
   { value: 'calendar', label: 'Calendar' },
+  { value: 'list', label: 'List' },
 ] as const
 
 const defaultDateTimeFormatter = new Intl.DateTimeFormat(undefined, {
@@ -56,7 +56,7 @@ export function RecordsDestination({
   onOpenSession,
   formatDateTime = defaultFormatDateTime,
   restoreFocusSessionId,
-  initialRepresentation = 'list',
+  initialRepresentation = 'calendar',
   initialCalendarDateKey,
   calendarReferenceTimestampMs = defaultCalendarReferenceTimestampMs,
 }: RecordsDestinationProps) {
