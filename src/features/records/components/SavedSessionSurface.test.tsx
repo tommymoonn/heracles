@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CompletedWorkoutState } from '../../workout'
@@ -36,6 +36,33 @@ function completedSession(id = 'session-42'): CompletedWorkoutState {
 }
 
 describe('SavedSessionSurface', () => {
+  it('places the sole Back to Records action in the saved-session heading row', async () => {
+    const onBack = vi.fn()
+    render(
+      <SavedSessionSurface
+        deleteSession={vi.fn()}
+        loadSession={async () => completedSession()}
+        onBack={onBack}
+        onDeleted={() => undefined}
+        sessionId="session-42"
+      />,
+    )
+
+    await screen.findByText('Set 1')
+    const heading = screen.getByRole('heading', { name: 'Saved session' })
+    const header = heading.closest('header')
+    expect(header).not.toBeNull()
+    if (!header) throw new Error('Expected the Saved session heading row.')
+
+    const back = within(header).getByRole('button', { name: 'Back to Records' })
+    expect(screen.getAllByRole('button', { name: 'Back to Records' })).toEqual([
+      back,
+    ])
+
+    fireEvent.click(back)
+    expect(onBack).toHaveBeenCalledTimes(1)
+  })
+
   it('loads immutable timing-only set detail with finalized rest intervals', async () => {
     render(
       <SavedSessionSurface

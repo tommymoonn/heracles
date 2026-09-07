@@ -78,6 +78,7 @@
   padding: clamp(var(--space-5), 5vw, 64px);
   place-items: start stretch;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 @media (max-width: 700px) {

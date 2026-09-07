@@ -15,10 +15,21 @@
 }
 
 .saved-session-surface__header {
-  display: flex;
-  gap: var(--space-4);
-  align-items: start;
-  justify-content: space-between;
+  display: grid;
+  min-width: 0;
+  grid-template-areas: 'back identity actions';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.saved-session-surface__identity {
+  grid-area: identity;
+  min-width: 0;
+}
+
+.saved-session-surface__back {
+  grid-area: back;
 }
 
 .saved-session-surface__eyebrow,
@@ -50,6 +61,7 @@
 
 .saved-session-actions {
   position: relative;
+  grid-area: actions;
 }
 .saved-session-actions__menu {
   position: absolute;

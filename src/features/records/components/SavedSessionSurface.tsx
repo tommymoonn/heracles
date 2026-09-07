@@ -169,12 +169,19 @@ export function SavedSessionSurface({
       data-session-id={sessionId}
     >
       <header className="saved-session-surface__header">
-        <div>
+        <div className="saved-session-surface__identity">
           <p className="saved-session-surface__eyebrow">Records</p>
           <h1 id="saved-session-title" ref={titleRef} tabIndex={-1}>
             Saved session
           </h1>
         </div>
+        <IconButton
+          className="saved-session-surface__back"
+          label="Back to Records"
+          onClick={onBack}
+        >
+          ←
+        </IconButton>
         {loadState.status === 'loaded' ? (
           <div className="saved-session-actions">
             <IconButton
@@ -287,8 +294,6 @@ export function SavedSessionSurface({
       ) : null}
 
       {deleteFailure}
-
-      <Button onClick={onBack}>Back to Records</Button>
     </section>
   )
 }
