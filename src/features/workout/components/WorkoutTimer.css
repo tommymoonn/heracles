@@ -1,13 +1,9 @@
 .workout-workspace {
   display: grid;
-  width: min(100%, 760px);
+  width: 100%;
   min-width: 0;
   min-height: 0;
   align-self: stretch;
-}
-
-.workout-workspace--with-session {
-  width: min(100%, 1120px);
 }
 
 .timer-surface {
@@ -27,10 +23,6 @@
 }
 
 @media (max-width: 999px) {
-  .workout-workspace--with-session {
-    width: min(100%, 760px);
-  }
-
   .current-session-region {
     display: none;
   }

@@ -1,6 +1,6 @@
 .settings-surface {
   display: grid;
-  width: min(100%, 680px);
+  width: 100%;
   gap: var(--space-7);
   align-self: start;
 }

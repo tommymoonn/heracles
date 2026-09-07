@@ -1,12 +1,8 @@
 .records-destination {
   display: grid;
-  width: min(100%, 820px);
+  width: 100%;
   gap: var(--space-6);
   align-self: start;
-}
-
-.records-destination--calendar {
-  width: min(100%, 1120px);
 }
 
 .records-destination__header {

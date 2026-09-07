@@ -115,10 +115,7 @@ export function RecordsDestination({
   }, [loadState.status, representation, restoreFocusSessionId])
 
   return (
-    <section
-      aria-labelledby="records-title"
-      className={`records-destination${representation === 'calendar' ? ' records-destination--calendar' : ''}`}
-    >
+    <section aria-labelledby="records-title" className="records-destination">
       <header className="records-destination__header">
         <div>
           <p className="records-destination__eyebrow">History</p>
