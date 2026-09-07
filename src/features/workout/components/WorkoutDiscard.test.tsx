@@ -67,9 +67,13 @@ describe('WorkoutTimer safe discard', () => {
     )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Discard workout' }))
 
+    const confirmationHeading = screen.getByRole('heading', {
+      name: 'Discard workout?',
+    })
+    expect(confirmationHeading).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Discard workout?' }),
-    ).toBeInTheDocument()
+      confirmationHeading.closest('[data-app-blocking-surface]'),
+    ).not.toBeNull()
     expect(
       screen.getByText('This permanently removes the active unsaved workout.'),
     ).toBeInTheDocument()

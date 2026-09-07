@@ -102,9 +102,13 @@ describe('SavedSessionSurface', () => {
     )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
 
+    const confirmationHeading = screen.getByRole('heading', {
+      name: 'Delete saved session?',
+    })
+    expect(confirmationHeading).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Delete saved session?' }),
-    ).toBeInTheDocument()
+      confirmationHeading.closest('[data-app-blocking-surface]'),
+    ).not.toBeNull()
     expect(
       screen.getByText(
         'This permanently removes this completed session from Records.',

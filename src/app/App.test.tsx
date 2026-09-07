@@ -79,6 +79,85 @@ describe('App', () => {
     expect(dispose).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a live rest alert and workout state intact across primary navigation', async () => {
+    let overtime = transitionWorkout(initialWorkoutState, {
+      type: 'workoutStarted',
+      atMs: 1_000,
+      sessionId: 'active-navigation-session',
+    })
+    overtime = transitionWorkout(overtime, {
+      type: 'setCompleted',
+      atMs: 2_000,
+      setId: 'set-1',
+      restTargetMs: 1_000,
+    })
+    overtime = transitionWorkout(overtime, {
+      type: 'restTargetReached',
+      atMs: 3_000,
+    })
+
+    const controllerDispatch = vi.fn(async () => overtime)
+    const controllerDispose = vi.fn(async () => undefined)
+    const alertService = {
+      prime: vi.fn(),
+      activate: vi.fn(),
+      stop: vi.fn(),
+      dismiss: vi.fn(),
+      dispose: vi.fn(),
+    }
+    const runtime = new WorkoutRuntime(
+      {
+        getState: () => overtime,
+        dispatch: controllerDispatch,
+        dispose: controllerDispose,
+      },
+      {
+        alertService,
+        now: () => 3_500,
+        restSoundEnabled: true,
+        repeatRestAlertEnabled: true,
+      },
+    )
+
+    render(
+      <App
+        now={() => 3_500}
+        recordsLoader={async () => []}
+        repeatRestAlertEnabled
+        restSoundEnabled
+        runtimeFactory={async () => runtime}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Dismiss rest alert' })
+    const stateBeforeNavigation = runtime.getState()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Records' }),
+    ).toBeInTheDocument()
+
+    const primaryNavigation = screen.getByRole('navigation', {
+      name: 'Primary',
+    })
+    expect(
+      within(primaryNavigation).queryByRole('button', { name: 'Set log' }),
+    ).toBeNull()
+    expect(within(primaryNavigation).queryByLabelText('Calendar')).toBeNull()
+    expect(within(primaryNavigation).queryByLabelText('List')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Timer' }))
+    expect(
+      await screen.findByRole('button', { name: 'Dismiss rest alert' }),
+    ).toBeInTheDocument()
+
+    expect(runtime.getState()).toBe(stateBeforeNavigation)
+    expect(controllerDispatch).not.toHaveBeenCalled()
+    expect(controllerDispose).not.toHaveBeenCalled()
+    expect(alertService.stop).not.toHaveBeenCalled()
+    expect(alertService.dispose).not.toHaveBeenCalled()
+  })
+
   it('keeps an unfinished active workout out of Records history', async () => {
     const active = transitionWorkout(initialWorkoutState, {
       type: 'workoutStarted',

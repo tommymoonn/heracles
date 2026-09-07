@@ -125,6 +125,7 @@ export function SavedSessionSurface({
         aria-busy={deletePending}
         aria-labelledby="delete-saved-session-title"
         className="saved-session-confirmation"
+        data-app-blocking-surface
       >
         <h1
           id="delete-saved-session-title"

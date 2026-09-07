@@ -32,4 +32,72 @@ describe('AppShell', () => {
     expect(content.scrollTop).toBe(0)
     expect(onOpenSettings).toHaveBeenCalledTimes(1)
   })
+
+  it('keeps primary navigation limited to Timer and Records and exposes the current destination', () => {
+    const view = render(
+      <AppShell
+        activeDestination="timer"
+        onNavigate={vi.fn()}
+        onOpenSettings={vi.fn()}
+      >
+        <div>Current destination</div>
+      </AppShell>,
+    )
+
+    const primaryNavigation = screen.getByRole('navigation', {
+      name: 'Primary',
+    })
+    const primaryButtons = screen
+      .getAllByRole('button')
+      .filter((button) => primaryNavigation.contains(button))
+
+    expect(primaryButtons.map((button) => button.textContent)).toEqual([
+      'Timer',
+      'Records',
+    ])
+    expect(screen.getByRole('button', { name: 'Timer' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('button', { name: 'Records' })).not.toHaveAttribute(
+      'aria-current',
+    )
+    expect(
+      primaryNavigation.contains(
+        screen.getByRole('button', { name: 'Settings' }),
+      ),
+    ).toBe(false)
+
+    view.rerender(
+      <AppShell
+        activeDestination="records"
+        onNavigate={vi.fn()}
+        onOpenSettings={vi.fn()}
+      >
+        <div>Current destination</div>
+      </AppShell>,
+    )
+
+    expect(screen.getByRole('button', { name: 'Records' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('locks primary and secondary shell navigation together while interaction is blocked', () => {
+    render(
+      <AppShell
+        activeDestination="timer"
+        interactionDisabled
+        onNavigate={vi.fn()}
+        onOpenSettings={vi.fn()}
+      >
+        <div>Current destination</div>
+      </AppShell>,
+    )
+
+    expect(screen.getByRole('button', { name: 'Timer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Records' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeDisabled()
+  })
 })

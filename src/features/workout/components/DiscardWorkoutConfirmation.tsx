@@ -29,6 +29,7 @@ export function DiscardWorkoutConfirmation({
       aria-describedby="discard-workout-description"
       aria-labelledby="discard-workout-title"
       className="discard-confirmation"
+      data-app-blocking-surface
     >
       <header className="discard-confirmation__header">
         <h1 id="discard-workout-title" ref={titleRef} tabIndex={-1}>
