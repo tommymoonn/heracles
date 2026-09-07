@@ -58,6 +58,37 @@ describe('SavedSessionSurface', () => {
     expect(screen.queryByRole('spinbutton')).toBeNull()
   })
 
+  it('presents concise confirm-then-cancel delete content', async () => {
+    render(
+      <SavedSessionSurface
+        deleteSession={vi.fn(async () => undefined)}
+        loadSession={async () => completedSession()}
+        onBack={() => undefined}
+        onDeleted={() => undefined}
+        sessionId="session-42"
+      />,
+    )
+
+    await screen.findByText('Set 1')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+
+    expect(
+      screen.getByRole('heading', { name: 'Delete saved session?' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'This permanently removes this completed session from Records.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Destructive action')).toBeNull()
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Delete session', 'Cancel'])
+  })
+
   it('keeps whole-session Delete behind overflow and Cancel leaves the session untouched', async () => {
     const deleteSession = vi.fn(async () => undefined)
     render(
@@ -72,10 +103,11 @@ describe('SavedSessionSurface', () => {
 
     await screen.findByText('Set 1')
     expect(screen.queryByRole('button', { name: 'Delete session' })).toBeNull()
+    const actionTrigger = screen.getByRole('button', {
+      name: 'More session actions',
+    })
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
+    fireEvent.click(actionTrigger)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
 
     expect(
@@ -85,6 +117,11 @@ describe('SavedSessionSurface', () => {
 
     expect(deleteSession).not.toHaveBeenCalled()
     expect(screen.getByText('Set 1')).toBeInTheDocument()
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'More session actions' }),
+      ).toHaveFocus(),
+    )
   })
 
   it('confirms deletion for only the stable session id and reports completion', async () => {
@@ -135,6 +172,79 @@ describe('SavedSessionSurface', () => {
       screen.queryByRole('heading', { name: 'Delete saved session?' }),
     ).toBeNull()
     expect(deleteSession).toHaveBeenCalledWith('session-42')
+    await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
+  })
+
+  it('keeps an unconfirmed delete failure visible and retryable without leaving the saved session', async () => {
+    const deleteSession = vi
+      .fn<(sessionId: string) => Promise<void>>()
+      .mockRejectedValueOnce(new Error('delete failed'))
+      .mockResolvedValueOnce(undefined)
+    const onDeleted = vi.fn()
+    render(
+      <SavedSessionSurface
+        deleteConfirmationRequired={false}
+        deleteSession={deleteSession}
+        loadSession={async () => completedSession()}
+        onBack={() => undefined}
+        onDeleted={onDeleted}
+        sessionId="session-42"
+      />,
+    )
+
+    await screen.findByText('Set 1')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to delete this saved session. Try again.',
+    )
+    expect(screen.getByText('Set 1')).toBeInTheDocument()
+    expect(onDeleted).not.toHaveBeenCalled()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+
+    await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
+    expect(deleteSession).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the existing confirmed-delete failure state visible and retryable', async () => {
+    const deleteSession = vi
+      .fn<(sessionId: string) => Promise<void>>()
+      .mockRejectedValueOnce(new Error('delete failed'))
+      .mockResolvedValueOnce(undefined)
+    const onDeleted = vi.fn()
+    render(
+      <SavedSessionSurface
+        deleteSession={deleteSession}
+        loadSession={async () => completedSession()}
+        onBack={() => undefined}
+        onDeleted={onDeleted}
+        sessionId="session-42"
+      />,
+    )
+
+    await screen.findByText('Set 1')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to delete this saved session. Try again.',
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Delete saved session?' }),
+    ).toBeInTheDocument()
+    expect(onDeleted).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
     await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
   })
 })

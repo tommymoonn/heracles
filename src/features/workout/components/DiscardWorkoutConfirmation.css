@@ -1,39 +1,28 @@
 .discard-confirmation {
   display: grid;
   width: min(100%, 520px);
-  min-height: min(500px, calc(100dvh - (2 * var(--page-gutter)) - 170px));
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  gap: var(--space-6);
+  gap: var(--space-5);
   align-self: center;
+  justify-self: center;
 }
 
 .discard-confirmation__header {
   display: grid;
-  align-content: center;
   gap: var(--space-3);
 }
 
-.discard-confirmation__eyebrow,
 .discard-confirmation__description,
 .discard-confirmation__error {
   margin: 0;
 }
 
-.discard-confirmation__eyebrow {
-  color: var(--color-destructive);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: var(--tracking-instrument);
-  text-transform: uppercase;
-}
-
 .discard-confirmation__header h1 {
   margin: 0;
   color: var(--color-text);
-  font-size: clamp(2.5rem, 7vw, 4rem);
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
   font-weight: var(--font-weight-bold);
-  letter-spacing: -0.045em;
-  line-height: 0.98;
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 
 .discard-confirmation__header h1:focus {
@@ -51,39 +40,8 @@
   gap: var(--space-3);
 }
 
-.ui-button.discard-confirmation__confirm {
-  border-color: var(--color-destructive);
-  background: var(--color-destructive);
-  color: var(--color-destructive-text);
-  font-weight: var(--font-weight-bold);
-}
-
-.ui-button.discard-confirmation__confirm:hover:not(:disabled) {
-  border-color: var(--color-destructive-hover);
-  background: var(--color-destructive-hover);
-}
-
-.ui-button.discard-confirmation__confirm:active:not(:disabled) {
-  border-color: var(--color-destructive-pressed);
-  background: var(--color-destructive-pressed);
-}
-
 .discard-confirmation__error {
   color: var(--color-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-}
-
-@media (max-width: 700px) {
-  .discard-confirmation {
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    gap: var(--space-5);
-    align-self: stretch;
-  }
-
-  .discard-confirmation__header h1 {
-    font-size: clamp(2.75rem, 15vw, 3.75rem);
-  }
 }

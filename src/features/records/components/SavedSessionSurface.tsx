@@ -113,6 +113,12 @@ export function SavedSessionSurface({
     )
   }
 
+  const deleteFailure = deleteError ? (
+    <p className="saved-session-confirmation__error" role="alert">
+      Unable to delete this saved session. Try again.
+    </p>
+  ) : null
+
   if (confirmingDelete) {
     return (
       <section
@@ -120,7 +126,6 @@ export function SavedSessionSurface({
         aria-labelledby="delete-saved-session-title"
         className="saved-session-confirmation"
       >
-        <p className="saved-session-surface__eyebrow">Destructive action</p>
         <h1
           id="delete-saved-session-title"
           ref={confirmationTitleRef}
@@ -134,6 +139,15 @@ export function SavedSessionSurface({
         <div className="saved-session-confirmation__actions">
           <Button
             disabled={deletePending}
+            fullWidth
+            onClick={performDelete}
+            variant="destructive"
+          >
+            {deletePending ? 'Deleting…' : 'Delete session'}
+          </Button>
+          <Button
+            disabled={deletePending}
+            fullWidth
             onClick={() => {
               setDeleteError(false)
               setConfirmingDelete(false)
@@ -142,19 +156,8 @@ export function SavedSessionSurface({
           >
             Cancel
           </Button>
-          <Button
-            className="saved-session-confirmation__delete"
-            disabled={deletePending}
-            onClick={performDelete}
-          >
-            {deletePending ? 'Deleting…' : 'Delete session'}
-          </Button>
         </div>
-        {deleteError ? (
-          <p className="saved-session-confirmation__error" role="alert">
-            Unable to delete this saved session. Try again.
-          </p>
-        ) : null}
+        {deleteFailure}
       </section>
     )
   }
@@ -177,6 +180,7 @@ export function SavedSessionSurface({
             <IconButton
               aria-expanded={menuOpen}
               aria-haspopup="menu"
+              disabled={deletePending}
               label="More session actions"
               onClick={() => setMenuOpen((open) => !open)}
               ref={actionTriggerRef}
@@ -281,6 +285,8 @@ export function SavedSessionSurface({
           </ol>
         </>
       ) : null}
+
+      {deleteFailure}
 
       <Button onClick={onBack}>Back to Records</Button>
     </section>

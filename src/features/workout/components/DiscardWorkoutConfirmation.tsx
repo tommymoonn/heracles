@@ -31,7 +31,6 @@ export function DiscardWorkoutConfirmation({
       className="discard-confirmation"
     >
       <header className="discard-confirmation__header">
-        <p className="discard-confirmation__eyebrow">Destructive action</p>
         <h1 id="discard-workout-title" ref={titleRef} tabIndex={-1}>
           Discard workout?
         </h1>
@@ -39,22 +38,21 @@ export function DiscardWorkoutConfirmation({
           className="discard-confirmation__description"
           id="discard-workout-description"
         >
-          This permanently removes the active unsaved workout. Saved sessions
-          are not affected.
+          This permanently removes the active unsaved workout.
         </p>
       </header>
 
       <div className="discard-confirmation__actions">
-        <Button disabled={pending} fullWidth onClick={onCancel}>
-          Cancel
-        </Button>
         <Button
-          className="discard-confirmation__confirm"
           disabled={pending}
           fullWidth
           onClick={onConfirm}
+          variant="destructive"
         >
           {pending ? 'Discarding…' : 'Discard workout'}
+        </Button>
+        <Button disabled={pending} fullWidth onClick={onCancel}>
+          Cancel
         </Button>
       </div>
 

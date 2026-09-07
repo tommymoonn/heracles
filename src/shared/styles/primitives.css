@@ -50,6 +50,23 @@
   background: var(--color-signal-pressed);
 }
 
+.ui-button--destructive {
+  border-color: var(--color-destructive);
+  background: var(--color-destructive);
+  color: var(--color-destructive-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.ui-button--destructive:hover:not(:disabled) {
+  border-color: var(--color-destructive-hover);
+  background: var(--color-destructive-hover);
+}
+
+.ui-button--destructive:active:not(:disabled) {
+  border-color: var(--color-destructive-pressed);
+  background: var(--color-destructive-pressed);
+}
+
 .ui-button--full {
   width: 100%;
 }

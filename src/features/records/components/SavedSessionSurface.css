@@ -1,17 +1,17 @@
-.saved-session-surface,
-.saved-session-confirmation {
+.saved-session-surface {
   display: grid;
+  width: 100%;
   gap: var(--space-6);
   align-self: start;
   justify-items: stretch;
 }
 
-.saved-session-surface {
-  width: 100%;
-}
-
 .saved-session-confirmation {
-  width: min(100%, 720px);
+  display: grid;
+  width: min(100%, 520px);
+  gap: var(--space-5);
+  align-self: center;
+  justify-self: center;
 }
 
 .saved-session-surface__header {
@@ -119,11 +119,8 @@
 }
 
 .saved-session-confirmation__actions {
-  display: flex;
+  display: grid;
   gap: var(--space-3);
-}
-.saved-session-confirmation__delete {
-  color: var(--color-destructive);
 }
 .saved-session-confirmation__error {
   color: var(--color-destructive);
@@ -141,8 +138,5 @@
   }
   .saved-session-set dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .saved-session-confirmation__actions {
-    display: grid;
   }
 }

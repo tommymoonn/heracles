@@ -56,6 +56,30 @@ function createController(
 }
 
 describe('WorkoutTimer safe discard', () => {
+  it('presents concise confirm-then-cancel destructive content', () => {
+    const runtime = new WorkoutRuntime(createController(activeState()), {
+      now: () => 5_000,
+    })
+
+    render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More workout actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Discard workout' }))
+
+    expect(
+      screen.getByRole('heading', { name: 'Discard workout?' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('This permanently removes the active unsaved workout.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Saved sessions are not affected/i)).toBeNull()
+    expect(screen.queryByText('Destructive action')).toBeNull()
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Discard workout', 'Cancel'])
+  })
+
   it('keeps Discard behind a secondary overflow and Cancel preserves the exact workout', async () => {
     const initial = activeState()
     const controller = createController(initial)
