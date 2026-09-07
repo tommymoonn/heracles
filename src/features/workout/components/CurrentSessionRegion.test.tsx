@@ -47,10 +47,14 @@ describe('CurrentSessionRegion', () => {
     expect(screen.getByText('00:03')).toBeInTheDocument()
   })
 
-  it('renders nothing for an empty current session instead of a placeholder panel', () => {
-    const { container } = render(<CurrentSessionRegion rows={[]} />)
+  it('keeps the desktop Current Session region present with a restrained zero-set state', () => {
+    render(<CurrentSessionRegion rows={[]} />)
 
-    expect(container).toBeEmptyDOMElement()
+    expect(
+      screen.getByRole('heading', { name: 'Current session' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('No sets yet')).toBeInTheDocument()
+    expect(screen.queryByRole('list')).toBeNull()
   })
 
   it('renders a coherent first-set live interval', () => {

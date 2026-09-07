@@ -84,9 +84,43 @@ describe('WorkoutTimer settled semantics', () => {
     expect(screen.getByText(/^rest · set 1$/i)).toBeInTheDocument()
     expect(screen.queryByText(/set 2/i)).toBeNull()
     expect(
-      screen.getByText(/rest interval 00:05 · target 00:30/i),
+      screen.getByText(/rest interval 00:05 · rest target 00:30/i),
     ).toBeInTheDocument()
   })
+
+  it('uses explicit Rest target copy in the live rest state', () => {
+    renderState(restingWorkout(), 7_000)
+
+    expect(screen.getByText('Rest target 00:30')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['active', startedWorkout()],
+    ['rest', restingWorkout()],
+    [
+      'paused active',
+      transitionWorkout(startedWorkout(), {
+        type: 'workoutPaused',
+        atMs: 5_000,
+      }),
+    ],
+  ])(
+    'keeps Current Session semantics present during %s state',
+    (_label, state) => {
+      const runtime = new WorkoutRuntime(createController(state), {
+        now: () => 7_000,
+      })
+      const { unmount } = render(
+        <WorkoutTimer now={() => 7_000} runtime={runtime} />,
+      )
+
+      expect(
+        screen.getByRole('heading', { name: 'Current session' }),
+      ).toBeInTheDocument()
+
+      unmount()
+    },
+  )
 
   it('communicates overtime through the negative timer without a duplicate state heading', () => {
     const overtime = transitionWorkout(restingWorkout(), {

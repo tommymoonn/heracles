@@ -3,13 +3,15 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
   align-self: stretch;
 }
 
 .timer-surface {
   display: grid;
   width: 100%;
-  min-height: min(620px, calc(100dvh - (2 * var(--page-gutter)) - 170px));
+  min-height: 0;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: var(--space-5);
   align-self: stretch;
@@ -47,7 +49,7 @@
 
 .timer-surface__state {
   display: grid;
-  align-content: center;
+  align-content: end;
   gap: var(--space-4);
 }
 
@@ -97,14 +99,18 @@
   gap: var(--space-2);
 }
 
-.timer-surface--idle,
-.timer-surface--loading {
-  grid-template-rows: minmax(0, 1fr) auto auto;
+.timer-surface--idle {
+  grid-template-rows: auto auto auto;
+  align-content: center;
 }
 
 .timer-surface--idle .timer-surface__state,
 .timer-surface--loading {
   align-content: center;
+}
+
+.timer-surface--loading {
+  grid-template-rows: minmax(0, 1fr) auto auto;
 }
 
 @media (max-width: 700px) {
@@ -125,12 +131,6 @@
 
   .timer-surface__secondary-actions {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-height: 700px) {
-  .timer-surface {
-    min-height: 480px;
   }
 }
 

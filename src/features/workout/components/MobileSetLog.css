@@ -38,6 +38,14 @@
   line-height: 1.2;
 }
 
+.mobile-set-log__empty {
+  padding-top: var(--space-4);
+  margin: 0;
+  border-top: 1px solid var(--color-line-strong);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .mobile-set-log__list {
   min-width: 0;
   min-height: 0;
@@ -111,27 +119,4 @@
 .mobile-set-log__back {
   padding-top: var(--space-2);
   border-top: 1px solid var(--color-line);
-}
-
-@media (min-width: 1000px) {
-  .mobile-set-log {
-    max-height: 620px;
-  }
-}
-
-@media (min-width: 701px) and (max-width: 999px) {
-  .mobile-set-log {
-    height: calc(
-      100dvh - (2 * var(--page-gutter)) - 64px -
-        (2 * clamp(var(--space-5), 5vw, 64px)) - 2px
-    );
-  }
-}
-
-@media (max-width: 700px) {
-  .mobile-set-log {
-    height: calc(
-      100dvh - (2 * var(--page-gutter)) - 56px - (2 * var(--space-6)) - 2px
-    );
-  }
 }

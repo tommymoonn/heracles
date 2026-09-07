@@ -157,7 +157,7 @@ describe('WorkoutTimer rest loop', () => {
     expect(screen.getByRole('heading', { name: 'Paused' })).toBeInTheDocument()
     expect(alertService.stop).toHaveBeenCalled()
     expect(
-      screen.getByText(/rest interval 00:35 · target 00:30/i),
+      screen.getByText(/rest interval 00:35 · rest target 00:30/i),
     ).toBeInTheDocument()
 
     nowMs = 97_000

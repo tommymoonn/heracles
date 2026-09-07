@@ -47,7 +47,7 @@ afterEach(() => {
 })
 
 describe('desktop current-session Timer workspace', () => {
-  it('does not render a placeholder current-session region before the first set', () => {
+  it('renders the stable Current Session region before the first set', () => {
     const active = transitionWorkout(initialWorkoutState, {
       type: 'workoutStarted',
       atMs: 1_000,
@@ -59,9 +59,10 @@ describe('desktop current-session Timer workspace', () => {
 
     render(<WorkoutTimer now={() => 2_000} runtime={runtime} />)
 
-    expect(
-      screen.queryByRole('complementary', { name: 'Current session' }),
-    ).toBeNull()
+    const region = screen.getByRole('complementary', {
+      name: 'Current session',
+    })
+    expect(within(region).getByText('No sets yet')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Complete set' }),
     ).toBeInTheDocument()

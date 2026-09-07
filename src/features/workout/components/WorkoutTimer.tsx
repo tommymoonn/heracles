@@ -75,6 +75,10 @@ function isLiveState(state: WorkoutState) {
   )
 }
 
+function hasWorkoutSession(state: WorkoutState) {
+  return state.status !== 'idle' && state.status !== 'completed'
+}
+
 function getLiveContextLabel(state: LiveWorkoutState) {
   if (state.status === 'active-set') {
     return `Set ${state.session.sets.length + 1}`
@@ -149,7 +153,7 @@ export function WorkoutTimer({
       try {
         const nextState = await runtime.dispatch(event)
         if (mountedRef.current) {
-          if (getCurrentSessionLogRows(nextState, now()).length === 0) {
+          if (!hasWorkoutSession(nextState)) {
             restoreSetLogFocusRef.current = false
             setSurface('timer')
           }
@@ -209,6 +213,7 @@ export function WorkoutTimer({
   const setCount = getSessionSetCount(state)
   const upcomingSetNumber = setCount + 1
   const currentSessionRows = getCurrentSessionLogRows(state, renderNowMs)
+  const hasWorkout = hasWorkoutSession(state)
 
   useEffect(() => {
     if (surface !== 'timer' || !restoreSetLogFocusRef.current) {
@@ -265,31 +270,28 @@ export function WorkoutTimer({
     />
   )
 
-  const setLogTrigger =
-    currentSessionRows.length > 0 ? (
-      <button
-        aria-label="Open set log"
-        className="ui-button ui-button--secondary timer-surface__set-log-trigger"
-        onClick={() => setSurface('set-log')}
-        ref={setLogTriggerRef}
-        type="button"
-      >
-        Set log
-      </button>
-    ) : null
+  const setLogTrigger = hasWorkout ? (
+    <button
+      aria-label="Open set log"
+      className="ui-button ui-button--secondary timer-surface__set-log-trigger"
+      onClick={() => setSurface('set-log')}
+      ref={setLogTriggerRef}
+      type="button"
+    >
+      Set log
+    </button>
+  ) : null
 
-  if (surface === 'set-log' && currentSessionRows.length > 0) {
+  if (surface === 'set-log' && hasWorkout) {
     return <MobileSetLog onClose={closeSetLog} rows={currentSessionRows} />
   }
 
   const renderWorkspace = (timerSurface: ReactNode) => (
     <div
-      className={`workout-workspace${currentSessionRows.length > 0 ? ' workout-workspace--with-session' : ''}`}
+      className={`workout-workspace${hasWorkout ? ' workout-workspace--with-session' : ''}`}
     >
       {timerSurface}
-      {currentSessionRows.length > 0 ? (
-        <CurrentSessionRegion rows={currentSessionRows} />
-      ) : null}
+      {hasWorkout ? <CurrentSessionRegion rows={currentSessionRows} /> : null}
     </div>
   )
 
@@ -368,7 +370,7 @@ export function WorkoutTimer({
           <h1 id="timer-paused-title">Paused</h1>
           {restTiming ? (
             <p className="timer-surface__rest-frozen">
-              Rest interval {formatElapsed(restTiming.elapsedMs)} · Target{' '}
+              Rest interval {formatElapsed(restTiming.elapsedMs)} · Rest target{' '}
               {formatElapsed(restTiming.targetMs)}
             </p>
           ) : null}
@@ -543,7 +545,7 @@ export function WorkoutTimer({
           {restDisplay}
         </h1>
         <p className="timer-rest-state__target">
-          Target {formatElapsed(restTiming.targetMs)}
+          Rest target {formatElapsed(restTiming.targetMs)}
         </p>
         <p className="timer-surface__elapsed">Workout {elapsed}</p>
       </div>

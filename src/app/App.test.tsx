@@ -13,6 +13,7 @@ import {
   type AppTheme,
 } from '../storage/settingsStorage'
 import type { WorkoutPreferences } from '../features/settings/themePreference'
+import type { BackupRestoreMutationLifecycle } from '../features/data/backupRestore'
 
 import {
   initialWorkoutState,
@@ -21,6 +22,14 @@ import {
 } from '../features/workout/model/workoutState'
 import { WorkoutRuntime } from '../features/workout/runtime/workoutRuntime'
 import { App } from './App'
+
+function deferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  const promise = new Promise<T>((next) => {
+    resolve = next
+  })
+  return { promise, resolve }
+}
 
 function runtimeWithState(state: WorkoutState = initialWorkoutState) {
   return new WorkoutRuntime({
@@ -383,14 +392,14 @@ describe('App Timer and Sound Settings', () => {
       />,
     )
 
-    expect(await screen.findByText('Target 00:30')).toBeInTheDocument()
+    expect(await screen.findByText('Rest target 00:30')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     const duration = screen.getByLabelText('Default rest duration')
     fireEvent.change(duration, { target: { value: '45' } })
     fireEvent.blur(duration)
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 
-    expect(await screen.findByText('Target 00:30')).toBeInTheDocument()
+    expect(await screen.findByText('Rest target 00:30')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Complete next set' }))
 
     expect(dispatch).toHaveBeenCalledWith({
@@ -535,7 +544,7 @@ describe('App Confirmation and Data Settings', () => {
     )
   })
 
-  it('routes data actions without mutating the live workout and reloads only after a successful Restore', async () => {
+  it('routes Backup and Import without mutating the live workout, then quiesces it before successful Restore', async () => {
     const active = transitionWorkout(initialWorkoutState, {
       type: 'workoutStarted',
       atMs: 1_000,
@@ -553,8 +562,14 @@ describe('App Confirmation and Data Settings', () => {
       conflictsLeftUnchanged: 0,
       conflictSessionIds: [],
     }))
-    const restore = vi.fn(async () => ({ sessionCount: 1 }))
+    const restore = vi.fn(
+      async (lifecycle?: BackupRestoreMutationLifecycle) => {
+        await lifecycle?.beforeMutation?.()
+        return { sessionCount: 1 } as const
+      },
+    )
     const reloadApplication = vi.fn()
+    const dispose = vi.spyOn(runtime, 'dispose')
 
     render(
       <App
@@ -584,6 +599,242 @@ describe('App Confirmation and Data Settings', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
     await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
+    expect(dispose).toHaveBeenCalledTimes(1)
     expect(reloadApplication).toHaveBeenCalledTimes(1)
+  })
+
+  it('drains an Import started by an earlier Settings surface before Restore replacement', async () => {
+    const runtime = runtimeWithState()
+    const importRelease = deferred()
+    let installedSessionIds = new Set(['local-session'])
+    const importBackup = vi.fn(async () => {
+      await importRelease.promise
+      installedSessionIds.add('imported-session')
+      return {
+        sessionsAdded: 1,
+        duplicatesSkipped: 0,
+        conflictsLeftUnchanged: 0,
+        conflictSessionIds: [],
+      }
+    })
+    let replacementStarted = false
+    const restore = vi.fn(
+      async (lifecycle?: BackupRestoreMutationLifecycle) => {
+        await lifecycle?.beforeMutation?.()
+        replacementStarted = true
+        installedSessionIds = new Set(['restored-session'])
+        return { sessionCount: 1 } as const
+      },
+    )
+    const reloadApplication = vi.fn()
+
+    render(
+      <App
+        importBackup={importBackup}
+        reloadApplication={reloadApplication}
+        restore={restore}
+        runtimeFactory={async () => runtime}
+        themePreferenceController={settingsController()}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    await waitFor(() => expect(importBackup).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
+    expect(replacementStarted).toBe(false)
+    expect(reloadApplication).not.toHaveBeenCalled()
+
+    importRelease.resolve()
+
+    await waitFor(() => expect(replacementStarted).toBe(true))
+    await waitFor(() => expect(reloadApplication).toHaveBeenCalledTimes(1))
+    expect([...installedSessionIds]).toEqual(['restored-session'])
+  })
+
+  it('drains a saved-session delete started before Restore so it cannot delete restored history afterward', async () => {
+    const runtime = runtimeWithState()
+    const session = completedSession('restored-session')
+    const deleteRelease = deferred()
+    let installedSessionIds = new Set(['restored-session'])
+    const savedSessionDeleter = vi.fn(async (sessionId: string) => {
+      await deleteRelease.promise
+      installedSessionIds.delete(sessionId)
+    })
+    let replacementStarted = false
+    const restore = vi.fn(
+      async (lifecycle?: BackupRestoreMutationLifecycle) => {
+        await lifecycle?.beforeMutation?.()
+        replacementStarted = true
+        installedSessionIds = new Set(['restored-session'])
+        return { sessionCount: 1 } as const
+      },
+    )
+    const reloadApplication = vi.fn()
+
+    render(
+      <App
+        recordsLoader={async () => [session]}
+        reloadApplication={reloadApplication}
+        restore={restore}
+        runtimeFactory={async () => runtime}
+        savedSessionDeleter={savedSessionDeleter}
+        savedSessionLoader={async () => session}
+        themePreferenceController={settingsController({
+          confirmLowRiskDestructiveActions: false,
+        })}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(await screen.findByRole('button', { name: /workout/ }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    await waitFor(() => expect(savedSessionDeleter).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
+    expect(replacementStarted).toBe(false)
+    expect(reloadApplication).not.toHaveBeenCalled()
+
+    deleteRelease.resolve()
+
+    await waitFor(() => expect(replacementStarted).toBe(true))
+    await waitFor(() => expect(reloadApplication).toHaveBeenCalledTimes(1))
+    expect([...installedSessionIds]).toEqual(['restored-session'])
+  })
+
+  it('keeps Restore replacement behind runtime quiescence and locks Back and primary navigation until reload', async () => {
+    const active = transitionWorkout(initialWorkoutState, {
+      type: 'workoutStarted',
+      atMs: 1_000,
+      sessionId: 'active-restore-race',
+    })
+    const runtime = runtimeWithState(active)
+    const runtimeRelease = deferred()
+    const replacementRelease = deferred()
+    let replacementStarted = false
+    const dispose = vi
+      .spyOn(runtime, 'dispose')
+      .mockImplementation(async () => runtimeRelease.promise)
+    const restore = vi.fn(
+      async (lifecycle?: BackupRestoreMutationLifecycle) => {
+        await lifecycle?.beforeMutation?.()
+        replacementStarted = true
+        await replacementRelease.promise
+        return { sessionCount: 1 } as const
+      },
+    )
+    const reloadApplication = vi.fn()
+
+    render(
+      <App
+        reloadApplication={reloadApplication}
+        restore={restore}
+        runtimeFactory={async () => runtime}
+        themePreferenceController={settingsController()}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Complete set' })
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+
+    await waitFor(() => expect(dispose).toHaveBeenCalledTimes(1))
+    expect(replacementStarted).toBe(false)
+    expect(reloadApplication).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Timer' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Records' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeDisabled()
+
+    runtimeRelease.resolve()
+    await waitFor(() => expect(replacementStarted).toBe(true))
+    expect(reloadApplication).not.toHaveBeenCalled()
+
+    replacementRelease.resolve()
+    await waitFor(() => expect(reloadApplication).toHaveBeenCalledTimes(1))
+  })
+
+  it('does not quiesce or reset the active workout when Restore is cancelled before mutation', async () => {
+    const active = transitionWorkout(initialWorkoutState, {
+      type: 'workoutStarted',
+      atMs: 1_000,
+      sessionId: 'active-cancelled-restore',
+    })
+    const runtime = runtimeWithState(active)
+    const dispose = vi.spyOn(runtime, 'dispose')
+    const restore = vi.fn(async () => null)
+    const reloadApplication = vi.fn()
+
+    render(
+      <App
+        reloadApplication={reloadApplication}
+        restore={restore}
+        runtimeFactory={async () => runtime}
+        themePreferenceController={settingsController()}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Complete set' })
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
+
+    expect(dispose).not.toHaveBeenCalled()
+    expect(reloadApplication).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(
+      screen.getByRole('button', { name: 'Complete set' }),
+    ).toBeInTheDocument()
+    expect(runtime.getState()).toBe(active)
+  })
+
+  it('reloads into authoritative storage after a Restore failure that occurs after runtime quiescence', async () => {
+    const active = transitionWorkout(initialWorkoutState, {
+      type: 'workoutStarted',
+      atMs: 1_000,
+      sessionId: 'active-failed-restore',
+    })
+    const runtime = runtimeWithState(active)
+    const dispose = vi.spyOn(runtime, 'dispose')
+    const restore = vi.fn(
+      async (lifecycle?: BackupRestoreMutationLifecycle) => {
+        await lifecycle?.beforeMutation?.()
+        throw new Error('restore failed after rollback')
+      },
+    )
+    const reloadApplication = vi.fn()
+
+    render(
+      <App
+        reloadApplication={reloadApplication}
+        restore={restore}
+        runtimeFactory={async () => runtime}
+        themePreferenceController={settingsController()}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Complete set' })
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+
+    await waitFor(() => expect(reloadApplication).toHaveBeenCalledTimes(1))
+    expect(dispose).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Timer' })).toBeDisabled()
   })
 })

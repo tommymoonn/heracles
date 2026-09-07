@@ -57,44 +57,48 @@ export function MobileSetLog({
 
       <h2 className="mobile-set-log__session-title">Current session</h2>
 
-      <ol className="mobile-set-log__list">
-        {rows.map((row) => {
-          const interval = getSetLogIntervalPresentation(row)
-          const canRequestDelete =
-            onActionRequested !== undefined &&
-            row.overflowActions.includes('delete-set')
+      {rows.length === 0 ? (
+        <p className="mobile-set-log__empty">No sets yet</p>
+      ) : (
+        <ol className="mobile-set-log__list">
+          {rows.map((row) => {
+            const interval = getSetLogIntervalPresentation(row)
+            const canRequestDelete =
+              onActionRequested !== undefined &&
+              row.overflowActions.includes('delete-set')
 
-          return (
-            <li className="mobile-set-log-row" key={row.setId}>
-              <div className="mobile-set-log-row__identity">
-                <p className="mobile-set-log-row__set">Set {row.setNumber}</p>
-                <p className="mobile-set-log-row__completed">
-                  Completed {formatSetLogDuration(row.completionElapsedMs)}
-                </p>
-              </div>
+            return (
+              <li className="mobile-set-log-row" key={row.setId}>
+                <div className="mobile-set-log-row__identity">
+                  <p className="mobile-set-log-row__set">Set {row.setNumber}</p>
+                  <p className="mobile-set-log-row__completed">
+                    Completed {formatSetLogDuration(row.completionElapsedMs)}
+                  </p>
+                </div>
 
-              <div className="mobile-set-log-row__interval">
-                <strong className="mobile-set-log-row__interval-value">
-                  {interval.value}
-                </strong>
-                <span className="mobile-set-log-row__interval-label">
-                  {interval.label}
-                </span>
-              </div>
+                <div className="mobile-set-log-row__interval">
+                  <strong className="mobile-set-log-row__interval-value">
+                    {interval.value}
+                  </strong>
+                  <span className="mobile-set-log-row__interval-label">
+                    {interval.label}
+                  </span>
+                </div>
 
-              {canRequestDelete ? (
-                <IconButton
-                  className="mobile-set-log-row__overflow"
-                  label={`Set ${row.setNumber} actions`}
-                  onClick={() => onActionRequested(row.setId, 'delete-set')}
-                >
-                  ⋯
-                </IconButton>
-              ) : null}
-            </li>
-          )
-        })}
-      </ol>
+                {canRequestDelete ? (
+                  <IconButton
+                    className="mobile-set-log-row__overflow"
+                    label={`Set ${row.setNumber} actions`}
+                    onClick={() => onActionRequested(row.setId, 'delete-set')}
+                  >
+                    ⋯
+                  </IconButton>
+                ) : null}
+              </li>
+            )
+          })}
+        </ol>
+      )}
 
       <div className="mobile-set-log__back">
         <Button fullWidth onClick={onClose}>

@@ -49,6 +49,17 @@ describe('MobileSetLog', () => {
     expect(screen.getByRole('list')).toBeInTheDocument()
   })
 
+  it('renders a coherent empty state before the first set is completed', () => {
+    render(<MobileSetLog onClose={() => undefined} rows={[]} />)
+
+    expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Current session' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('No sets yet')).toBeInTheDocument()
+    expect(screen.queryByRole('list')).toBeNull()
+  })
+
   it('uses one close path for the close control and Back to workout action', () => {
     const onClose = vi.fn()
     const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)

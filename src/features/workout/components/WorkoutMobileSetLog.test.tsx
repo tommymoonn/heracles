@@ -111,7 +111,7 @@ describe('mobile Set Log Timer surface', () => {
     expect(within(surface).getByText('00:02')).toBeInTheDocument()
   })
 
-  it('does not expose the mobile Set Log entry point before the first completed set exists', () => {
+  it('exposes Set Log from workout start and opens a coherent zero-set state', () => {
     const active = transitionWorkout(initialWorkoutState, {
       type: 'workoutStarted',
       atMs: 1_000,
@@ -123,6 +123,11 @@ describe('mobile Set Log Timer surface', () => {
 
     render(<WorkoutTimer now={() => 2_000} runtime={runtime} />)
 
-    expect(screen.queryByRole('button', { name: 'Open set log' })).toBeNull()
+    const trigger = screen.getByRole('button', { name: 'Open set log' })
+    fireEvent.click(trigger)
+
+    expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
+    expect(screen.getByText('No sets yet')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Close set log' })).toHaveFocus()
   })
 })

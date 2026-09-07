@@ -35,6 +35,14 @@
   line-height: 1.2;
 }
 
+.current-session-region__empty {
+  padding-top: var(--space-4);
+  margin: 0;
+  border-top: 1px solid var(--color-line-strong);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .current-session-region__list {
   min-height: 0;
   padding: 0;
