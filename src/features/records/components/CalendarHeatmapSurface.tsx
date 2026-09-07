@@ -242,15 +242,7 @@ export function CalendarHeatmapSurface({
         className="calendar-surface__activity"
       >
         <header className="calendar-surface__activity-header">
-          <div>
-            <h2 id="calendar-activity-title">Activity</h2>
-            <p>
-              Rolling 12 months · workout duration ·{' '}
-              {formatDate(model.startDateKey)}
-              {' – '}
-              {formatDate(model.endDateKey)}
-            </p>
-          </div>
+          <h2 id="calendar-activity-title">Activity</h2>
           <Button onClick={selectToday}>Today</Button>
         </header>
 
@@ -350,18 +342,7 @@ export function CalendarHeatmapSurface({
       </section>
 
       <section aria-label="Selected day" className="calendar-selected-day">
-        <p className="calendar-selected-day__eyebrow">Selected day</p>
         <h2>{formatDate(selectedDay.dateKey)}</h2>
-        <div className="calendar-selected-day__summary">
-          <strong>
-            {formatDuration(selectedDay.totalWorkoutDurationMs)} workout
-          </strong>
-          <span>Activity level {selectedDay.level} of 4</span>
-          <span>
-            {selectedRows.length}{' '}
-            {selectedRows.length === 1 ? 'session' : 'sessions'}
-          </span>
-        </div>
 
         {selectedRows.length === 0 ? (
           <p className="calendar-selected-day__empty">

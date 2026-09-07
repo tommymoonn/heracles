@@ -109,13 +109,6 @@ describe('CalendarHeatmapSurface', () => {
     expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
       '2026-09-03',
     )
-    expect(
-      within(selectedDay).getByText('01:00:00 workout'),
-    ).toBeInTheDocument()
-    expect(
-      within(selectedDay).getByText('Activity level 3 of 4'),
-    ).toBeInTheDocument()
-
     const rows = within(selectedDay).getAllByRole('button', {
       name: /workout/i,
     })
@@ -163,10 +156,14 @@ describe('CalendarHeatmapSurface', () => {
       expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
         '2026-09-03',
       )
-      expect(within(selectedDay).getByText('45:00 workout')).toBeInTheDocument()
       expect(
-        within(selectedDay).getByText('Activity level 2 of 4'),
+        within(selectedDay).getByRole('button', {
+          name: /45:00 workout · 0 sets 00:00 rest interval/i,
+        }),
       ).toBeInTheDocument()
+      expect(
+        within(selectedDay).queryByText('Activity level 2 of 4'),
+      ).toBeNull()
 
       fireEvent.click(screen.getByRole('button', { name: 'Today' }))
 
@@ -224,8 +221,39 @@ describe('CalendarHeatmapSurface', () => {
     expect(within(legend).getByText('60–79 min')).toBeInTheDocument()
     expect(within(legend).getByText('80+ min')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /2026-09-03/i }))
-    expect(screen.getByText('Activity level 2 of 4')).toBeInTheDocument()
+    const activityDay = screen.getByRole('button', { name: /2026-09-03/i })
+    fireEvent.click(activityDay)
+    expect(activityDay).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('keeps visible Calendar copy focused on the heatmap, selected date, and sessions', () => {
+    const session = completedSession({
+      id: 'copy-reduction',
+      startedAtMs: localTimestamp(2026, 8, 3),
+      workoutDurationMs: 45 * MINUTE_MS,
+    })
+
+    renderCalendar([session])
+
+    expect(screen.queryByText(/Rolling 12 months/i)).toBeNull()
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /2026-09-03.*45:00 workout.*activity level 2 of 4/i,
+      }),
+    )
+
+    const selectedDay = screen.getByRole('region', { name: 'Selected day' })
+    expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
+      '2026-09-03',
+    )
+    expect(within(selectedDay).queryByText('Activity level 2 of 4')).toBeNull()
+    expect(within(selectedDay).queryByText('1 session')).toBeNull()
+    expect(
+      screen.getByRole('button', {
+        name: /2026-09-03.*45:00 workout.*activity level 2 of 4/i,
+      }),
+    ).toBeInTheDocument()
   })
 
   it('keeps a zero-session selected day explicit rather than hiding the detail region', () => {
