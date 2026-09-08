@@ -81,13 +81,16 @@ describe('WorkoutTimer save session', () => {
 
     fireEvent.click(save)
 
-    expect(
-      await screen.findByRole('heading', { name: 'Session saved' }),
-    ).toBeInTheDocument()
+    const successStatus = await screen.findByRole('status')
+    const successHeading = screen.getByRole('heading', {
+      name: 'Session saved',
+    })
+    expect(successStatus).toHaveTextContent('Session saved')
+    expect(successHeading).not.toHaveFocus()
+    expect(successHeading).not.toHaveAttribute('tabindex')
     expect(controller.dispatch).toHaveBeenCalledWith({ type: 'sessionSaved' })
     const completed = runtime.getState()
     expect(completed.status).toBe('completed')
-    expect(screen.getByRole('heading', { name: 'Session saved' })).toHaveFocus()
     if (completed.status !== 'completed') {
       throw new Error('Expected completed workout')
     }
@@ -191,6 +194,7 @@ describe('WorkoutTimer save session', () => {
     expect(
       screen.getByRole('heading', { name: 'Session saved' }),
     ).toBeInTheDocument()
+    expect(screen.getAllByRole('status')).toHaveLength(1)
     expect(runtime.getState().status).toBe('completed')
 
     await act(async () => {
@@ -205,5 +209,20 @@ describe('WorkoutTimer save session', () => {
     expect(controller.dispatch).toHaveBeenCalledWith({
       type: 'completionAcknowledged',
     })
+    expect(
+      controller.dispatch.mock.calls.filter(
+        ([event]) => event.type === 'completionAcknowledged',
+      ),
+    ).toHaveLength(1)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    expect(runtime.getState().status).toBe('idle')
+    expect(
+      controller.dispatch.mock.calls.filter(
+        ([event]) => event.type === 'completionAcknowledged',
+      ),
+    ).toHaveLength(1)
   })
 })

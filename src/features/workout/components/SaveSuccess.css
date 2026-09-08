@@ -1,11 +1,18 @@
 .save-success {
   display: grid;
-  width: min(100%, 560px);
-  min-height: min(360px, calc(100dvh - (2 * var(--page-gutter)) - 170px));
-  gap: var(--space-3);
-  place-content: center;
-  align-self: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  align-self: stretch;
   text-align: center;
+}
+
+.save-success__content {
+  display: grid;
+  width: min(100%, 560px);
+  gap: var(--space-3);
 }
 
 .save-success__eyebrow,
@@ -30,21 +37,14 @@
   line-height: 0.98;
 }
 
-.save-success h1:focus {
-  outline: none;
-}
-
 .save-success__message {
   color: var(--color-text-muted);
   font-size: var(--font-size-md);
 }
 
 @media (max-width: 700px) {
-  .save-success {
+  .save-success__content {
     width: 100%;
-    height: 100%;
-    min-height: 0;
-    align-self: stretch;
   }
 
   .save-success h1 {
