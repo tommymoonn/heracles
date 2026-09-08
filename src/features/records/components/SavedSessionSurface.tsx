@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { calculateActiveDurationMs } from '../../workout'
 import { formatDuration } from '../../../shared/lib/duration'
-import { Button, IconButton, OverflowMenu } from '../../../shared/ui'
+import {
+  BlockingConfirmation,
+  Button,
+  IconButton,
+  OverflowMenu,
+} from '../../../shared/ui'
 import type { SavedSessionDeleter, SavedSessionLoader } from '../recordsData'
 
 import './SavedSessionSurface.css'
@@ -40,7 +45,6 @@ export function SavedSessionSurface({
   const [deleteError, setDeleteError] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const actionTriggerRef = useRef<HTMLButtonElement>(null)
-  const confirmationTitleRef = useRef<HTMLHeadingElement>(null)
   const mountedRef = useRef(true)
 
   useEffect(() => {
@@ -70,10 +74,6 @@ export function SavedSessionSurface({
       active = false
     }
   }, [loadAttempt, loadSession, sessionId])
-
-  useEffect(() => {
-    if (confirmingDelete) confirmationTitleRef.current?.focus()
-  }, [confirmingDelete])
 
   const summary = useMemo(() => {
     if (loadState.status !== 'loaded') return null
@@ -107,53 +107,26 @@ export function SavedSessionSurface({
     )
   }
 
-  const deleteFailure = deleteError ? (
-    <p className="saved-session-confirmation__error" role="alert">
-      Unable to delete this saved session. Try again.
-    </p>
-  ) : null
+  const deleteErrorMessage = deleteError
+    ? 'Unable to delete this saved session. Try again.'
+    : null
 
   if (confirmingDelete) {
     return (
-      <section
-        aria-busy={deletePending}
-        aria-labelledby="delete-saved-session-title"
-        className="saved-session-confirmation"
-        data-app-blocking-surface
-      >
-        <h1
-          id="delete-saved-session-title"
-          ref={confirmationTitleRef}
-          tabIndex={-1}
-        >
-          Delete saved session?
-        </h1>
-        <p className="saved-session-confirmation__description">
-          This permanently removes this completed session from Records.
-        </p>
-        <div className="saved-session-confirmation__actions">
-          <Button
-            disabled={deletePending}
-            fullWidth
-            onClick={performDelete}
-            variant="destructive"
-          >
-            {deletePending ? 'Deleting…' : 'Delete session'}
-          </Button>
-          <Button
-            disabled={deletePending}
-            fullWidth
-            onClick={() => {
-              setDeleteError(false)
-              setConfirmingDelete(false)
-              requestAnimationFrame(() => actionTriggerRef.current?.focus())
-            }}
-          >
-            Cancel
-          </Button>
-        </div>
-        {deleteFailure}
-      </section>
+      <BlockingConfirmation
+        confirmLabel="Delete session"
+        description="This permanently removes this completed session from Records."
+        error={deleteErrorMessage}
+        onCancel={() => {
+          setDeleteError(false)
+          setConfirmingDelete(false)
+          requestAnimationFrame(() => actionTriggerRef.current?.focus())
+        }}
+        onConfirm={performDelete}
+        pending={deletePending}
+        pendingConfirmLabel="Deleting…"
+        title="Delete saved session?"
+      />
     )
   }
 
@@ -265,7 +238,11 @@ export function SavedSessionSurface({
         </>
       ) : null}
 
-      {deleteFailure}
+      {deleteErrorMessage ? (
+        <p className="saved-session-surface__delete-error" role="alert">
+          {deleteErrorMessage}
+        </p>
+      ) : null}
     </section>
   )
 }

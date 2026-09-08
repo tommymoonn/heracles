@@ -1,3 +1,7 @@
+export {
+  BlockingConfirmation,
+  type BlockingConfirmationProps,
+} from './BlockingConfirmation'
 export { Button, type ButtonProps, type ButtonVariant } from './Button'
 export { Dialog, type DialogProps } from './Dialog'
 export { Field, type FieldProps } from './Field'
