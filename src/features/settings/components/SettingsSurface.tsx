@@ -226,10 +226,7 @@ export function SettingsSurface({
         </div>
 
         <div className="settings-surface__section">
-          <div className="settings-surface__section-copy">
-            <h2>Appearance</h2>
-            <p>Use your system appearance or choose a fixed Heracles theme.</p>
-          </div>
+          <h2>Appearance</h2>
 
           <div className="settings-surface__setting">
             <div>
@@ -249,10 +246,7 @@ export function SettingsSurface({
         </div>
 
         <div className="settings-surface__section">
-          <div className="settings-surface__section-copy">
-            <h2>Timer</h2>
-            <p>Changes to the default apply when the next rest starts.</p>
-          </div>
+          <h2>Timer</h2>
 
           <div className="settings-surface__setting settings-surface__setting--field">
             <Field
@@ -281,12 +275,7 @@ export function SettingsSurface({
         </div>
 
         <div className="settings-surface__section">
-          <div className="settings-surface__section-copy">
-            <h2>Sound</h2>
-            <p>
-              Sound changes apply to the current rest alert and future rests.
-            </p>
-          </div>
+          <h2>Sound</h2>
 
           <label className="settings-surface__native-setting">
             <span>
@@ -333,6 +322,7 @@ export function SettingsSurface({
               aria-describedby="repeat-rest-alert-description"
               aria-labelledby="repeat-rest-alert-label"
               checked={settings.repeatRestAlertEnabled}
+              disabled={!settings.restSoundEnabled}
               onChange={(event) =>
                 changeWorkoutPreferences({
                   ...workoutPreferencesFrom(settings),
@@ -345,10 +335,7 @@ export function SettingsSurface({
         </div>
 
         <div className="settings-surface__section">
-          <div className="settings-surface__section-copy">
-            <h2>Confirmations</h2>
-            <p>Choose whether lower-risk destructive actions ask first.</p>
-          </div>
+          <h2>Confirmations</h2>
 
           <label className="settings-surface__native-setting">
             <span>
@@ -380,12 +367,7 @@ export function SettingsSurface({
         </div>
 
         <div className="settings-surface__section">
-          <div className="settings-surface__section-copy">
-            <h2>Data management</h2>
-            <p>
-              Move or replace local Heracles data with versioned JSON backups.
-            </p>
-          </div>
+          <h2>Data management</h2>
 
           <div className="settings-surface__data-action">
             <div>

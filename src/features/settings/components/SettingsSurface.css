@@ -18,7 +18,6 @@
 .settings-surface__eyebrow,
 .settings-surface__label,
 .settings-surface__description,
-.settings-surface__section-copy p,
 .settings-surface__error,
 .settings-surface__data-status {
   margin: 0;
@@ -50,23 +49,13 @@
 
 .settings-surface__section {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
   padding-top: var(--space-5);
   border-top: 1px solid var(--color-line);
 }
 
-.settings-surface__section-copy {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.settings-surface__section-copy p,
 .settings-surface__description {
   color: var(--color-text-muted);
-}
-
-.settings-surface__section-copy p {
-  max-width: 52ch;
 }
 
 .settings-surface__setting {
@@ -111,6 +100,15 @@
   height: 1.25rem;
   flex: 0 0 auto;
   accent-color: var(--color-utility);
+}
+
+.settings-surface__native-setting:has(> input:disabled) {
+  cursor: not-allowed;
+}
+
+.settings-surface__native-setting:has(> input:disabled)
+  .settings-surface__label {
+  color: var(--color-text-muted);
 }
 
 .settings-surface__error {

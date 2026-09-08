@@ -641,7 +641,7 @@ describe('App Timer and Sound Settings', () => {
     const runtimeFactory = vi.fn(async () => runtime)
     const themePreferenceController = settingsController({
       restSoundEnabled: true,
-      repeatRestAlertEnabled: false,
+      repeatRestAlertEnabled: true,
     })
 
     render(
@@ -655,7 +655,6 @@ describe('App Timer and Sound Settings', () => {
     updateRestAlertSettings.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByLabelText('Rest sound'))
-    fireEvent.click(screen.getByLabelText('Repeat rest alert'))
 
     await waitFor(() =>
       expect(updateRestAlertSettings).toHaveBeenLastCalledWith({

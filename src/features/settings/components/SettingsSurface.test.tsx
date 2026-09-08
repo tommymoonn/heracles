@@ -148,6 +148,97 @@ describe('SettingsSurface', () => {
     expect(screen.getByLabelText('Dark')).toBeChecked()
   })
 
+  it('keeps the settings hierarchy accessible without redundant section subtitles', () => {
+    render(
+      <SettingsSurface
+        onBack={vi.fn()}
+        themePreferenceController={controller()}
+      />,
+    )
+
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'Appearance',
+      'Timer',
+      'Sound',
+      'Confirmations',
+      'Data management',
+    ])
+
+    for (const description of [
+      'System follows your device appearance as it changes.',
+      'Seconds used for each new rest target.',
+      'Play a sound when a rest reaches its target.',
+      'Repeat the sound while the overtime alert remains active.',
+      'Applies to Discard workout, Undo latest set completion, and Delete saved session. Restore backup always asks for confirmation.',
+      'Download completed sessions and settings.',
+      'Add new sessions without replacing local history.',
+      'Replace sessions and settings and discard any unfinished workout. Always requires confirmation.',
+    ]) {
+      expect(screen.getByText(description)).toBeInTheDocument()
+    }
+
+    for (const subtitle of [
+      'Use your system appearance or choose a fixed Heracles theme.',
+      'Changes to the default apply when the next rest starts.',
+      'Sound changes apply to the current rest alert and future rests.',
+      'Choose whether lower-risk destructive actions ask first.',
+      'Move or replace local Heracles data with versioned JSON backups.',
+    ]) {
+      expect(screen.queryByText(subtitle)).not.toBeInTheDocument()
+    }
+  })
+
+  it('preserves the Repeat rest alert preference while Rest sound is off', () => {
+    const themeController = controller()
+    themeController.setWorkoutPreferences({
+      defaultRestDurationMs: 90_000,
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: true,
+    })
+    vi.mocked(themeController.setWorkoutPreferences).mockClear()
+
+    render(
+      <SettingsSurface
+        onBack={vi.fn()}
+        themePreferenceController={themeController}
+      />,
+    )
+
+    const restSound = screen.getByLabelText('Rest sound')
+    const repeatRestAlert = screen.getByLabelText('Repeat rest alert')
+    expect(repeatRestAlert).toBeEnabled()
+    expect(repeatRestAlert).toBeChecked()
+
+    fireEvent.click(restSound)
+
+    expect(repeatRestAlert).toBeDisabled()
+    expect(repeatRestAlert).toBeChecked()
+    expect(themeController.setWorkoutPreferences).toHaveBeenCalledOnce()
+    expect(themeController.setWorkoutPreferences).toHaveBeenLastCalledWith({
+      defaultRestDurationMs: 90_000,
+      restSoundEnabled: false,
+      repeatRestAlertEnabled: true,
+    })
+
+    fireEvent.click(repeatRestAlert)
+    expect(themeController.setWorkoutPreferences).toHaveBeenCalledOnce()
+
+    fireEvent.click(restSound)
+
+    expect(repeatRestAlert).toBeEnabled()
+    expect(repeatRestAlert).toBeChecked()
+    expect(themeController.setWorkoutPreferences).toHaveBeenCalledTimes(2)
+    expect(themeController.setWorkoutPreferences).toHaveBeenLastCalledWith({
+      defaultRestDurationMs: 90_000,
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: true,
+    })
+  })
+
   it('keeps the previous selection and exposes a retryable error when persistence fails', () => {
     const themeController = controller('light')
     vi.mocked(themeController.setPreference).mockImplementation(() => {
@@ -182,8 +273,8 @@ describe('SettingsSurface', () => {
     const duration = screen.getByLabelText('Default rest duration')
     fireEvent.change(duration, { target: { value: '120' } })
     fireEvent.blur(duration)
-    fireEvent.click(screen.getByLabelText('Rest sound'))
     fireEvent.click(screen.getByLabelText('Repeat rest alert'))
+    fireEvent.click(screen.getByLabelText('Rest sound'))
 
     expect(themeController.setWorkoutPreferences).toHaveBeenNthCalledWith(1, {
       defaultRestDurationMs: 120_000,
@@ -192,8 +283,8 @@ describe('SettingsSurface', () => {
     })
     expect(themeController.setWorkoutPreferences).toHaveBeenNthCalledWith(2, {
       defaultRestDurationMs: 120_000,
-      restSoundEnabled: false,
-      repeatRestAlertEnabled: false,
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: true,
     })
     expect(themeController.setWorkoutPreferences).toHaveBeenNthCalledWith(3, {
       defaultRestDurationMs: 120_000,
