@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { StrictMode, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CompletedWorkoutState } from '../../workout'
@@ -33,6 +34,15 @@ function completedSession(id = 'session-42'): CompletedWorkoutState {
       ],
     },
   }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  const promise = new Promise<T>((promiseResolve) => {
+    resolve = promiseResolve
+  })
+
+  return { promise, resolve }
 }
 
 describe('SavedSessionSurface', () => {
@@ -251,6 +261,87 @@ describe('SavedSessionSurface', () => {
 
     await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
     expect(deleteSession).toHaveBeenCalledTimes(2)
+  })
+
+  it('completes confirmed deletion under Strict Mode and leaves the pending surface exactly once', async () => {
+    const deletion = deferred<undefined>()
+    const deleteSession = vi.fn(() => deletion.promise)
+    const onDeleted = vi.fn()
+
+    function StrictModeDeleteHarness() {
+      const [deleted, setDeleted] = useState(false)
+
+      if (deleted) return <p>Records returned</p>
+
+      return (
+        <SavedSessionSurface
+          deleteSession={deleteSession}
+          loadSession={async () => completedSession()}
+          onBack={() => undefined}
+          onDeleted={() => {
+            onDeleted()
+            setDeleted(true)
+          }}
+          sessionId="session-42"
+        />
+      )
+    }
+
+    render(
+      <StrictMode>
+        <StrictModeDeleteHarness />
+      </StrictMode>,
+    )
+
+    await screen.findByText('Set 1')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+
+    expect(deleteSession).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Deleting…' })).toBeDisabled()
+
+    await act(async () => {
+      deletion.resolve(undefined)
+      await deletion.promise
+    })
+
+    expect(await screen.findByText('Records returned')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deleting…' })).toBeNull()
+    expect(onDeleted).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not report deletion after unmount when the pending operation settles', async () => {
+    const deletion = deferred<undefined>()
+    const onDeleted = vi.fn()
+    const { unmount } = render(
+      <StrictMode>
+        <SavedSessionSurface
+          deleteSession={() => deletion.promise}
+          loadSession={async () => completedSession()}
+          onBack={() => undefined}
+          onDeleted={onDeleted}
+          sessionId="session-42"
+        />
+      </StrictMode>,
+    )
+
+    await screen.findByText('Set 1')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More session actions' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+
+    unmount()
+    await act(async () => {
+      deletion.resolve(undefined)
+      await deletion.promise
+    })
+
+    expect(onDeleted).not.toHaveBeenCalled()
   })
 
   it('keeps the existing confirmed-delete failure state visible and retryable', async () => {

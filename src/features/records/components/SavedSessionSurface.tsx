@@ -48,6 +48,7 @@ export function SavedSessionSurface({
   const mountedRef = useRef(true)
 
   useEffect(() => {
+    mountedRef.current = true
     titleRef.current?.focus()
     return () => {
       mountedRef.current = false
