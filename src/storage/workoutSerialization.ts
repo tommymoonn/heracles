@@ -478,6 +478,18 @@ function getLiveChronologyFloor(state: LiveWorkoutState) {
   )
 }
 
+function getLiveTimingFloor(state: LiveWorkoutState) {
+  const lastSet = state.session.sets[state.session.sets.length - 1]
+  const sessionTimingFloor = Math.max(
+    state.session.startedAtMs,
+    lastSet?.completedAtMs ?? state.session.startedAtMs,
+  )
+
+  return state.status === 'active-set'
+    ? sessionTimingFloor
+    : Math.max(sessionTimingFloor, state.rest.startedAtMs)
+}
+
 function parseLiveState(value: unknown): LiveWorkoutState {
   const record = expectRecord(value, 'live workout state')
   const status = record.status
@@ -536,9 +548,9 @@ function parseWorkoutState(value: unknown): WorkoutState {
       )
       const previous = parseLiveState(record.previous)
       const pausedAtMs = expectDuration(record.pausedAtMs, 'paused.pausedAtMs')
-      if (pausedAtMs < getLiveChronologyFloor(previous)) {
+      if (pausedAtMs < getLiveTimingFloor(previous)) {
         throw new PersistedDataError(
-          'paused.pausedAtMs cannot precede accepted live chronology',
+          'paused.pausedAtMs cannot precede live workout timing',
         )
       }
       return { status, previous, pausedAtMs }

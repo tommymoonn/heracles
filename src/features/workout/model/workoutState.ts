@@ -81,6 +81,7 @@ export type WorkoutEvent =
       restTargetMs: number
     }>
   | Readonly<{ type: 'restTargetReached'; atMs: number }>
+  | Readonly<{ type: 'setCompletionUndone'; setId: string; atMs: number }>
   | Readonly<{ type: 'restTargetAdjusted'; atMs: number; deltaMs: number }>
   | Readonly<{ type: 'workoutPaused'; atMs: number }>
   | Readonly<{ type: 'workoutResumed'; atMs: number }>
@@ -165,6 +166,61 @@ function closeOpenRest(state: LiveWorkoutState, atMs: number) {
   }
 
   return closeRestInterval(state.session, state.rest, atMs)
+}
+
+function undoLatestSetCompletion(
+  state: RestingWorkoutState | RestingOvertimeWorkoutState,
+  setId: string,
+  eventAtMs: number,
+  timingAtMs: number,
+): LiveWorkoutState | null {
+  const latestSet = getLastSet(state.session)
+  if (!latestSet || latestSet.id !== setId) {
+    return null
+  }
+
+  const remainingSets = state.session.sets.slice(0, -1)
+  let session = advanceLiveEventFloor(
+    { ...state.session, sets: remainingSets },
+    eventAtMs,
+  )
+
+  const previousSet = remainingSets[remainingSets.length - 1]
+  if (!previousSet) {
+    return { status: 'active-set', session }
+  }
+  if (previousSet.restIntervalMs === null) {
+    return null
+  }
+
+  const activeElapsedSinceLatestCompletionMs = Math.max(
+    0,
+    calculateActiveDurationMs(state.session, timingAtMs) -
+      latestSet.activeElapsedAtCompletionMs,
+  )
+  const restoredElapsedMs =
+    previousSet.restIntervalMs + activeElapsedSinceLatestCompletionMs
+  const restoredSet: WorkoutSetTiming = {
+    ...previousSet,
+    restIntervalMs: null,
+  }
+  session = {
+    ...session,
+    sets: [...remainingSets.slice(0, -1), restoredSet],
+  }
+  const rest: RestPeriodTiming = {
+    startedAtMs: timingAtMs - restoredElapsedMs,
+    targetDurationMs: restoredSet.restTargetMs,
+  }
+
+  return {
+    status:
+      restoredElapsedMs >= restoredSet.restTargetMs
+        ? 'resting-overtime'
+        : 'resting',
+    session,
+    rest,
+  }
 }
 
 function shiftLiveAfterSuspension(
@@ -255,6 +311,44 @@ export function transitionWorkout(
       }
     }
 
+    case 'setCompletionUndone': {
+      if (!isTimestamp(event.atMs) || !isIdentifier(event.setId)) {
+        return state
+      }
+
+      if (state.status === 'resting' || state.status === 'resting-overtime') {
+        if (event.atMs < getLiveTimestampFloor(state)) {
+          return state
+        }
+        return (
+          undoLatestSetCompletion(state, event.setId, event.atMs, event.atMs) ??
+          state
+        )
+      }
+
+      if (
+        state.status === 'paused' &&
+        (state.previous.status === 'resting' ||
+          state.previous.status === 'resting-overtime')
+      ) {
+        if (
+          event.atMs <
+          Math.max(state.pausedAtMs, getLiveTimestampFloor(state.previous))
+        ) {
+          return state
+        }
+        const previous = undoLatestSetCompletion(
+          state.previous,
+          event.setId,
+          event.atMs,
+          state.pausedAtMs,
+        )
+        return previous === null ? state : { ...state, previous }
+      }
+
+      return state
+    }
+
     case 'restTargetReached':
       if (
         state.status !== 'resting' ||
@@ -330,7 +424,8 @@ export function transitionWorkout(
       if (
         state.status !== 'paused' ||
         !isTimestamp(event.atMs) ||
-        event.atMs < state.pausedAtMs
+        event.atMs <
+          Math.max(state.pausedAtMs, getLiveTimestampFloor(state.previous))
       ) {
         return state
       }

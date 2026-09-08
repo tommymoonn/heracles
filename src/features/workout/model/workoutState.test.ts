@@ -99,6 +99,7 @@ describe('workout state transitions', () => {
         restingWorkout(),
         [
           'setCompleted',
+          'setCompletionUndone',
           'restTargetReached',
           'restTargetAdjusted',
           'workoutPaused',
@@ -111,6 +112,7 @@ describe('workout state transitions', () => {
         overtimeWorkout(),
         [
           'setCompleted',
+          'setCompletionUndone',
           'restTargetAdjusted',
           'workoutPaused',
           'finishRequested',
@@ -123,7 +125,7 @@ describe('workout state transitions', () => {
           type: 'workoutPaused',
           atMs: 5_000,
         }),
-        ['workoutResumed', 'workoutDiscarded'],
+        ['setCompletionUndone', 'workoutResumed', 'workoutDiscarded'],
       ],
       [
         'finishing',
@@ -147,6 +149,11 @@ describe('workout state transitions', () => {
         setId: 'matrix-set',
         atMs: VALID_EVENT_AT_MS,
         restTargetMs: REST_TARGET_MS,
+      },
+      {
+        type: 'setCompletionUndone',
+        setId: 'set-1',
+        atMs: VALID_EVENT_AT_MS,
       },
       { type: 'restTargetReached', atMs: VALID_EVENT_AT_MS },
       { type: 'restTargetAdjusted', atMs: VALID_EVENT_AT_MS, deltaMs: 10_000 },

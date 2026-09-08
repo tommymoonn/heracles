@@ -172,4 +172,38 @@ describe('persisted workout pause-history invariants', () => {
       PersistedDataError,
     )
   })
+
+  it('round-trips a paused latest-set undo whose event floor advances after pause', () => {
+    let state = completeSet(start(), 'set-undo-1', 2_000)
+    state = completeSet(state, 'set-undo-2', 5_000)
+    state = transitionWorkout(state, {
+      type: 'workoutPaused',
+      atMs: 6_000,
+    })
+    state = transitionWorkout(state, {
+      type: 'setCompletionUndone',
+      setId: 'set-undo-2',
+      atMs: 12_000,
+    })
+
+    expect(state.status).toBe('paused')
+    roundTrip(state)
+  })
+
+  it('round-trips a restored live rest and its normal paused recovery shape', () => {
+    let state = completeSet(start(), 'set-live-undo-1', 2_000)
+    state = completeSet(state, 'set-live-undo-2', 5_000)
+    state = transitionWorkout(state, {
+      type: 'setCompletionUndone',
+      setId: 'set-live-undo-2',
+      atMs: 8_000,
+    })
+    roundTrip(state)
+
+    state = transitionWorkout(state, {
+      type: 'workoutPaused',
+      atMs: 9_000,
+    })
+    roundTrip(state)
+  })
 })

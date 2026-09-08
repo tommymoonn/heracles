@@ -258,12 +258,12 @@ describe('WorkoutStorage', () => {
     ).rejects.toBeInstanceOf(PersistedDataError)
   })
 
-  it('rejects persisted paused timing that predates accepted live chronology', async () => {
+  it('rejects persisted paused timing that predates the live workout timing', async () => {
     const driver = new MemoryWorkoutStorageDriver()
     const storage = new WorkoutStorage(driver)
     driver.seed(ACTIVE_WORKOUT_STORE, 'active', {
       status: 'paused',
-      pausedAtMs: 2_500,
+      pausedAtMs: 1_500,
       previous: {
         status: 'resting-overtime',
         session: {

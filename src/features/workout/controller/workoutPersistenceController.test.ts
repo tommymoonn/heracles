@@ -500,4 +500,87 @@ describe('WorkoutPersistenceController', () => {
     expect(scheduler.cancelled).toBe(true)
     expect(storage.closed).toBe(true)
   })
+
+  it('persists latest-set undo before publishing the restored workout state', async () => {
+    const { controller, storage } = await initializedController()
+    await dispatchAll(controller, [
+      { type: 'workoutStarted', sessionId: 'session-undo', atMs: 1_000 },
+      {
+        type: 'setCompleted',
+        setId: 'set-undo-1',
+        atMs: 2_000,
+        restTargetMs: 10_000,
+      },
+      {
+        type: 'setCompleted',
+        setId: 'set-undo-2',
+        atMs: 5_000,
+        restTargetMs: 10_000,
+      },
+    ])
+
+    const before = controller.getState()
+    storage.failNextActiveSave = true
+
+    await expect(
+      controller.dispatch({
+        type: 'setCompletionUndone',
+        setId: 'set-undo-2',
+        atMs: 8_000,
+      }),
+    ).rejects.toThrow('fixture active save failure')
+
+    expect(controller.getState()).toBe(before)
+    expect(storage.active).toBe(before)
+
+    await controller.dispatch({
+      type: 'setCompletionUndone',
+      setId: 'set-undo-2',
+      atMs: 8_000,
+    })
+
+    expect(controller.getState()).toBe(storage.active)
+    expect(controller.getState().status).toBe('resting')
+  })
+
+  it('reloads a persisted restored rest through normal paused recovery', async () => {
+    const storage = new MemoryDurabilityStorage()
+    const first = new WorkoutPersistenceController(storage, {
+      now: () => 8_000,
+      scheduler: new ManualSnapshotScheduler(),
+    })
+    await first.initialize()
+    await dispatchAll(first, [
+      { type: 'workoutStarted', sessionId: 'session-undo-reload', atMs: 1_000 },
+      {
+        type: 'setCompleted',
+        setId: 'set-reload-1',
+        atMs: 2_000,
+        restTargetMs: 10_000,
+      },
+      {
+        type: 'setCompleted',
+        setId: 'set-reload-2',
+        atMs: 5_000,
+        restTargetMs: 10_000,
+      },
+      {
+        type: 'setCompletionUndone',
+        setId: 'set-reload-2',
+        atMs: 8_000,
+      },
+    ])
+
+    const restored = first.getState()
+    expect(restored.status).toBe('resting')
+
+    const recovered = new WorkoutPersistenceController(storage, {
+      now: () => 9_000,
+      scheduler: new ManualSnapshotScheduler(),
+    })
+    await recovered.initialize()
+
+    expect(recovered.getState().status).toBe('paused')
+    expect(getRestTiming(recovered.getState(), 50_000)?.elapsedMs).toBe(7_000)
+  })
 })
