@@ -110,6 +110,9 @@ export function WorkoutTimer({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [surface, setSurface] = useState<'timer' | 'set-log'>('timer')
+  const [setLogInitialFocus, setSetLogInitialFocus] = useState<'back' | 'undo'>(
+    'back',
+  )
   const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false)
   const [setCorrectionConfirmation, setSetCorrectionConfirmation] =
     useState<SetCorrectionRequest | null>(null)
@@ -305,6 +308,7 @@ export function WorkoutTimer({
       return
     }
 
+    setSetLogInitialFocus('back')
     setSetCorrectionConfirmation(null)
   }
 
@@ -343,7 +347,10 @@ export function WorkoutTimer({
     <button
       aria-label="Open set log"
       className="ui-button ui-button--secondary timer-surface__set-log-trigger"
-      onClick={() => setSurface('set-log')}
+      onClick={() => {
+        setSetLogInitialFocus('back')
+        setSurface('set-log')
+      }}
       ref={setLogTriggerRef}
       type="button"
     >
@@ -374,7 +381,11 @@ export function WorkoutTimer({
         description={`This removes Set ${setCorrectionConfirmation.setNumber} and restores the workout to the state before it was completed.`}
         error={error}
         onCancel={() => {
-          restoreSetUndoTriggerFocusRef.current = true
+          if (surface === 'set-log') {
+            setSetLogInitialFocus('undo')
+          } else {
+            restoreSetUndoTriggerFocusRef.current = true
+          }
           setError(null)
           setSetCorrectionConfirmation(null)
         }}
@@ -389,6 +400,9 @@ export function WorkoutTimer({
   if (surface === 'set-log' && hasWorkout) {
     return (
       <MobileSetLog
+        {...(setLogInitialFocus === 'undo'
+          ? { initialFocusRef: setUndoTriggerRef }
+          : {})}
         error={error}
         onUndoRequested={requestSetUndo}
         undoDisabled={pending}

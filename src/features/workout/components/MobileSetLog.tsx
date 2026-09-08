@@ -1,4 +1,4 @@
-import { useEffect, useRef, type Ref } from 'react'
+import { useEffect, useRef, type Ref, type RefObject } from 'react'
 
 import { Button } from '../../../shared/ui'
 import type { CurrentSessionSetLogRow } from '../model/currentSessionLog'
@@ -14,6 +14,7 @@ export type MobileSetLogProps = Readonly<{
   rows: readonly CurrentSessionSetLogRow[]
   onClose: () => void
   undoTriggerRef?: Ref<HTMLButtonElement>
+  initialFocusRef?: RefObject<HTMLButtonElement | null>
   undoDisabled?: boolean
   error?: string | null
   onUndoRequested?: (setId: string) => void
@@ -23,6 +24,7 @@ export function MobileSetLog({
   rows,
   onClose,
   undoTriggerRef,
+  initialFocusRef,
   undoDisabled = false,
   error = null,
   onUndoRequested,
@@ -30,8 +32,8 @@ export function MobileSetLog({
   const backButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    backButtonRef.current?.focus()
-  }, [])
+    ;(initialFocusRef?.current ?? backButtonRef.current)?.focus()
+  }, [initialFocusRef])
 
   return (
     <section

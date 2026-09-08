@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { StrictMode } from 'react'
 
 import {
   initialWorkoutState,
@@ -264,7 +265,11 @@ describe('WorkoutTimer latest-set correction', () => {
     const controller = createController(buildTwoSetState())
     const runtime = new WorkoutRuntime(controller, { now: () => 8_000 })
 
-    render(<WorkoutTimer now={() => 8_000} runtime={runtime} />)
+    render(
+      <StrictMode>
+        <WorkoutTimer now={() => 8_000} runtime={runtime} />
+      </StrictMode>,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
     requestLatestSetUndo(2)
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
