@@ -24,8 +24,8 @@ export type WorkoutRuntimeContract = Readonly<{
   dispatch: (event: WorkoutEvent) => Promise<WorkoutState>
   subscribe: (listener: (state: WorkoutState) => void) => () => void
   primeRestAlert: () => void
-  dismissRestAlert: (setId: string) => void
-  isRestAlertDismissible: () => boolean
+  stopRestAlert: (setId: string) => void
+  isRestAlertActive: () => boolean
   updateRestAlertSettings: (options: RestAlertOptions) => void
   dispose: () => Promise<void>
 }>
@@ -102,9 +102,7 @@ export class WorkoutRuntime implements WorkoutRuntimeContract {
     if (nextState !== this.state) {
       this.state = nextState
       this.syncRuntimeLifecycle()
-      for (const listener of this.listeners) {
-        listener(this.state)
-      }
+      this.notifyListeners()
     }
 
     return this.state
@@ -116,9 +114,11 @@ export class WorkoutRuntime implements WorkoutRuntimeContract {
     }
   }
 
-  dismissRestAlert(setId: string) {
+  stopRestAlert(setId: string) {
     if (!this.disposed) {
-      this.alertService.dismiss(setId)
+      const wasActive = this.isRestAlertActive()
+      this.alertService.stopManually(setId)
+      if (wasActive !== this.isRestAlertActive()) this.notifyListeners()
     }
   }
 
@@ -127,18 +127,24 @@ export class WorkoutRuntime implements WorkoutRuntimeContract {
       return
     }
 
+    const wasActive = this.isRestAlertActive()
     this.restSoundEnabled = options.soundEnabled
     this.repeatRestAlertEnabled = options.repeatEnabled
     this.syncRestAlert()
+    if (wasActive !== this.isRestAlertActive()) this.notifyListeners()
   }
 
-  isRestAlertDismissible() {
+  isRestAlertActive() {
     return (
       !this.disposed &&
       this.state.status === 'resting-overtime' &&
-      this.restSoundEnabled &&
-      this.repeatRestAlertEnabled
+      this.activeAlertSetId !== null &&
+      this.alertService.isRepeating(this.activeAlertSetId)
     )
+  }
+
+  private notifyListeners() {
+    for (const listener of this.listeners) listener(this.state)
   }
 
   async dispose() {
@@ -191,14 +197,14 @@ export class WorkoutRuntime implements WorkoutRuntimeContract {
 
   private syncRestAlert() {
     if (this.state.status !== 'resting-overtime') {
-      this.stopRestAlert()
+      this.suspendRestAlert()
       return
     }
 
     const setId =
       this.state.session.sets[this.state.session.sets.length - 1]?.id
     if (!setId) {
-      this.stopRestAlert()
+      this.suspendRestAlert()
       return
     }
 
@@ -209,7 +215,7 @@ export class WorkoutRuntime implements WorkoutRuntimeContract {
     this.activeAlertSetId = setId
   }
 
-  private stopRestAlert() {
+  private suspendRestAlert() {
     if (this.activeAlertSetId === null) {
       return
     }

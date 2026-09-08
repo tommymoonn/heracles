@@ -152,7 +152,8 @@ describe('App', () => {
       prime: vi.fn(),
       activate: vi.fn(),
       stop: vi.fn(),
-      dismiss: vi.fn(),
+      stopManually: vi.fn(),
+      isRepeating: vi.fn(() => true),
       dispose: vi.fn(),
     }
     const runtime = new WorkoutRuntime(
@@ -179,7 +180,7 @@ describe('App', () => {
       />,
     )
 
-    await screen.findByRole('button', { name: 'Dismiss rest alert' })
+    await screen.findByRole('button', { name: 'Stop alert' })
     const stateBeforeNavigation = runtime.getState()
 
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
@@ -204,7 +205,7 @@ describe('App', () => {
 
     fireEvent.click(activeWorkoutReturn)
     expect(
-      await screen.findByRole('button', { name: 'Dismiss rest alert' }),
+      await screen.findByRole('button', { name: 'Stop alert' }),
     ).toBeInTheDocument()
 
     expect(runtime.getState()).toBe(stateBeforeNavigation)

@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 
-import { Button, IconButton } from '../../../shared/ui'
+import { Button } from '../../../shared/ui'
 import { formatDuration } from '../../../shared/lib/duration'
 import { createStableId } from '../../../shared/lib/stableId'
 import {
@@ -91,6 +91,15 @@ export function WorkoutTimer({
   )
   const getSnapshot = useCallback(() => runtime.getState(), [runtime])
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const getAlertSnapshot = useCallback(
+    () => runtime.isRestAlertActive(),
+    [runtime],
+  )
+  const alertActive = useSyncExternalStore(
+    subscribe,
+    getAlertSnapshot,
+    getAlertSnapshot,
+  )
   const [renderNowMs, setRenderNowMs] = useState(() => now())
   const [pending, setPending] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -100,6 +109,7 @@ export function WorkoutTimer({
   const setLogTriggerRef = useRef<HTMLButtonElement>(null)
   const workoutActionsTriggerRef = useRef<HTMLButtonElement>(null)
   const liveHeadingRef = useRef<HTMLHeadingElement>(null)
+  const completeNextSetRef = useRef<HTMLButtonElement>(null)
   const idleHeadingRef = useRef<HTMLHeadingElement>(null)
   const restoreSetLogFocusRef = useRef(false)
   const restoreFinishFocusRef = useRef(false)
@@ -510,14 +520,6 @@ export function WorkoutTimer({
         <p className="timer-surface__eyebrow">{getLiveContextLabel(state)}</p>
         <div className="timer-surface__top-actions">
           {setLogTrigger}
-          {overtime && runtime.isRestAlertDismissible() ? (
-            <IconButton
-              label="Dismiss rest alert"
-              onClick={() => runtime.dismissRestAlert(currentSet.id)}
-            >
-              ×
-            </IconButton>
-          ) : null}
           {workoutActions}
         </div>
       </div>
@@ -538,35 +540,47 @@ export function WorkoutTimer({
       </div>
 
       <div className="timer-surface__actions timer-rest-actions">
-        <div
-          aria-label="Adjust rest target"
-          className="timer-rest-actions__adjustments"
-          role="group"
-        >
-          <Button
-            disabled={pending || restTiming.targetMs === 0}
-            onClick={() =>
-              void dispatch({
-                type: 'restTargetAdjusted',
-                atMs: now(),
-                deltaMs: -REST_ADJUSTMENT_MS,
-              })
-            }
+        <div className="timer-rest-actions__tools">
+          <div
+            aria-label="Adjust rest target"
+            className="timer-rest-actions__adjustments"
+            role="group"
           >
-            −10s
-          </Button>
-          <Button
-            disabled={pending}
-            onClick={() =>
-              void dispatch({
-                type: 'restTargetAdjusted',
-                atMs: now(),
-                deltaMs: REST_ADJUSTMENT_MS,
-              })
-            }
-          >
-            +10s
-          </Button>
+            <Button
+              disabled={pending || restTiming.targetMs === 0}
+              onClick={() =>
+                void dispatch({
+                  type: 'restTargetAdjusted',
+                  atMs: now(),
+                  deltaMs: -REST_ADJUSTMENT_MS,
+                })
+              }
+            >
+              −10s
+            </Button>
+            <Button
+              disabled={pending}
+              onClick={() =>
+                void dispatch({
+                  type: 'restTargetAdjusted',
+                  atMs: now(),
+                  deltaMs: REST_ADJUSTMENT_MS,
+                })
+              }
+            >
+              +10s
+            </Button>
+          </div>
+          {alertActive ? (
+            <Button
+              onClick={() => {
+                runtime.stopRestAlert(currentSet.id)
+                completeNextSetRef.current?.focus()
+              }}
+            >
+              Stop alert
+            </Button>
+          ) : null}
         </div>
 
         <Button
@@ -582,6 +596,7 @@ export function WorkoutTimer({
             })
           }}
           variant="primary"
+          ref={completeNextSetRef}
         >
           Complete next set
         </Button>

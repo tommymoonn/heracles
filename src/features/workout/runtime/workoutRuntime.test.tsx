@@ -39,7 +39,8 @@ function createAlertService(): RestAlertServiceContract {
     prime: vi.fn(),
     activate: vi.fn(),
     stop: vi.fn(),
-    dismiss: vi.fn(),
+    stopManually: vi.fn(),
+    isRepeating: vi.fn(() => true),
     dispose: vi.fn(),
   }
 }
@@ -203,8 +204,8 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
     await runtime.dispatch({ type: 'workoutResumed', atMs: 38_000 })
     expect(alertService.activate).toHaveBeenCalled()
 
-    runtime.dismissRestAlert('set-1')
-    expect(alertService.dismiss).toHaveBeenCalledWith('set-1')
+    runtime.stopRestAlert('set-1')
+    expect(alertService.stopManually).toHaveBeenCalledWith('set-1')
     expect(runtime.getState().status).toBe('resting-overtime')
 
     await runtime.dispatch({
@@ -372,6 +373,7 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
     })
 
     vi.mocked(alertService.activate).mockClear()
+    vi.mocked(alertService.isRepeating).mockReturnValue(false)
     runtime.updateRestAlertSettings({
       soundEnabled: false,
       repeatEnabled: true,
@@ -383,8 +385,9 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
       soundEnabled: false,
       repeatEnabled: true,
     })
-    expect(runtime.isRestAlertDismissible()).toBe(false)
+    expect(runtime.isRestAlertActive()).toBe(false)
 
+    vi.mocked(alertService.isRepeating).mockReturnValue(true)
     runtime.updateRestAlertSettings({
       soundEnabled: true,
       repeatEnabled: true,
@@ -393,6 +396,6 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
       soundEnabled: true,
       repeatEnabled: true,
     })
-    expect(runtime.isRestAlertDismissible()).toBe(true)
+    expect(runtime.isRestAlertActive()).toBe(true)
   })
 })

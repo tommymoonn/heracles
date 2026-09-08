@@ -195,7 +195,8 @@ describe('App active-workout indicator', () => {
     for (const listener of indicatorListeners) {
       expect(activeListeners.has(listener)).toBe(false)
     }
-    expect(activeListeners.size).toBe(1)
+    // Timer observes workout state and the independent alert snapshot.
+    expect(activeListeners.size).toBe(2)
     expect(vi.getTimerCount()).toBe(1)
 
     await advanceTime(3_000)

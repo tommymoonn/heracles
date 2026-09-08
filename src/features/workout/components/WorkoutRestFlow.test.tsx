@@ -11,7 +11,10 @@ import {
   WorkoutRuntime,
   type WorkoutRuntimeController,
 } from '../runtime/workoutRuntime'
-import type { RestAlertServiceContract } from '../services/restAlertService'
+import {
+  RestAlertService,
+  type RestAlertServiceContract,
+} from '../services/restAlertService'
 import { WorkoutTimer } from './WorkoutTimer'
 
 function restingState(targetMs = 90_000) {
@@ -47,7 +50,8 @@ function createAlertService(): RestAlertServiceContract {
     prime: vi.fn(),
     activate: vi.fn(),
     stop: vi.fn(),
-    dismiss: vi.fn(),
+    stopManually: vi.fn(),
+    isRepeating: vi.fn(() => true),
     dispose: vi.fn(),
   }
 }
@@ -200,12 +204,18 @@ describe('WorkoutTimer rest loop', () => {
     expect(state.session.sets[0]?.restIntervalMs).toBe(38_000)
   })
 
-  it('explicit alert dismissal stops repetition without changing overtime workout state', () => {
+  it('Stop alert immediately disappears without changing overtime and stays stopped on settings sync', () => {
     const overtime = transitionWorkout(restingState(30_000), {
       type: 'restTargetReached',
       atMs: 32_000,
     })
-    const alertService = createAlertService()
+    const audio = {
+      prime: vi.fn(),
+      play: vi.fn(),
+      stop: vi.fn(),
+      dispose: vi.fn(),
+    }
+    const alertService = new RestAlertService(audio)
     const runtime = new WorkoutRuntime(createController(overtime), {
       alertService,
       now: () => 37_000,
@@ -214,9 +224,26 @@ describe('WorkoutTimer rest loop', () => {
 
     render(<WorkoutTimer now={() => 37_000} runtime={runtime} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss rest alert' }))
+    const before = runtime.getState()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop alert' }))
 
-    expect(alertService.dismiss).toHaveBeenCalledWith('set-1')
-    expect(runtime.getState().status).toBe('resting-overtime')
+    expect(audio.stop).toHaveBeenCalled()
+    expect(runtime.getState()).toBe(before)
+    expect(screen.queryByRole('button', { name: 'Stop alert' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Complete next set' }),
+    ).toHaveFocus()
+    act(() => {
+      runtime.updateRestAlertSettings({
+        soundEnabled: false,
+        repeatEnabled: false,
+      })
+      runtime.updateRestAlertSettings({
+        soundEnabled: true,
+        repeatEnabled: true,
+      })
+    })
+    expect(screen.queryByRole('button', { name: 'Stop alert' })).toBeNull()
+    expect(audio.play).toHaveBeenCalledOnce()
   })
 })
