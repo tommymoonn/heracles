@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   DEFAULT_APP_SETTINGS,
@@ -21,7 +21,7 @@ import {
   type WorkoutState,
 } from '../features/workout/model/workoutState'
 import { WorkoutRuntime } from '../features/workout/runtime/workoutRuntime'
-import { App } from './App'
+import { AppRouter as App } from './router'
 
 function deferred<T = void>() {
   let resolve!: (value: T | PromiseLike<T>) => void
@@ -57,6 +57,14 @@ function completedSession(
   }
 }
 
+afterEach(() => {
+  window.history.replaceState(
+    null,
+    '',
+    `${window.location.pathname}${window.location.search}`,
+  )
+})
+
 describe('App', () => {
   it('renders the Heracles shell with the Timer destination', async () => {
     const runtime = runtimeWithState()
@@ -66,6 +74,48 @@ describe('App', () => {
     expect(
       await screen.findByRole('button', { name: 'Start workout' }),
     ).toBeInTheDocument()
+  })
+
+  it('cold-loads supported hash routes without depending on a server pathname', async () => {
+    window.history.replaceState(null, '', '#/timer')
+    const timerRuntime = runtimeWithState()
+    const timerView = render(<App runtimeFactory={async () => timerRuntime} />)
+
+    expect(
+      await screen.findByRole('button', { name: 'Start workout' }),
+    ).toBeInTheDocument()
+    timerView.unmount()
+
+    window.history.replaceState(null, '', '#/records')
+    const recordsRuntime = runtimeWithState()
+    const recordsView = render(
+      <App
+        recordsLoader={async () => []}
+        runtimeFactory={async () => recordsRuntime}
+      />,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Records' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Calendar')).toBeChecked()
+    recordsView.unmount()
+
+    window.history.replaceState(null, '', '#/settings')
+    const settingsRuntime = runtimeWithState()
+    const settingsView = render(
+      <App runtimeFactory={async () => settingsRuntime} />,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Settings' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(
+      await screen.findByRole('button', { name: 'Start workout' }),
+    ).toBeInTheDocument()
+    expect(window.location.hash).toBe('#/timer')
+    settingsView.unmount()
   })
 
   it('owns runtime disposal at the app boundary rather than the Timer presentation', async () => {
@@ -146,7 +196,13 @@ describe('App', () => {
     expect(within(primaryNavigation).queryByLabelText('Calendar')).toBeNull()
     expect(within(primaryNavigation).queryByLabelText('List')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Timer' }))
+    const activeWorkoutReturn = screen.getByRole('button', {
+      name: 'Workout active, return to Timer',
+    })
+    expect(activeWorkoutReturn).toHaveTextContent('Workout active')
+    expect(activeWorkoutReturn).not.toHaveTextContent(/pause|resume/i)
+
+    fireEvent.click(activeWorkoutReturn)
     expect(
       await screen.findByRole('button', { name: 'Dismiss rest alert' }),
     ).toBeInTheDocument()
@@ -362,6 +418,90 @@ describe('App', () => {
       name: /workout/i,
     })
     await waitFor(() => expect(restoredRow).toHaveFocus())
+  })
+
+  it('preserves Calendar selected-date context through secondary Settings', async () => {
+    const runtime = runtimeWithState()
+    const referenceAtMs = new Date(2026, 8, 7, 12).getTime()
+    const session = completedSession(
+      'calendar-settings-session',
+      new Date(2026, 8, 3, 18).getTime(),
+      new Date(2026, 8, 3, 18, 30).getTime(),
+    )
+
+    render(
+      <App
+        now={() => referenceAtMs}
+        recordsLoader={async () => [session]}
+        runtimeFactory={async () => runtime}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.change(await screen.findByLabelText('Select calendar date'), {
+      target: { value: '2026-09-03' },
+    })
+    expect(screen.getByLabelText('Select calendar date')).toHaveValue(
+      '2026-09-03',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(await screen.findByLabelText('Calendar')).toBeChecked()
+    expect(screen.getByLabelText('Select calendar date')).toHaveValue(
+      '2026-09-03',
+    )
+  })
+
+  it('preserves the List representation through secondary Settings', async () => {
+    const runtime = runtimeWithState()
+
+    render(
+      <App
+        recordsLoader={async () => []}
+        runtimeFactory={async () => runtime}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(await screen.findByLabelText('List'))
+    expect(screen.getByLabelText('List')).toBeChecked()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(await screen.findByLabelText('List')).toBeChecked()
+  })
+
+  it('restores the same Saved Session and its Records origin through secondary Settings', async () => {
+    const runtime = runtimeWithState()
+    const session = completedSession('settings-saved-session')
+
+    render(
+      <App
+        recordsLoader={async () => [session]}
+        runtimeFactory={async () => runtime}
+        savedSessionLoader={async () => session}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(await screen.findByLabelText('List'))
+    fireEvent.click(await screen.findByRole('button', { name: /workout/i }))
+    expect(screen.getByRole('heading', { name: 'Saved session' })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Saved session' }),
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Records' }))
+    expect(await screen.findByLabelText('List')).toBeChecked()
   })
 })
 

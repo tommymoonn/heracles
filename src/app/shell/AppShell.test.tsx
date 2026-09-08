@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AppShell } from './AppShell'
@@ -99,5 +99,51 @@ describe('AppShell', () => {
     expect(screen.getByRole('button', { name: 'Timer' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Records' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDisabled()
+  })
+
+  it('exposes the desktop navigation hierarchy and an informational active-workout return action', () => {
+    const onNavigate = vi.fn()
+
+    render(
+      <AppShell
+        activeDestination="records"
+        activeWorkoutStatus="paused"
+        onNavigate={onNavigate}
+        onOpenSettings={vi.fn()}
+      >
+        <div>Records destination</div>
+      </AppShell>,
+    )
+
+    const applicationNavigation = screen.getByRole('complementary', {
+      name: 'Application',
+    })
+    const primaryNavigation = within(applicationNavigation).getByRole(
+      'navigation',
+      { name: 'Primary' },
+    )
+
+    expect(
+      within(primaryNavigation)
+        .getAllByRole('button')
+        .map((button) => button.textContent?.trim()),
+    ).toEqual(['Timer', 'Records'])
+    expect(
+      within(primaryNavigation).queryByRole('button', { name: 'Settings' }),
+    ).toBeNull()
+    expect(
+      within(applicationNavigation).getByRole('button', { name: 'Settings' }),
+    ).toBeInTheDocument()
+
+    const activeWorkout = within(applicationNavigation).getByRole('button', {
+      name: 'Workout paused, return to Timer',
+    })
+    expect(activeWorkout).toHaveTextContent('Workout paused')
+    expect(
+      within(activeWorkout).queryByRole('button', { name: /pause|resume/i }),
+    ).toBeNull()
+
+    fireEvent.click(activeWorkout)
+    expect(onNavigate).toHaveBeenCalledWith('timer')
   })
 })

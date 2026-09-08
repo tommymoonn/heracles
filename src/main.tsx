@@ -6,7 +6,7 @@ import '@fontsource/dm-sans/latin-500.css'
 import '@fontsource/dm-sans/latin-600.css'
 import '@fontsource/dm-sans/latin-700.css'
 
-import { App } from './app/App'
+import { AppRouter } from './app/router'
 import { createThemePreferenceController } from './features/settings/themePreference'
 import './shared/styles/tokens.css'
 import './shared/styles/global.css'
@@ -23,6 +23,6 @@ themePreferenceController.applyInitialTheme()
 
 createRoot(root).render(
   <StrictMode>
-    <App themePreferenceController={themePreferenceController} />
+    <AppRouter themePreferenceController={themePreferenceController} />
   </StrictMode>,
 )

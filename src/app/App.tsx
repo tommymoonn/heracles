@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 
 import {
   RecordsDestination,
@@ -129,7 +136,11 @@ export function App({
     () => themeController.getSettings().confirmLowRiskDestructiveActions,
   )
   const settingsButtonRef = useRef<HTMLButtonElement>(null)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const recordsRoute = useMatch('/records')
+  const settingsRoute = useMatch('/settings')
+  const settingsOpen = settingsRoute !== null
   const [runtime, setRuntime] = useState<WorkoutRuntimeContract | null>(null)
   const runtimeRef = useRef<WorkoutRuntimeContract | null>(null)
   const runtimeOpeningRef = useRef<Promise<WorkoutRuntimeContract> | null>(null)
@@ -138,9 +149,23 @@ export function App({
   const [restoreExclusive, setRestoreExclusive] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
-  const [destination, setDestination] = useState<AppDestination>({
-    kind: 'timer',
-  })
+  const [destination, setDestination] = useState<AppDestination>(() => ({
+    kind: recordsRoute ? 'records' : 'timer',
+  }))
+
+  useEffect(() => {
+    if (restoreExclusiveRef.current || settingsOpen) {
+      return
+    }
+
+    setDestination((current) => {
+      if (recordsRoute) {
+        return current.kind === 'timer' ? { kind: 'records' } : current
+      }
+
+      return current.kind === 'timer' ? current : { kind: 'timer' }
+    })
+  }, [recordsRoute, settingsOpen])
 
   useEffect(() => {
     themeController.start()
@@ -233,6 +258,21 @@ export function App({
     workoutPreferences.restSoundEnabled,
   ])
 
+  const subscribeRuntime = useCallback(
+    (listener: () => void) =>
+      runtime ? runtime.subscribe(() => listener()) : () => undefined,
+    [runtime],
+  )
+  const getRuntimeSnapshot = useCallback(
+    () => runtime?.getState() ?? null,
+    [runtime],
+  )
+  const runtimeState = useSyncExternalStore(
+    subscribeRuntime,
+    getRuntimeSnapshot,
+    getRuntimeSnapshot,
+  )
+
   const runDataMutation = useCallback(
     <T,>(mutation: () => Promise<T>): Promise<T> => {
       if (restoreExclusiveRef.current) {
@@ -303,8 +343,8 @@ export function App({
       return
     }
 
-    setSettingsOpen(false)
     setDestination({ kind: next })
+    navigate(`/${next}`)
   }
 
   const closeSettings = () => {
@@ -312,31 +352,36 @@ export function App({
       return
     }
 
-    setSettingsOpen(false)
+    const openedInApp =
+      typeof location.state === 'object' &&
+      location.state !== null &&
+      'settingsBackground' in location.state &&
+      location.state.settingsBackground === true
+
+    if (openedInApp) {
+      navigate(-1)
+    } else {
+      navigate('/timer', { replace: true })
+    }
     settingsButtonRef.current?.focus()
   }
 
   const activePrimaryDestination: AppPrimaryDestination =
     destination.kind === 'timer' ? 'timer' : 'records'
+  const workoutActive =
+    runtimeState !== null &&
+    runtimeState.status !== 'idle' &&
+    runtimeState.status !== 'completed'
+  const activeWorkoutStatus = workoutActive
+    ? runtimeState.status === 'paused'
+      ? 'paused'
+      : 'active'
+    : undefined
+  const timerVisible = !settingsOpen && destination.kind === 'timer'
 
-  let content
-  if (settingsOpen) {
-    content = (
-      <SettingsSurface
-        backup={backup}
-        importBackup={coordinatedImportBackup}
-        onBack={closeSettings}
-        onConfirmationPreferenceChange={setConfirmationRequired}
-        onRestoreCompleted={reloadApplication}
-        onRestoreMutationStarting={beginRestoreMutation}
-        onRestoreRecoveryRequired={reloadApplication}
-        onWorkoutSettingsChange={setWorkoutPreferences}
-        restore={restore}
-        themePreferenceController={themeController}
-      />
-    )
-  } else if (destination.kind === 'records') {
-    content = (
+  let destinationContent
+  if (destination.kind === 'records') {
+    destinationContent = (
       <RecordsDestination
         calendarReferenceTimestampMs={now()}
         {...(destination.representation !== undefined
@@ -355,7 +400,7 @@ export function App({
       />
     )
   } else if (destination.kind === 'saved-session') {
-    content = (
+    destinationContent = (
       <SavedSessionSurface
         deleteConfirmationRequired={
           savedSessionDeleteConfirmationRequired ?? confirmationRequired
@@ -382,7 +427,7 @@ export function App({
       />
     )
   } else if (runtime) {
-    content = (
+    destinationContent = (
       <WorkoutTimer
         discardConfirmationRequired={confirmationRequired}
         now={now}
@@ -392,7 +437,7 @@ export function App({
       />
     )
   } else {
-    content = (
+    destinationContent = (
       <section
         aria-labelledby="timer-loading-title"
         className="timer-surface timer-surface--loading"
@@ -419,19 +464,41 @@ export function App({
     )
   }
 
+  const settingsContent = settingsOpen ? (
+    <SettingsSurface
+      backup={backup}
+      importBackup={coordinatedImportBackup}
+      onBack={closeSettings}
+      onConfirmationPreferenceChange={setConfirmationRequired}
+      onRestoreCompleted={reloadApplication}
+      onRestoreMutationStarting={beginRestoreMutation}
+      onRestoreRecoveryRequired={reloadApplication}
+      onWorkoutSettingsChange={setWorkoutPreferences}
+      restore={restore}
+      themePreferenceController={themeController}
+    />
+  ) : null
+
   return (
     <AppShell
       activeDestination={activePrimaryDestination}
+      {...(!timerVisible && activeWorkoutStatus ? { activeWorkoutStatus } : {})}
       interactionDisabled={restoreExclusive}
       onNavigate={navigatePrimary}
       onOpenSettings={() => {
-        if (!restoreExclusiveRef.current) {
-          setSettingsOpen(true)
+        if (!restoreExclusiveRef.current && !settingsOpen) {
+          navigate('/settings', { state: { settingsBackground: true } })
         }
       }}
       settingsButtonRef={settingsButtonRef}
     >
-      {content}
+      <div
+        hidden={settingsOpen}
+        style={{ display: settingsOpen ? 'none' : 'contents' }}
+      >
+        {destinationContent}
+      </div>
+      {settingsContent}
     </AppShell>
   )
 }
