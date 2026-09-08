@@ -1,8 +1,6 @@
 import type { WorkoutSessionTiming, WorkoutState } from './workoutState'
 import { getRestTiming } from './workoutTiming'
 
-export type CurrentSessionSetLogAction = 'delete-set'
-
 export type CurrentSessionRestInterval =
   | Readonly<{
       status: 'finalized'
@@ -22,7 +20,7 @@ export type CurrentSessionSetLogRow = Readonly<{
   setNumber: number
   completionElapsedMs: number
   restInterval: CurrentSessionRestInterval
-  overflowActions: readonly CurrentSessionSetLogAction[]
+  undoCompletionAvailable: boolean
 }>
 
 function getCurrentSession(state: WorkoutState): WorkoutSessionTiming | null {
@@ -79,20 +77,16 @@ function getRestInterval(
   }
 }
 
-function getOverflowActions(
+function canUndoCompletion(
   state: WorkoutState,
   setId: string,
   mostRecentSetId: string | null,
-): readonly CurrentSessionSetLogAction[] {
-  if (
-    state.status === 'finishing' ||
-    state.status === 'completed' ||
-    setId !== mostRecentSetId
-  ) {
-    return []
-  }
-
-  return ['delete-set']
+) {
+  return (
+    state.status !== 'finishing' &&
+    state.status !== 'completed' &&
+    setId === mostRecentSetId
+  )
 }
 
 export function getCurrentSessionLogRows(
@@ -118,7 +112,11 @@ export function getCurrentSessionLogRows(
       setNumber: set.setNumber,
       completionElapsedMs: set.activeElapsedAtCompletionMs,
       restInterval: getRestInterval(state, nowMs, set.id, set.restIntervalMs),
-      overflowActions: getOverflowActions(state, set.id, mostRecentSetId),
+      undoCompletionAvailable: canUndoCompletion(
+        state,
+        set.id,
+        mostRecentSetId,
+      ),
     })
   }
 

@@ -399,7 +399,7 @@ export function App({
   } else if (runtime) {
     destinationContent = (
       <WorkoutTimer
-        discardConfirmationRequired={confirmationRequired}
+        lowRiskConfirmationRequired={confirmationRequired}
         now={now}
         runtime={runtime}
         {...(createId ? { createId } : {})}

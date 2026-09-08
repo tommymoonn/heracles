@@ -80,31 +80,33 @@ describe('CurrentSessionRegion', () => {
     expect(screen.getByText('00:00')).toBeInTheDocument()
   })
 
-  it('can expose the shared overflow request through a native keyboard-focusable button when a safe owner is provided', () => {
+  it('exposes one direct undo control for only the newest set', () => {
     const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
-    const onActionRequested = vi.fn()
+    const onUndoRequested = vi.fn()
 
     render(
-      <CurrentSessionRegion
-        onActionRequested={onActionRequested}
-        rows={rows}
-      />,
+      <CurrentSessionRegion onUndoRequested={onUndoRequested} rows={rows} />,
     )
 
-    const overflow = screen.getByRole('button', { name: 'Set 2 actions' })
-    overflow.focus()
-    expect(overflow).toHaveFocus()
+    const undo = screen.getByRole('button', {
+      name: 'Undo Set 2 completion',
+    })
+    expect(undo).toHaveAttribute('title', 'Undo Set 2 completion')
+    expect(
+      screen.queryByRole('button', { name: 'Undo Set 1 completion' }),
+    ).toBeNull()
 
-    fireEvent.click(overflow)
-    expect(onActionRequested).toHaveBeenCalledWith('set-two', 'delete-set')
-    expect(screen.queryByRole('button', { name: 'Set 1 actions' })).toBeNull()
+    fireEvent.click(undo)
+
+    expect(onUndoRequested).toHaveBeenCalledWith('set-two')
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('does not expose a destructive overflow affordance without its later safe action owner', () => {
+  it('does not expose undo without its safe action owner', () => {
     const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
 
     render(<CurrentSessionRegion rows={rows} />)
 
-    expect(screen.queryByRole('button', { name: /actions/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /undo set/i })).toBeNull()
   })
 })

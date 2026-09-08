@@ -136,6 +136,7 @@ describe('SettingsSurface', () => {
     expect(
       screen.getByLabelText('Confirm lower-risk destructive actions'),
     ).toBeChecked()
+    expect(screen.getByText(/Undo latest set completion/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Backup' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
     expect(

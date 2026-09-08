@@ -42,7 +42,7 @@ describe('current-session set log', () => {
           elapsedMs: 500,
           paused: false,
         },
-        overflowActions: ['delete-set'],
+        undoCompletionAvailable: true,
       },
       {
         setId: 'set-zeta',
@@ -52,7 +52,7 @@ describe('current-session set log', () => {
           status: 'finalized',
           durationMs: 3_000,
         },
-        overflowActions: [],
+        undoCompletionAvailable: false,
       },
     ])
   })
@@ -90,7 +90,7 @@ describe('current-session set log', () => {
         elapsedMs: 600,
         paused: true,
       },
-      overflowActions: ['delete-set'],
+      undoCompletionAvailable: true,
     })
   })
 
@@ -106,7 +106,7 @@ describe('current-session set log', () => {
       status: 'finalized',
       durationMs: 1_250,
     })
-    expect(rows[0]?.overflowActions).toEqual([])
+    expect(rows[0]?.undoCompletionAvailable).toBe(false)
     expect(rows[1]?.restInterval).toEqual({
       status: 'finalized',
       durationMs: 3_000,

@@ -1,0 +1,286 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  initialWorkoutState,
+  transitionWorkout,
+  type WorkoutEvent,
+  type WorkoutState,
+} from '../model/workoutState'
+import {
+  WorkoutRuntime,
+  type WorkoutRuntimeController,
+} from '../runtime/workoutRuntime'
+import { WorkoutTimer } from './WorkoutTimer'
+
+function buildOneSetState(restTargetMs = 10_000): WorkoutState {
+  let state: WorkoutState = transitionWorkout(initialWorkoutState, {
+    type: 'workoutStarted',
+    atMs: 1_000,
+    sessionId: 'session-correction',
+  })
+  state = transitionWorkout(state, {
+    type: 'setCompleted',
+    atMs: 2_000,
+    setId: 'set-one',
+    restTargetMs,
+  })
+  return state
+}
+
+function buildTwoSetState(firstRestTargetMs = 10_000): WorkoutState {
+  return transitionWorkout(buildOneSetState(firstRestTargetMs), {
+    type: 'setCompleted',
+    atMs: 5_000,
+    setId: 'set-two',
+    restTargetMs: 10_000,
+  })
+}
+
+function createController(
+  initialState: WorkoutState,
+  options: Readonly<{ failUndo?: boolean }> = {},
+): WorkoutRuntimeController & { dispatch: ReturnType<typeof vi.fn> } {
+  let state = initialState
+  const dispatch = vi.fn(async (event: WorkoutEvent) => {
+    if (options.failUndo && event.type === 'setCompletionUndone') {
+      throw new Error('fixture undo persistence failure')
+    }
+
+    state = transitionWorkout(state, event)
+    return state
+  })
+
+  return {
+    getState: () => state,
+    dispatch,
+    dispose: vi.fn(async () => undefined),
+  }
+}
+
+function requestLatestSetUndo(setNumber: number) {
+  const trigger = screen.getByRole('button', {
+    name: `Undo Set ${setNumber} completion`,
+  })
+  fireEvent.click(trigger)
+  return trigger
+}
+
+describe('WorkoutTimer latest-set correction', () => {
+  it('requires lower-risk confirmation by default, and Cancel preserves exact state and restores row-action focus', () => {
+    const initial = buildTwoSetState()
+    const controller = createController(initial)
+    const runtime = new WorkoutRuntime(controller, { now: () => 8_000 })
+
+    render(<WorkoutTimer now={() => 8_000} runtime={runtime} />)
+    requestLatestSetUndo(2)
+
+    const heading = screen.getByRole('heading', {
+      name: 'Undo set completion?',
+    })
+    expect(heading).toHaveFocus()
+    expect(runtime.getState()).toBe(initial)
+    expect(controller.dispatch).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(runtime.getState()).toBe(initial)
+    expect(screen.getByText('Set 2')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Undo Set 2 completion' }),
+    ).toHaveFocus()
+  })
+
+  it('confirms with the stable latest-set ID and restores the previous live rest owner', async () => {
+    const controller = createController(buildTwoSetState())
+    const runtime = new WorkoutRuntime(controller, { now: () => 8_000 })
+
+    render(<WorkoutTimer now={() => 8_000} runtime={runtime} />)
+    requestLatestSetUndo(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo completion' }))
+
+    await waitFor(() =>
+      expect(controller.dispatch).toHaveBeenCalledWith({
+        type: 'setCompletionUndone',
+        setId: 'set-two',
+        atMs: 8_000,
+      }),
+    )
+
+    const region = screen.getByRole('complementary', {
+      name: 'Current session',
+    })
+    expect(within(region).queryByText('Set 2')).toBeNull()
+    expect(within(region).getByText('Set 1')).toBeInTheDocument()
+    expect(within(region).getByText('Live interval')).toBeInTheDocument()
+    expect(within(region).getByText('00:06')).toBeInTheDocument()
+    expect(runtime.getState().status).toBe('resting')
+  })
+
+  it('skips the intermediate confirmation when lower-risk confirmations are disabled', async () => {
+    const controller = createController(buildTwoSetState())
+    const runtime = new WorkoutRuntime(controller, { now: () => 8_000 })
+
+    render(
+      <WorkoutTimer
+        lowRiskConfirmationRequired={false}
+        now={() => 8_000}
+        runtime={runtime}
+      />,
+    )
+    requestLatestSetUndo(2)
+
+    expect(
+      screen.queryByRole('heading', { name: 'Undo set completion?' }),
+    ).toBeNull()
+    await waitFor(() =>
+      expect(controller.dispatch).toHaveBeenCalledWith({
+        type: 'setCompletionUndone',
+        setId: 'set-two',
+        atMs: 8_000,
+      }),
+    )
+    expect(runtime.getState().status).toBe('resting')
+  })
+
+  it('undoing Set 1 returns to active Set 1 with a zero-set Current Session', async () => {
+    const controller = createController(buildOneSetState())
+    const runtime = new WorkoutRuntime(controller, { now: () => 4_000 })
+
+    render(
+      <WorkoutTimer
+        lowRiskConfirmationRequired={false}
+        now={() => 4_000}
+        runtime={runtime}
+      />,
+    )
+    requestLatestSetUndo(1)
+
+    await screen.findByRole('button', { name: 'Complete set' })
+    expect(runtime.getState().status).toBe('active-set')
+    const region = screen.getByRole('complementary', {
+      name: 'Current session',
+    })
+    expect(within(region).getByText('No sets yet')).toBeInTheDocument()
+    expect(within(region).queryByText('Set 1')).toBeNull()
+  })
+
+  it('restores overtime presentation when the previous set is already beyond its target', async () => {
+    const controller = createController(buildTwoSetState(5_000))
+    const runtime = new WorkoutRuntime(controller, { now: () => 8_000 })
+
+    render(
+      <WorkoutTimer
+        lowRiskConfirmationRequired={false}
+        now={() => 8_000}
+        runtime={runtime}
+      />,
+    )
+    requestLatestSetUndo(2)
+
+    await screen.findByRole('heading', { name: '-00:01' })
+    expect(runtime.getState().status).toBe('resting-overtime')
+    const region = screen.getByRole('complementary', {
+      name: 'Current session',
+    })
+    expect(within(region).getByText('00:06')).toBeInTheDocument()
+  })
+
+  it('keeps a paused workout paused while restoring the previous live rest interval', async () => {
+    const paused = transitionWorkout(buildTwoSetState(), {
+      type: 'workoutPaused',
+      atMs: 6_000,
+    })
+    const controller = createController(paused)
+    const runtime = new WorkoutRuntime(controller, { now: () => 12_000 })
+
+    render(
+      <WorkoutTimer
+        lowRiskConfirmationRequired={false}
+        now={() => 12_000}
+        runtime={runtime}
+      />,
+    )
+    requestLatestSetUndo(2)
+
+    await waitFor(() => expect(runtime.getState().status).toBe('paused'))
+    expect(screen.getByRole('heading', { name: 'Paused' })).toBeInTheDocument()
+    const region = screen.getByRole('complementary', {
+      name: 'Current session',
+    })
+    expect(within(region).queryByText('Set 2')).toBeNull()
+    expect(within(region).getByText('Set 1')).toBeInTheDocument()
+    expect(within(region).getByText('00:04')).toBeInTheDocument()
+  })
+
+  it('keeps failed undo visible and exposes an actionable error while confirmation remains retryable', async () => {
+    const initial = buildTwoSetState()
+    const controller = createController(initial, { failUndo: true })
+    const runtime = new WorkoutRuntime(controller, { now: () => 8_000 })
+
+    render(<WorkoutTimer now={() => 8_000} runtime={runtime} />)
+    requestLatestSetUndo(2)
+    const confirm = screen.getByRole('button', { name: 'Undo completion' })
+    fireEvent.click(confirm)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to undo set completion. Your set is still in the log. Try again.',
+    )
+    expect(runtime.getState()).toBe(initial)
+    expect(
+      screen.getByRole('heading', { name: 'Undo set completion?' }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(confirm).not.toBeDisabled())
+  })
+
+  it('keeps mobile Set Log open after correction and shows direct-failure errors in that surface', async () => {
+    const controller = createController(buildTwoSetState(), { failUndo: true })
+    const runtime = new WorkoutRuntime(controller, { now: () => 8_000 })
+
+    render(
+      <WorkoutTimer
+        lowRiskConfirmationRequired={false}
+        now={() => 8_000}
+        runtime={runtime}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
+    requestLatestSetUndo(2)
+
+    const setLog = screen.getByRole('region', { name: 'Set log' })
+    expect(within(setLog).getByText('Set 2')).toBeInTheDocument()
+    expect(await within(setLog).findByRole('alert')).toHaveTextContent(
+      'Unable to undo set completion. Your set is still in the log. Try again.',
+    )
+  })
+
+  it('returns to mobile Set Log after confirmation, reflects successful correction, and restores Cancel focus to the row action', async () => {
+    const controller = createController(buildTwoSetState())
+    const runtime = new WorkoutRuntime(controller, { now: () => 8_000 })
+
+    render(<WorkoutTimer now={() => 8_000} runtime={runtime} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
+    requestLatestSetUndo(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.getByRole('region', { name: 'Set log' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Undo Set 2 completion' }),
+    ).toHaveFocus()
+
+    requestLatestSetUndo(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo completion' }))
+
+    const setLog = await screen.findByRole('region', { name: 'Set log' })
+    expect(within(setLog).queryByText('Set 2')).toBeNull()
+    expect(within(setLog).getByText('Set 1')).toBeInTheDocument()
+    expect(within(setLog).getByText('Live interval')).toBeInTheDocument()
+    expect(within(setLog).getByText('00:06')).toBeInTheDocument()
+  })
+})

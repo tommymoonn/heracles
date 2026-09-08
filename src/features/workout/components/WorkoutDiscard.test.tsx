@@ -198,7 +198,7 @@ describe('WorkoutTimer safe discard', () => {
 
     render(
       <WorkoutTimer
-        discardConfirmationRequired={false}
+        lowRiskConfirmationRequired={false}
         now={() => 5_000}
         runtime={runtime}
       />,

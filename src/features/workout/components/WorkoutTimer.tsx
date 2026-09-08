@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 
-import { Button } from '../../../shared/ui'
+import { BlockingConfirmation, Button } from '../../../shared/ui'
 import { formatDuration } from '../../../shared/lib/duration'
 import { createStableId } from '../../../shared/lib/stableId'
 import {
@@ -37,7 +37,12 @@ export type WorkoutTimerProps = Readonly<{
   createId?: () => string
   now?: () => number
   restTargetMs?: number
-  discardConfirmationRequired?: boolean
+  lowRiskConfirmationRequired?: boolean
+}>
+
+type SetCorrectionRequest = Readonly<{
+  setId: string
+  setNumber: number
 }>
 
 function getSessionSetCount(state: WorkoutState) {
@@ -81,7 +86,7 @@ export function WorkoutTimer({
   createId = createStableId,
   now = Date.now,
   restTargetMs = DEFAULT_REST_TARGET_MS,
-  discardConfirmationRequired = true,
+  lowRiskConfirmationRequired = true,
 }: WorkoutTimerProps) {
   const mountedRef = useRef(true)
   const pendingRef = useRef(false)
@@ -106,7 +111,10 @@ export function WorkoutTimer({
   const [error, setError] = useState<string | null>(null)
   const [surface, setSurface] = useState<'timer' | 'set-log'>('timer')
   const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false)
+  const [setCorrectionConfirmation, setSetCorrectionConfirmation] =
+    useState<SetCorrectionRequest | null>(null)
   const setLogTriggerRef = useRef<HTMLButtonElement>(null)
+  const setUndoTriggerRef = useRef<HTMLButtonElement>(null)
   const workoutActionsTriggerRef = useRef<HTMLButtonElement>(null)
   const liveHeadingRef = useRef<HTMLHeadingElement>(null)
   const completeNextSetRef = useRef<HTMLButtonElement>(null)
@@ -115,6 +123,7 @@ export function WorkoutTimer({
   const restoreFinishFocusRef = useRef(false)
   const restoreIdleFocusRef = useRef(false)
   const restoreDiscardTriggerFocusRef = useRef(false)
+  const restoreSetUndoTriggerFocusRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -157,10 +166,12 @@ export function WorkoutTimer({
           }
           setRenderNowMs(now())
         }
+        return nextState
       } catch {
         if (mountedRef.current) {
           setError(failureMessage)
         }
+        return null
       } finally {
         pendingRef.current = false
         if (mountedRef.current) {
@@ -205,6 +216,15 @@ export function WorkoutTimer({
     restoreDiscardTriggerFocusRef.current = false
     workoutActionsTriggerRef.current?.focus()
   }, [discardConfirmationOpen])
+
+  useEffect(() => {
+    if (setCorrectionConfirmation || !restoreSetUndoTriggerFocusRef.current) {
+      return
+    }
+
+    restoreSetUndoTriggerFocusRef.current = false
+    setUndoTriggerRef.current?.focus()
+  }, [setCorrectionConfirmation])
 
   const elapsed = formatDuration(getActiveDurationMs(state, renderNowMs))
   const restTiming = getRestTiming(state, renderNowMs)
@@ -251,13 +271,64 @@ export function WorkoutTimer({
   }
 
   const requestDiscardWorkout = () => {
-    if (discardConfirmationRequired) {
+    if (lowRiskConfirmationRequired) {
       setError(null)
       setDiscardConfirmationOpen(true)
       return
     }
 
     void discardWorkout()
+  }
+
+  const undoLatestSet = async (request: SetCorrectionRequest) => {
+    const atMs = now()
+    const nextState = await dispatch(
+      {
+        type: 'setCompletionUndone',
+        setId: request.setId,
+        atMs,
+      },
+      'Unable to undo set completion. Your set is still in the log. Try again.',
+    )
+
+    if (!nextState || !mountedRef.current) {
+      return
+    }
+
+    const setStillExists = getCurrentSessionLogRows(nextState, atMs).some(
+      (row) => row.setId === request.setId,
+    )
+    if (setStillExists) {
+      setError(
+        'Unable to undo set completion. Your set is still in the log. Try again.',
+      )
+      return
+    }
+
+    setSetCorrectionConfirmation(null)
+  }
+
+  const requestSetUndo = (setId: string) => {
+    const row = currentSessionRows.find(
+      (candidate) =>
+        candidate.setId === setId && candidate.undoCompletionAvailable,
+    )
+    if (!row) {
+      return
+    }
+
+    const request: SetCorrectionRequest = {
+      setId: row.setId,
+      setNumber: row.setNumber,
+    }
+
+    if (lowRiskConfirmationRequired) {
+      setError(null)
+      setSetCorrectionConfirmation(request)
+      return
+    }
+
+    void undoLatestSet(request)
   }
 
   const workoutActions = (
@@ -280,18 +351,53 @@ export function WorkoutTimer({
     </button>
   ) : null
 
-  if (surface === 'set-log' && hasWorkout) {
-    return <MobileSetLog onClose={closeSetLog} rows={currentSessionRows} />
-  }
-
   const renderWorkspace = (timerSurface: ReactNode) => (
     <div
       className={`workout-workspace${hasWorkout ? ' workout-workspace--with-session' : ''}`}
     >
       {timerSurface}
-      {hasWorkout ? <CurrentSessionRegion rows={currentSessionRows} /> : null}
+      {hasWorkout ? (
+        <CurrentSessionRegion
+          onUndoRequested={requestSetUndo}
+          undoDisabled={pending}
+          undoTriggerRef={setUndoTriggerRef}
+          rows={currentSessionRows}
+        />
+      ) : null}
     </div>
   )
+
+  if (setCorrectionConfirmation) {
+    return (
+      <BlockingConfirmation
+        confirmLabel="Undo completion"
+        description={`This removes Set ${setCorrectionConfirmation.setNumber} and restores the workout to the state before it was completed.`}
+        error={error}
+        onCancel={() => {
+          restoreSetUndoTriggerFocusRef.current = true
+          setError(null)
+          setSetCorrectionConfirmation(null)
+        }}
+        onConfirm={() => void undoLatestSet(setCorrectionConfirmation)}
+        pending={pending}
+        pendingConfirmLabel="Undoing…"
+        title="Undo set completion?"
+      />
+    )
+  }
+
+  if (surface === 'set-log' && hasWorkout) {
+    return (
+      <MobileSetLog
+        error={error}
+        onUndoRequested={requestSetUndo}
+        undoDisabled={pending}
+        undoTriggerRef={setUndoTriggerRef}
+        onClose={closeSetLog}
+        rows={currentSessionRows}
+      />
+    )
+  }
 
   if (discardConfirmationOpen) {
     return (

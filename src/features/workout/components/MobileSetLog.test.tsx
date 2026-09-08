@@ -60,36 +60,46 @@ describe('MobileSetLog', () => {
     expect(screen.queryByRole('list')).toBeNull()
   })
 
-  it('uses one close path for the close control and Back to workout action', () => {
+  it('uses one top-level Back affordance as the only return owner', () => {
     const onClose = vi.fn()
     const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
 
     render(<MobileSetLog onClose={onClose} rows={rows} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close set log' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back to workout' }))
+    const back = screen.getByRole('button', { name: 'Back' })
+    expect(back).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Close set log' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Back to workout' })).toBeNull()
 
-    expect(onClose).toHaveBeenCalledTimes(2)
+    fireEvent.click(back)
+
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps rare row actions behind a native keyboard-focusable overflow target when a safe owner is supplied', () => {
+  it('exposes one direct undo control for only the newest set', () => {
     const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
-    const onActionRequested = vi.fn()
+    const onUndoRequested = vi.fn()
 
     render(
       <MobileSetLog
-        onActionRequested={onActionRequested}
         onClose={() => undefined}
+        onUndoRequested={onUndoRequested}
         rows={rows}
       />,
     )
 
-    const overflow = screen.getByRole('button', { name: 'Set 2 actions' })
-    overflow.focus()
-    expect(overflow).toHaveFocus()
+    const undo = screen.getByRole('button', {
+      name: 'Undo Set 2 completion',
+    })
+    expect(undo).toHaveAttribute('title', 'Undo Set 2 completion')
+    expect(undo).toHaveClass('ui-icon-button')
+    expect(
+      screen.queryByRole('button', { name: 'Undo Set 1 completion' }),
+    ).toBeNull()
 
-    fireEvent.click(overflow)
-    expect(onActionRequested).toHaveBeenCalledWith('set-two', 'delete-set')
-    expect(screen.queryByRole('button', { name: 'Set 1 actions' })).toBeNull()
+    fireEvent.click(undo)
+
+    expect(onUndoRequested).toHaveBeenCalledWith('set-two')
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 })

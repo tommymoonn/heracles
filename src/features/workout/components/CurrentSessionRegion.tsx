@@ -1,26 +1,26 @@
-import { IconButton } from '../../../shared/ui'
-import type {
-  CurrentSessionSetLogAction,
-  CurrentSessionSetLogRow,
-} from '../model/currentSessionLog'
+import type { Ref } from 'react'
+
+import type { CurrentSessionSetLogRow } from '../model/currentSessionLog'
 import {
   formatSetLogDuration,
   getSetLogIntervalPresentation,
 } from './currentSessionPresentation'
+import { SetLogUndoButton } from './SetLogUndoButton'
 
 import './CurrentSessionRegion.css'
 
 export type CurrentSessionRegionProps = Readonly<{
   rows: readonly CurrentSessionSetLogRow[]
-  onActionRequested?: (
-    setId: string,
-    action: CurrentSessionSetLogAction,
-  ) => void
+  undoTriggerRef?: Ref<HTMLButtonElement>
+  undoDisabled?: boolean
+  onUndoRequested?: (setId: string) => void
 }>
 
 export function CurrentSessionRegion({
   rows,
-  onActionRequested,
+  undoTriggerRef,
+  undoDisabled = false,
+  onUndoRequested,
 }: CurrentSessionRegionProps) {
   return (
     <aside
@@ -43,9 +43,8 @@ export function CurrentSessionRegion({
         <ol className="current-session-region__list">
           {rows.map((row) => {
             const interval = getSetLogIntervalPresentation(row)
-            const canRequestDelete =
-              onActionRequested !== undefined &&
-              row.overflowActions.includes('delete-set')
+            const canRequestUndo =
+              onUndoRequested !== undefined && row.undoCompletionAvailable
 
             return (
               <li className="current-session-row" key={row.setId}>
@@ -67,14 +66,15 @@ export function CurrentSessionRegion({
                   </strong>
                 </div>
 
-                {canRequestDelete ? (
-                  <IconButton
-                    className="current-session-row__overflow"
-                    label={`Set ${row.setNumber} actions`}
-                    onClick={() => onActionRequested(row.setId, 'delete-set')}
-                  >
-                    ⋯
-                  </IconButton>
+                {canRequestUndo ? (
+                  <SetLogUndoButton
+                    className="current-session-row__undo"
+                    disabled={undoDisabled}
+                    onUndoRequested={onUndoRequested}
+                    setId={row.setId}
+                    setNumber={row.setNumber}
+                    triggerRef={undoTriggerRef}
+                  />
                 ) : null}
               </li>
             )

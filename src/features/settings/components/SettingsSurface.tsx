@@ -362,8 +362,9 @@ export function SettingsSurface({
                 className="settings-surface__description"
                 id="low-risk-confirmation-description"
               >
-                Applies to Discard workout and Delete saved session. Restore
-                backup always asks for confirmation.
+                Applies to Discard workout, Undo latest set completion, and
+                Delete saved session. Restore backup always asks for
+                confirmation.
               </span>
             </span>
             <input

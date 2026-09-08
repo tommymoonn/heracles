@@ -66,7 +66,7 @@ describe('mobile Set Log Timer surface', () => {
     expect(runtime.getState()).toBe(resting)
     expect(controller.dispatch).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to workout' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 
     expect(
       screen.getByRole('button', { name: 'Complete next set' }),
@@ -84,9 +84,9 @@ describe('mobile Set Log Timer surface', () => {
     render(<WorkoutTimer now={() => 2_500} runtime={runtime} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
-    expect(screen.getByRole('button', { name: 'Close set log' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close set log' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByRole('button', { name: 'Open set log' })).toHaveFocus()
   })
 
@@ -128,6 +128,6 @@ describe('mobile Set Log Timer surface', () => {
 
     expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
     expect(screen.getByText('No sets yet')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Close set log' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus()
   })
 })
