@@ -67,6 +67,84 @@ beforeEach(() => {
 })
 
 describe('full backup restore', () => {
+  it('waits for existing writers before opening replacement storage', async () => {
+    let release!: () => void
+    const drained = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const beforeMutation = vi.fn(() => drained)
+    const replaceAllWorkoutData = vi.fn(async () => {})
+    const openWorkoutStorage = vi.fn(async () => ({
+      replaceAllWorkoutData,
+      close: vi.fn(),
+    }))
+    const settingsStorage = new SettingsStorage(localStorage)
+    settingsStorage.save(localSettings)
+    const restoring = restoreBackup(backupDocument(), {
+      confirmRestore: () => true,
+      beforeMutation,
+      openWorkoutStorage,
+      settingsStorage,
+    })
+    await Promise.resolve()
+    expect(beforeMutation).toHaveBeenCalledOnce()
+    expect(openWorkoutStorage).not.toHaveBeenCalled()
+    expect(settingsStorage.load()).toEqual(localSettings)
+    release()
+    await expect(restoring).resolves.toEqual({ sessionCount: 0 })
+    expect(replaceAllWorkoutData).toHaveBeenCalledOnce()
+  })
+
+  it('does not stop writers for invalid or cancelled restores', async () => {
+    const beforeMutation = vi.fn()
+    const dependencies = { beforeMutation, confirmRestore: () => false }
+    await expect(restoreBackup('invalid', dependencies)).rejects.toThrow()
+    await expect(
+      restoreBackup(backupDocument(), dependencies),
+    ).resolves.toBeNull()
+    await expect(
+      restoreBackupFromNativeFileInput({
+        ...dependencies,
+        selectFile: async () => null,
+      }),
+    ).resolves.toBeNull()
+    expect(beforeMutation).not.toHaveBeenCalled()
+  })
+
+  it('does not replace data if stopping existing writers fails', async () => {
+    const openWorkoutStorage = vi.fn()
+    await expect(
+      restoreBackup(backupDocument(), {
+        confirmRestore: () => true,
+        beforeMutation: async () => {
+          throw new Error('drain failed')
+        },
+        openWorkoutStorage,
+      }),
+    ).rejects.toThrow('drain failed')
+    expect(openWorkoutStorage).not.toHaveBeenCalled()
+  })
+
+  it('closes storage if capturing the settings rollback snapshot fails', async () => {
+    const close = vi.fn()
+    const replaceAllWorkoutData = vi.fn()
+    await expect(
+      restoreBackup(backupDocument(), {
+        confirmRestore: () => true,
+        openWorkoutStorage: async () => ({ close, replaceAllWorkoutData }),
+        settingsStorage: {
+          captureRollbackSnapshot: () => {
+            throw new Error('snapshot failed')
+          },
+          replace: vi.fn(),
+          restoreRollbackSnapshot: vi.fn(),
+        },
+      }),
+    ).rejects.toThrow('snapshot failed')
+    expect(close).toHaveBeenCalledOnce()
+    expect(replaceAllWorkoutData).not.toHaveBeenCalled()
+  })
+
   it('validates the complete backup before confirmation or mutable storage access', async () => {
     const confirmRestore = vi.fn()
     const openWorkoutStorage = vi.fn()

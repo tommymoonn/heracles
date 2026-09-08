@@ -16,7 +16,9 @@ function SupportedAppRoute({ appProps }: { appProps: AppProps }) {
 
 export function AppRouter(appProps: AppProps) {
   return (
-    <HashRouter>
+    <HashRouter
+      future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+    >
       <SupportedAppRoute appProps={appProps} />
     </HashRouter>
   )

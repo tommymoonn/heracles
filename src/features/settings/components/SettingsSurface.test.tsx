@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
+import type { BackupRestoreMutationLifecycle } from '../../data/backupRestore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -39,6 +41,82 @@ beforeEach(() => {
 })
 
 describe('SettingsSurface', () => {
+  it('locks all settings during confirmed replacement under Strict Mode', async () => {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const onRestoreMutationStarting = vi.fn(() => pending)
+    const onRestoreCompleted = vi.fn()
+    render(
+      <StrictMode>
+        <SettingsSurface
+          onBack={vi.fn()}
+          onRestoreMutationStarting={onRestoreMutationStarting}
+          onRestoreCompleted={onRestoreCompleted}
+          restore={async (lifecycle) => {
+            await lifecycle?.beforeMutation?.()
+            return { sessionCount: 1 }
+          }}
+          themePreferenceController={controller()}
+        />
+      </StrictMode>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    expect(onRestoreMutationStarting).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByLabelText('Dark')).toBeDisabled()
+    expect(screen.getByLabelText('Rest sound')).toBeDisabled()
+    expect(onRestoreCompleted).not.toHaveBeenCalled()
+    await act(async () => {
+      release()
+      await pending
+    })
+    expect(onRestoreCompleted).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+  })
+
+  it('rejects a pending file selection after its Settings surface has unmounted', async () => {
+    let release!: () => void
+    const selection = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const replace = vi.fn()
+    const onRestoreMutationStarting = vi.fn()
+    const onRestoreCompleted = vi.fn()
+    const onRestoreRecoveryRequired = vi.fn()
+    const restore = vi.fn(
+      async (lifecycle?: BackupRestoreMutationLifecycle) => {
+        await selection
+        await lifecycle?.beforeMutation?.()
+        replace()
+        return { sessionCount: 1 }
+      },
+    )
+    const view = render(
+      <SettingsSurface
+        onBack={vi.fn()}
+        onRestoreMutationStarting={onRestoreMutationStarting}
+        onRestoreCompleted={onRestoreCompleted}
+        onRestoreRecoveryRequired={onRestoreRecoveryRequired}
+        restore={restore}
+        themePreferenceController={controller()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    view.unmount()
+    await act(async () => {
+      release()
+      await expect(restore.mock.results[0]?.value).rejects.toThrow(
+        'no longer active',
+      )
+    })
+    expect(replace).not.toHaveBeenCalled()
+    expect(onRestoreMutationStarting).not.toHaveBeenCalled()
+    expect(onRestoreCompleted).not.toHaveBeenCalled()
+    expect(onRestoreRecoveryRequired).not.toHaveBeenCalled()
+  })
+
   it('exposes the approved 0.1.0 settings scope and moves focus into the surface', () => {
     const themeController = controller('system')
     render(

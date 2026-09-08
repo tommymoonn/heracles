@@ -20,11 +20,16 @@ type RestoreSettingsStorage = Readonly<{
   restoreRollbackSnapshot: (snapshot: string | null) => void
 }>
 
-type BackupRestoreDependencies = Readonly<{
-  confirmRestore?: () => boolean | Promise<boolean>
-  openWorkoutStorage?: () => Promise<RestoreWorkoutStorage>
-  settingsStorage?: RestoreSettingsStorage
+export type BackupRestoreMutationLifecycle = Readonly<{
+  beforeMutation?: () => void | Promise<void>
 }>
+
+type BackupRestoreDependencies = BackupRestoreMutationLifecycle &
+  Readonly<{
+    confirmRestore?: () => boolean | Promise<boolean>
+    openWorkoutStorage?: () => Promise<RestoreWorkoutStorage>
+    settingsStorage?: RestoreSettingsStorage
+  }>
 
 type NativeBackupRestoreDependencies = BackupRestoreDependencies &
   Readonly<{
@@ -66,13 +71,15 @@ export async function restoreBackup(
     return null
   }
 
+  await dependencies.beforeMutation?.()
+
   const openWorkoutStorage =
     dependencies.openWorkoutStorage ?? (() => WorkoutStorage.open())
   const settingsStorage = dependencies.settingsStorage ?? new SettingsStorage()
   const workoutStorage = await openWorkoutStorage()
-  const settingsSnapshot = settingsStorage.captureRollbackSnapshot()
 
   try {
+    const settingsSnapshot = settingsStorage.captureRollbackSnapshot()
     settingsStorage.replace(backup.settings)
 
     try {
