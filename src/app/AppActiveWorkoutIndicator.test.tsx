@@ -1,0 +1,283 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  initialWorkoutState,
+  transitionWorkout,
+  type WorkoutEvent,
+  type WorkoutState,
+} from '../features/workout/model/workoutState'
+import { WorkoutRuntime } from '../features/workout/runtime/workoutRuntime'
+import { AppRouter as App } from './router'
+
+const STARTED_AT_MS = new Date('2026-09-08T03:00:00Z').getTime()
+
+function startedWorkout() {
+  return transitionWorkout(initialWorkoutState, {
+    type: 'workoutStarted',
+    atMs: STARTED_AT_MS,
+    sessionId: 'indicator-session',
+  })
+}
+
+async function renderApp(initialState = startedWorkout(), route = '/records') {
+  window.history.replaceState(null, '', `#${route}`)
+  let state: WorkoutState = initialState
+  const controllerDispatch = vi.fn(async (event: WorkoutEvent) => {
+    state = transitionWorkout(state, event)
+    return state
+  })
+  const runtime = new WorkoutRuntime(
+    {
+      getState: () => state,
+      dispatch: controllerDispatch,
+      dispose: vi.fn(async () => undefined),
+    },
+    { restSoundEnabled: false },
+  )
+  const activeListeners = new Set<(state: WorkoutState) => void>()
+  const subscribe = runtime.subscribe.bind(runtime)
+  vi.spyOn(runtime, 'subscribe').mockImplementation((listener) => {
+    activeListeners.add(listener)
+    const unsubscribe = subscribe(listener)
+    return () => {
+      activeListeners.delete(listener)
+      unsubscribe()
+    }
+  })
+  const runtimeFactory = vi.fn(async () => runtime)
+  let view!: ReturnType<typeof render>
+  await act(async () => {
+    view = render(
+      <App
+        recordsLoader={async () => []}
+        restSoundEnabled={false}
+        runtimeFactory={runtimeFactory}
+      />,
+    )
+  })
+  return {
+    ...view,
+    activeListeners,
+    controllerDispatch,
+    runtime,
+    runtimeFactory,
+  }
+}
+
+function indicator() {
+  return screen.getByRole('button', { name: /Workout .+return to Timer/ })
+}
+
+async function advanceTime(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+
+describe('App active-workout indicator', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(STARTED_AT_MS)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}`,
+    )
+  })
+
+  it.each([
+    [1_938_000, '32:18'],
+    [3_723_000, '01:02:03'],
+  ])(
+    'shows active duration after %i ms outside Timer',
+    async (elapsedMs, formatted) => {
+      vi.setSystemTime(STARTED_AT_MS + elapsedMs)
+      await renderApp()
+
+      expect(indicator()).toHaveTextContent(`Workout active · ${formatted}`)
+      expect(indicator()).toHaveAccessibleName(
+        `Workout active · ${formatted}, return to Timer`,
+      )
+      const sidebar = screen.getByRole('complementary', { name: 'Application' })
+      expect(
+        within(sidebar).queryByRole('button', {
+          name: /Pause workout|Resume workout/,
+        }),
+      ).toBeNull()
+    },
+  )
+
+  it('advances elapsed without dispatching transitions or reopening the runtime', async () => {
+    vi.setSystemTime(STARTED_AT_MS + 58_000)
+    const { activeListeners, controllerDispatch, runtime, runtimeFactory } =
+      await renderApp()
+    const initialState = runtime.getState()
+    expect(indicator()).toHaveTextContent('Workout active · 00:58')
+
+    await advanceTime(3_000)
+
+    expect(indicator()).toHaveTextContent('Workout active · 01:01')
+    expect(runtime.getState()).toBe(initialState)
+    expect(controllerDispatch).not.toHaveBeenCalled()
+    expect(runtimeFactory).toHaveBeenCalledTimes(1)
+    expect(activeListeners.size).toBe(1)
+  })
+
+  it('freezes paused duration and resumes without counting the pause', async () => {
+    vi.setSystemTime(STARTED_AT_MS + 65_000)
+    const { runtime } = await renderApp()
+
+    await act(async () => {
+      await runtime.dispatch({ type: 'workoutPaused', atMs: Date.now() })
+    })
+    expect(indicator()).toHaveTextContent('Workout paused · 01:05')
+    expect(vi.getTimerCount()).toBe(0)
+
+    await advanceTime(30_000)
+    expect(indicator()).toHaveTextContent('Workout paused · 01:05')
+
+    await act(async () => {
+      await runtime.dispatch({ type: 'workoutResumed', atMs: Date.now() })
+    })
+    expect(indicator()).toHaveTextContent('Workout active · 01:05')
+    await advanceTime(2_000)
+    expect(indicator()).toHaveTextContent('Workout active · 01:07')
+  })
+
+  it('includes rest and overtime in active duration while away from Timer', async () => {
+    const resting = transitionWorkout(startedWorkout(), {
+      type: 'setCompleted',
+      atMs: STARTED_AT_MS + 10_000,
+      setId: 'set-1',
+      restTargetMs: 2_000,
+    })
+    vi.setSystemTime(STARTED_AT_MS + 10_000)
+    const { runtime } = await renderApp(resting)
+    expect(indicator()).toHaveTextContent('Workout active · 00:10')
+
+    await advanceTime(3_000)
+
+    expect(runtime.getState().status).toBe('resting-overtime')
+    expect(indicator()).toHaveTextContent('Workout active · 00:13')
+  })
+
+  it('returns to Timer and releases the indicator subscription and tick', async () => {
+    vi.setSystemTime(STARTED_AT_MS + 12_000)
+    const { activeListeners, runtimeFactory, unmount } = await renderApp()
+    const indicatorListeners = [...activeListeners]
+    expect(activeListeners.size).toBe(1)
+    expect(vi.getTimerCount()).toBe(1)
+    screen.getByRole('main').scrollTop = 300
+
+    await act(async () => {
+      fireEvent.click(indicator())
+    })
+
+    expect(
+      screen.getByRole('button', { name: 'Complete set' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /return to Timer/ })).toBeNull()
+    expect(screen.getByRole('main').scrollTop).toBe(0)
+    for (const listener of indicatorListeners) {
+      expect(activeListeners.has(listener)).toBe(false)
+    }
+    expect(activeListeners.size).toBe(1)
+    expect(vi.getTimerCount()).toBe(1)
+
+    await advanceTime(3_000)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    })
+    expect(indicator()).toHaveTextContent('Workout active · 00:15')
+    expect(activeListeners.size).toBe(1)
+    expect(vi.getTimerCount()).toBe(1)
+    expect(runtimeFactory).toHaveBeenCalledTimes(1)
+
+    unmount()
+    expect(activeListeners.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('shows frozen duration in Settings when opened from a paused Timer', async () => {
+    const paused = transitionWorkout(startedWorkout(), {
+      type: 'workoutPaused',
+      atMs: STARTED_AT_MS + 42_000,
+    })
+    vi.setSystemTime(STARTED_AT_MS + 90_000)
+    await renderApp(paused, '/timer')
+    expect(screen.queryByRole('button', { name: /return to Timer/ })).toBeNull()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    })
+    expect(
+      screen.getByRole('heading', { name: 'Settings' }),
+    ).toBeInTheDocument()
+    expect(indicator()).toHaveTextContent('Workout paused · 00:42')
+    await advanceTime(5_000)
+    expect(indicator()).toHaveTextContent('Workout paused · 00:42')
+
+    await act(async () => {
+      fireEvent.click(indicator())
+    })
+    expect(
+      screen.getByRole('button', { name: 'Resume workout' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /return to Timer/ })).toBeNull()
+  })
+
+  it('stops ticking when the workout finishes and removes the indicator when saved', async () => {
+    vi.setSystemTime(STARTED_AT_MS + 17_000)
+    const { runtime } = await renderApp()
+    await act(async () => {
+      await runtime.dispatch({ type: 'finishRequested', atMs: Date.now() })
+    })
+    expect(indicator()).toHaveTextContent('00:17')
+    expect(vi.getTimerCount()).toBe(0)
+    await advanceTime(3_000)
+    expect(indicator()).toHaveTextContent('00:17')
+
+    await act(async () => {
+      await runtime.dispatch({ type: 'sessionSaved' })
+    })
+    expect(screen.queryByRole('button', { name: /return to Timer/ })).toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('keeps idle Records free of display ticks and starts the indicator on a runtime transition', async () => {
+    const { runtime } = await renderApp(initialWorkoutState)
+    expect(screen.queryByRole('button', { name: /return to Timer/ })).toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
+
+    await act(async () => {
+      await runtime.dispatch({
+        type: 'workoutStarted',
+        atMs: Date.now(),
+        sessionId: 'new-indicator-session',
+      })
+    })
+    expect(indicator()).toHaveTextContent('Workout active · 00:00')
+    await advanceTime(1_000)
+    expect(indicator()).toHaveTextContent('Workout active · 00:01')
+
+    await act(async () => {
+      await runtime.dispatch({ type: 'workoutDiscarded' })
+    })
+    expect(screen.queryByRole('button', { name: /return to Timer/ })).toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})

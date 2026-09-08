@@ -102,6 +102,11 @@
   line-height: 1.6;
 }
 
+.app-shell__active-workout-elapsed {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .app-shell__settings-button {
   display: flex;
   gap: var(--space-2);

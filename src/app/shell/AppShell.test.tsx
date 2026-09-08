@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import {
+  initialWorkoutState,
+  transitionWorkout,
+} from '../../features/workout/model/workoutState'
+import { WorkoutRuntime } from '../../features/workout/runtime/workoutRuntime'
 import { AppShell } from './AppShell'
 
 describe('AppShell', () => {
@@ -103,11 +108,24 @@ describe('AppShell', () => {
 
   it('exposes the desktop navigation hierarchy and an informational active-workout return action', () => {
     const onNavigate = vi.fn()
+    const paused = transitionWorkout(
+      transitionWorkout(initialWorkoutState, {
+        type: 'workoutStarted',
+        sessionId: 'shell-session',
+        atMs: 1_000,
+      }),
+      { type: 'workoutPaused', atMs: 61_000 },
+    )
+    const runtime = new WorkoutRuntime({
+      getState: () => paused,
+      dispatch: vi.fn(async () => paused),
+      dispose: vi.fn(async () => undefined),
+    })
 
     render(
       <AppShell
         activeDestination="records"
-        activeWorkoutStatus="paused"
+        activeWorkout={{ runtime, now: () => 120_000 }}
         onNavigate={onNavigate}
         onOpenSettings={vi.fn()}
       >
@@ -136,9 +154,9 @@ describe('AppShell', () => {
     ).toBeInTheDocument()
 
     const activeWorkout = within(applicationNavigation).getByRole('button', {
-      name: 'Workout paused, return to Timer',
+      name: 'Workout paused · 01:00, return to Timer',
     })
-    expect(activeWorkout).toHaveTextContent('Workout paused')
+    expect(activeWorkout).toHaveTextContent('Workout paused · 01:00')
     expect(
       within(activeWorkout).queryByRole('button', { name: /pause|resume/i }),
     ).toBeNull()

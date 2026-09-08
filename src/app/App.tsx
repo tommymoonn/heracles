@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 
 import {
@@ -258,21 +252,6 @@ export function App({
     workoutPreferences.restSoundEnabled,
   ])
 
-  const subscribeRuntime = useCallback(
-    (listener: () => void) =>
-      runtime ? runtime.subscribe(() => listener()) : () => undefined,
-    [runtime],
-  )
-  const getRuntimeSnapshot = useCallback(
-    () => runtime?.getState() ?? null,
-    [runtime],
-  )
-  const runtimeState = useSyncExternalStore(
-    subscribeRuntime,
-    getRuntimeSnapshot,
-    getRuntimeSnapshot,
-  )
-
   const runDataMutation = useCallback(
     <T,>(mutation: () => Promise<T>): Promise<T> => {
       if (restoreExclusiveRef.current) {
@@ -368,15 +347,6 @@ export function App({
 
   const activePrimaryDestination: AppPrimaryDestination =
     destination.kind === 'timer' ? 'timer' : 'records'
-  const workoutActive =
-    runtimeState !== null &&
-    runtimeState.status !== 'idle' &&
-    runtimeState.status !== 'completed'
-  const activeWorkoutStatus = workoutActive
-    ? runtimeState.status === 'paused'
-      ? 'paused'
-      : 'active'
-    : undefined
   const timerVisible = !settingsOpen && destination.kind === 'timer'
 
   let destinationContent
@@ -482,7 +452,7 @@ export function App({
   return (
     <AppShell
       activeDestination={activePrimaryDestination}
-      {...(!timerVisible && activeWorkoutStatus ? { activeWorkoutStatus } : {})}
+      {...(!timerVisible && runtime ? { activeWorkout: { runtime, now } } : {})}
       interactionDisabled={restoreExclusive}
       onNavigate={navigatePrimary}
       onOpenSettings={() => {

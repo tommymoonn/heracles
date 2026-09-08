@@ -1,14 +1,17 @@
 import { useRef, type ReactNode, type Ref } from 'react'
 
+import {
+  ActiveWorkoutIndicator,
+  type ActiveWorkoutIndicatorSource,
+} from './ActiveWorkoutIndicator'
 import './AppShell.css'
 
 export type AppPrimaryDestination = 'timer' | 'records'
-export type ActiveWorkoutStatus = 'active' | 'paused'
 
 export interface AppShellProps {
   children: ReactNode
   activeDestination: AppPrimaryDestination
-  activeWorkoutStatus?: ActiveWorkoutStatus
+  activeWorkout?: ActiveWorkoutIndicatorSource
   interactionDisabled?: boolean
   onNavigate: (destination: AppPrimaryDestination) => void
   onOpenSettings: () => void
@@ -18,7 +21,7 @@ export interface AppShellProps {
 export function AppShell({
   children,
   activeDestination,
-  activeWorkoutStatus,
+  activeWorkout,
   interactionDisabled = false,
   onNavigate,
   onOpenSettings,
@@ -61,22 +64,12 @@ export function AppShell({
               )
             })}
           </nav>
-          {activeWorkoutStatus ? (
-            <button
-              aria-label={`Workout ${activeWorkoutStatus}, return to Timer`}
-              className="app-shell__active-workout"
+          {activeWorkout ? (
+            <ActiveWorkoutIndicator
+              {...activeWorkout}
               disabled={interactionDisabled}
-              onClick={() => navigate('timer')}
-              type="button"
-            >
-              <span
-                aria-hidden="true"
-                className="app-shell__active-workout-dot"
-              >
-                ●
-              </span>
-              <span>Workout {activeWorkoutStatus}</span>
-            </button>
+              onReturnToTimer={() => navigate('timer')}
+            />
           ) : null}
           <button
             aria-label="Settings"
