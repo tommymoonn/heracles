@@ -8,6 +8,7 @@ import {
 } from 'react'
 
 import { Button, IconButton } from '../../../shared/ui'
+import { formatDuration } from '../../../shared/lib/duration'
 import { createStableId } from '../../../shared/lib/stableId'
 import {
   type LiveWorkoutState,
@@ -38,19 +39,6 @@ export type WorkoutTimerProps = Readonly<{
   restTargetMs?: number
   discardConfirmationRequired?: boolean
 }>
-
-function formatElapsed(ms: number) {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1_000))
-  const hours = Math.floor(totalSeconds / 3_600)
-  const minutes = Math.floor((totalSeconds % 3_600) / 60)
-  const seconds = totalSeconds % 60
-
-  if (hours > 0) {
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-  }
-
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-}
 
 function getSessionSetCount(state: WorkoutState) {
   switch (state.status) {
@@ -208,7 +196,7 @@ export function WorkoutTimer({
     workoutActionsTriggerRef.current?.focus()
   }, [discardConfirmationOpen])
 
-  const elapsed = formatElapsed(getActiveDurationMs(state, renderNowMs))
+  const elapsed = formatDuration(getActiveDurationMs(state, renderNowMs))
   const restTiming = getRestTiming(state, renderNowMs)
   const setCount = getSessionSetCount(state)
   const upcomingSetNumber = setCount + 1
@@ -369,9 +357,8 @@ export function WorkoutTimer({
         <div className="timer-surface__state">
           <h1 id="timer-paused-title">Paused</h1>
           {restTiming ? (
-            <p className="timer-surface__rest-frozen">
-              Rest interval {formatElapsed(restTiming.elapsedMs)} · Rest target{' '}
-              {formatElapsed(restTiming.targetMs)}
+            <p className="timer-rest-state__target">
+              Rest target {formatDuration(restTiming.targetMs)}
             </p>
           ) : null}
           <p className="timer-surface__elapsed">Workout {elapsed}</p>
@@ -465,7 +452,7 @@ export function WorkoutTimer({
     return (
       <FinishReview
         error={error}
-        formatDuration={formatElapsed}
+        formatDuration={formatDuration}
         onContinue={() => {
           restoreFinishFocusRef.current = true
           void dispatch({ type: 'finishCancelled', atMs: now() }).then(() => {
@@ -511,8 +498,8 @@ export function WorkoutTimer({
 
   const overtime = state.status === 'resting-overtime'
   const restDisplay = overtime
-    ? `-${formatElapsed(restTiming.overtimeMs)}`
-    : formatElapsed(Math.max(0, restTiming.remainingMs))
+    ? `-${formatDuration(restTiming.overtimeMs)}`
+    : formatDuration(Math.max(0, restTiming.remainingMs))
 
   return renderWorkspace(
     <section
@@ -545,7 +532,7 @@ export function WorkoutTimer({
           {restDisplay}
         </h1>
         <p className="timer-rest-state__target">
-          Rest target {formatElapsed(restTiming.targetMs)}
+          Rest target {formatDuration(restTiming.targetMs)}
         </p>
         <p className="timer-surface__elapsed">Workout {elapsed}</p>
       </div>

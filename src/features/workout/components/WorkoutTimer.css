@@ -49,7 +49,7 @@
 
 .timer-surface__state {
   display: grid;
-  align-content: end;
+  align-content: center;
   gap: var(--space-4);
 }
 
@@ -104,12 +104,8 @@
   align-content: center;
 }
 
-.timer-surface--idle .timer-surface__state,
 .timer-surface--loading {
   align-content: center;
-}
-
-.timer-surface--loading {
   grid-template-rows: minmax(0, 1fr) auto auto;
 }
 
@@ -153,14 +149,6 @@
     align-items: center;
     justify-content: center;
   }
-}
-
-.timer-surface__rest-frozen {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-weight-semibold);
 }
 
 .timer-rest-state {

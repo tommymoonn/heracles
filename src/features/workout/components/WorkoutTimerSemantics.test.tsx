@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -59,6 +59,10 @@ describe('WorkoutTimer settled semantics', () => {
     expect(screen.getByText(/^set 1$/i)).toBeInTheDocument()
     expect(screen.getAllByText(/set 1/i)).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Ready' })).toBeInTheDocument()
+    expect(screen.getByText('Workout 00:04')).toBeInTheDocument()
+    for (const name of ['Complete set', 'Pause workout', 'Finish workout']) {
+      expect(screen.getByRole('button', { name })).toBeEnabled()
+    }
   })
 
   it('derives paused active-set context from the previous live state', () => {
@@ -71,6 +75,8 @@ describe('WorkoutTimer settled semantics', () => {
 
     expect(screen.getByText(/^set 1$/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Paused' })).toBeInTheDocument()
+    expect(screen.getByText('Workout 00:04')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resume workout' })).toBeEnabled()
   })
 
   it('keeps rest ownership when paused instead of advancing the set context', () => {
@@ -83,15 +89,47 @@ describe('WorkoutTimer settled semantics', () => {
 
     expect(screen.getByText(/^rest · set 1$/i)).toBeInTheDocument()
     expect(screen.queryByText(/set 2/i)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Paused' })).toBeInTheDocument()
+    expect(screen.getByText('Rest target 00:30')).toBeInTheDocument()
+    expect(screen.getByText('Workout 00:06')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resume workout' })).toBeEnabled()
     expect(
-      screen.getByText(/rest interval 00:05 · rest target 00:30/i),
-    ).toBeInTheDocument()
+      within(screen.getByRole('region', { name: 'Paused' })).queryByText(
+        /rest interval/i,
+      ),
+    ).toBeNull()
   })
 
   it('uses explicit Rest target copy in the live rest state', () => {
     renderState(restingWorkout(), 7_000)
 
     expect(screen.getByText('Rest target 00:30')).toBeInTheDocument()
+    expect(screen.getAllByText(/^rest · set 1$/i)).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: '00:25' })).toBeInTheDocument()
+    expect(screen.getByText('Workout 00:06')).toBeInTheDocument()
+    for (const name of [
+      'Complete next set',
+      'Pause workout',
+      'Finish workout',
+      '−10s',
+      '+10s',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeEnabled()
+    }
+  })
+
+  it.each([
+    [0, '00:00'],
+    [999, '00:00'],
+    [59_999, '00:59'],
+    [60_000, '01:00'],
+    [3_599_999, '59:59'],
+    [3_600_000, '01:00:00'],
+    [3_661_999, '01:01:01'],
+  ])('preserves elapsed formatting at %i ms', (elapsedMs, expected) => {
+    renderState(startedWorkout(), 1_000 + elapsedMs)
+
+    expect(screen.getByText(`Workout ${expected}`)).toBeInTheDocument()
   })
 
   it.each([
@@ -132,6 +170,15 @@ describe('WorkoutTimer settled semantics', () => {
 
     expect(screen.getByText(/^rest · set 1$/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '-00:05' })).toBeInTheDocument()
+    expect(screen.getByText('Rest target 00:30')).toBeInTheDocument()
+    expect(screen.getByText('Workout 00:36')).toBeInTheDocument()
+    for (const name of [
+      'Complete next set',
+      'Pause workout',
+      'Finish workout',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeEnabled()
+    }
     expect(screen.queryByText(/^overtime$/i)).toBeNull()
     expect(screen.queryByText(/^resting$/i)).toBeNull()
   })

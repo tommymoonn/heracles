@@ -156,9 +156,8 @@ describe('WorkoutTimer rest loop', () => {
 
     expect(screen.getByRole('heading', { name: 'Paused' })).toBeInTheDocument()
     expect(alertService.stop).toHaveBeenCalled()
-    expect(
-      screen.getByText(/rest interval 00:35 · rest target 00:30/i),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Rest target 00:30')).toBeInTheDocument()
+    expect(screen.getByText('Workout 00:36')).toBeInTheDocument()
 
     nowMs = 97_000
     fireEvent.click(screen.getByRole('button', { name: 'Resume workout' }))
