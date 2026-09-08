@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { formatDuration } from '../../../shared/lib/duration'
 import { Button, SegmentedControl } from '../../../shared/ui'
 import type { RecordsSessionLoader } from '../recordsData'
 import { buildRecordsListItems } from '../model/recordsList'
 import { CalendarHeatmapSurface } from './CalendarHeatmapSurface'
+import { SessionSummaryRow } from './SessionSummaryRow'
 
 import './RecordsDestination.css'
 
@@ -185,42 +185,24 @@ export function RecordsDestination({
       loadState.status === 'loaded' &&
       rows.length > 0 ? (
         <ol className="records-list" aria-label="Completed sessions">
-          {rows.map((row) => {
-            const dateTime = formatDateTime(row.startedAtMs)
-            const setLabel = row.setCount === 1 ? 'set' : 'sets'
-
-            return (
-              <li className="records-list__item" key={row.id}>
-                <button
-                  className="records-list__row"
-                  onClick={() =>
-                    onOpenSession(row.id, { representation: 'list' })
+          {rows.map((row) => (
+            <li className="records-list__item" key={row.id}>
+              <SessionSummaryRow
+                formatDateTime={formatDateTime}
+                onOpen={(sessionId) =>
+                  onOpenSession(sessionId, { representation: 'list' })
+                }
+                ref={(node) => {
+                  if (node) {
+                    rowRefs.current.set(row.id, node)
+                  } else {
+                    rowRefs.current.delete(row.id)
                   }
-                  ref={(node) => {
-                    if (node) {
-                      rowRefs.current.set(row.id, node)
-                    } else {
-                      rowRefs.current.delete(row.id)
-                    }
-                  }}
-                  type="button"
-                >
-                  <span className="records-list__primary">
-                    <time dateTime={new Date(row.startedAtMs).toISOString()}>
-                      {dateTime}
-                    </time>
-                    <span className="records-list__meta">
-                      {formatDuration(row.workoutDurationMs)} workout ·{' '}
-                      {row.setCount} {setLabel}
-                    </span>
-                  </span>
-                  <span className="records-list__rest">
-                    {formatDuration(row.totalRestIntervalMs)} rest interval
-                  </span>
-                </button>
-              </li>
-            )
-          })}
+                }}
+                row={row}
+              />
+            </li>
+          ))}
         </ol>
       ) : null}
     </section>

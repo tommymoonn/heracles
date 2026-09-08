@@ -9,6 +9,7 @@ import {
   type CalendarActivityLevel,
 } from '../model/calendarActivity'
 import { buildRecordsListItems } from '../model/recordsList'
+import { SessionSummaryRow } from './SessionSummaryRow'
 
 import './CalendarHeatmapSurface.css'
 
@@ -352,9 +353,11 @@ export function CalendarHeatmapSurface({
           <ol className="calendar-selected-day__sessions">
             {selectedRows.map((row) => (
               <li key={row.id}>
-                <button
-                  className="calendar-selected-day__session"
-                  onClick={() => onOpenSession(row.id, selectedDay.dateKey)}
+                <SessionSummaryRow
+                  formatDateTime={formatDateTime}
+                  onOpen={(sessionId) =>
+                    onOpenSession(sessionId, selectedDay.dateKey)
+                  }
                   ref={(node) => {
                     if (node) {
                       sessionButtonRefs.current.set(row.id, node)
@@ -362,21 +365,8 @@ export function CalendarHeatmapSurface({
                       sessionButtonRefs.current.delete(row.id)
                     }
                   }}
-                  type="button"
-                >
-                  <span className="calendar-selected-day__session-primary">
-                    <time dateTime={new Date(row.startedAtMs).toISOString()}>
-                      {formatDateTime(row.startedAtMs)}
-                    </time>
-                    <span>
-                      {formatDuration(row.workoutDurationMs)} workout ·{' '}
-                      {row.setCount} {row.setCount === 1 ? 'set' : 'sets'}
-                    </span>
-                  </span>
-                  <span className="calendar-selected-day__session-rest">
-                    {formatDuration(row.totalRestIntervalMs)} rest interval
-                  </span>
-                </button>
+                  row={row}
+                />
               </li>
             ))}
           </ol>

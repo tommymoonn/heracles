@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { CompletedWorkoutState } from '../../workout'
@@ -127,6 +133,37 @@ describe('CalendarHeatmapSurface', () => {
     fireEvent.click(newestRow)
     expect(onOpenSession).toHaveBeenCalledWith('evening', '2026-09-03')
     expect(within(selectedDay).queryByText(/other-day/i)).toBeNull()
+  })
+
+  it('restores focus to the originating selected-day session without losing date context', async () => {
+    const onOpenSession = vi.fn()
+    const session = completedSession({
+      id: 'calendar-focus',
+      startedAtMs: localTimestamp(2026, 8, 3, 18),
+      workoutDurationMs: 35 * MINUTE_MS,
+    })
+
+    render(
+      <CalendarHeatmapSurface
+        formatDate={(dateKey) => dateKey}
+        formatDateTime={(timestamp) => `time-${timestamp}`}
+        initialSelectedDateKey="2026-09-03"
+        onOpenSession={onOpenSession}
+        referenceTimestampMs={localTimestamp(2026, 8, 4)}
+        restoreFocusSessionId="calendar-focus"
+        sessions={[session]}
+      />,
+    )
+
+    const selectedDay = screen.getByRole('region', { name: 'Selected day' })
+    expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
+      '2026-09-03',
+    )
+    const row = within(selectedDay).getByRole('button', { name: /workout/i })
+    await waitFor(() => expect(row).toHaveFocus())
+
+    fireEvent.click(row)
+    expect(onOpenSession).toHaveBeenCalledWith('calendar-focus', '2026-09-03')
   })
 
   it('gives mobile users an explicit large-target date path backed by the same activity day data', () => {

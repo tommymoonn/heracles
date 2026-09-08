@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { RecordsDestination } from './RecordsDestination'
@@ -134,6 +134,25 @@ describe('RecordsDestination', () => {
     expect(screen.getByRole('group', { name: 'Records representation' })).toBe(
       switcher,
     )
+  })
+
+  it('restores List focus to the stable originating session row', async () => {
+    const older = completedSession('older-focus', 1_000, 61_000)
+    const newer = completedSession('newer-focus', 100_000, 190_000)
+
+    render(
+      <RecordsDestination
+        formatDateTime={(timestamp) => `date-${timestamp}`}
+        initialRepresentation="list"
+        loadSessions={async () => [older, newer]}
+        onOpenSession={() => undefined}
+        restoreFocusSessionId="older-focus"
+      />,
+    )
+
+    const rows = await screen.findAllByRole('button', { name: /date-/ })
+    await waitFor(() => expect(rows[1]).toHaveFocus())
+    expect(rows[0]).not.toHaveFocus()
   })
 
   it('opens List session detail with List context', async () => {

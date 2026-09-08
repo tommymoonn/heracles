@@ -177,51 +177,6 @@
   border-top: 1px solid var(--color-line);
 }
 
-.calendar-selected-day__session {
-  display: grid;
-  width: 100%;
-  min-height: 68px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  align-items: center;
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  text-align: left;
-}
-
-.calendar-selected-day__session:hover {
-  background: var(--color-surface-hover);
-}
-
-.calendar-selected-day__session:active {
-  background: var(--color-surface-pressed);
-}
-
-.calendar-selected-day__session-primary {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
-}
-
-.calendar-selected-day__session-primary time,
-.calendar-selected-day__session-rest {
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-weight-semibold);
-}
-
-.calendar-selected-day__session-primary span {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.calendar-selected-day__session-rest {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
-}
-
 @media (max-width: 600px) {
   .calendar-heatmap__months {
     display: none;
@@ -255,9 +210,5 @@
 
   .calendar-mobile-day-picker input:hover {
     border-color: var(--color-text-muted);
-  }
-
-  .calendar-selected-day__session {
-    min-height: var(--mobile-target-min);
   }
 }
