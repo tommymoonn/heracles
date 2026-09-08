@@ -7,3 +7,9 @@ export {
   type SegmentedControlOption,
   type SegmentedControlProps,
 } from './SegmentedControl'
+
+export {
+  OverflowMenu,
+  type OverflowMenuItem,
+  type OverflowMenuProps,
+} from './OverflowMenu'

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { calculateActiveDurationMs } from '../../workout'
 import { formatDuration } from '../../../shared/lib/duration'
-import { Button, IconButton } from '../../../shared/ui'
+import { Button, IconButton, OverflowMenu } from '../../../shared/ui'
 import type { SavedSessionDeleter, SavedSessionLoader } from '../recordsData'
 
 import './SavedSessionSurface.css'
@@ -35,13 +35,11 @@ export function SavedSessionSurface({
 }: SavedSessionSurfaceProps) {
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' })
   const [loadAttempt, setLoadAttempt] = useState(0)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deletePending, setDeletePending] = useState(false)
   const [deleteError, setDeleteError] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const actionTriggerRef = useRef<HTMLButtonElement>(null)
-  const deleteMenuItemRef = useRef<HTMLButtonElement>(null)
   const confirmationTitleRef = useRef<HTMLHeadingElement>(null)
   const mountedRef = useRef(true)
 
@@ -72,10 +70,6 @@ export function SavedSessionSurface({
       active = false
     }
   }, [loadAttempt, loadSession, sessionId])
-
-  useEffect(() => {
-    if (menuOpen) deleteMenuItemRef.current?.focus()
-  }, [menuOpen])
 
   useEffect(() => {
     if (confirmingDelete) confirmationTitleRef.current?.focus()
@@ -184,49 +178,26 @@ export function SavedSessionSurface({
           ←
         </IconButton>
         {loadState.status === 'loaded' ? (
-          <div className="saved-session-actions">
-            <IconButton
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              disabled={deletePending}
-              label="More session actions"
-              onClick={() => setMenuOpen((open) => !open)}
-              ref={actionTriggerRef}
-            >
-              ⋯
-            </IconButton>
-            {menuOpen ? (
-              <div
-                aria-label="Saved session actions"
-                className="saved-session-actions__menu"
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.preventDefault()
-                    setMenuOpen(false)
-                    actionTriggerRef.current?.focus()
+          <OverflowMenu
+            className="saved-session-actions"
+            disabled={deletePending}
+            items={[
+              {
+                label: 'Delete session',
+                onSelect: () => {
+                  if (deleteConfirmationRequired) {
+                    setConfirmingDelete(true)
+                  } else {
+                    performDelete()
                   }
-                }}
-                role="menu"
-              >
-                <button
-                  className="saved-session-actions__delete"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    if (deleteConfirmationRequired) {
-                      setConfirmingDelete(true)
-                    } else {
-                      performDelete()
-                    }
-                  }}
-                  ref={deleteMenuItemRef}
-                  role="menuitem"
-                  type="button"
-                >
-                  Delete session
-                </button>
-              </div>
-            ) : null}
-          </div>
+                },
+                variant: 'destructive',
+              },
+            ]}
+            menuLabel="Saved session actions"
+            ref={actionTriggerRef}
+            triggerLabel="More session actions"
+          />
         ) : null}
       </header>
 

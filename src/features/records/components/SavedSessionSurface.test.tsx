@@ -137,9 +137,18 @@ describe('SavedSessionSurface', () => {
     const actionTrigger = screen.getByRole('button', {
       name: 'More session actions',
     })
+    expect(actionTrigger).toHaveAttribute('aria-haspopup', 'menu')
+    expect(actionTrigger).toHaveAttribute('aria-expanded', 'false')
 
     fireEvent.click(actionTrigger)
+    expect(actionTrigger).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('menuitem', { name: 'Delete session' }),
+    ).toHaveFocus()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    expect(
+      screen.queryByRole('menu', { name: 'Saved session actions' }),
+    ).toBeNull()
 
     expect(
       screen.getByRole('heading', { name: 'Delete saved session?' }),

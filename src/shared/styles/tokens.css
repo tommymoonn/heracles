@@ -39,6 +39,7 @@
   --color-signal-text: #201c16;
   --color-utility-text: #f4f0e3;
   --color-destructive: #8b3e2f;
+  --color-destructive-label: #7c3429;
   --color-destructive-hover: #7a3428;
   --color-destructive-pressed: #692b22;
   --color-destructive-text: #f4f0e3;
@@ -95,6 +96,7 @@
   --color-signal: #f0783a;
   --color-signal-text: #1b1712;
   --color-utility-text: #171812;
+  --color-destructive-label: #f8c2b6;
 
   /* Theme-scoped material and interaction states */
   --color-surface-hover: color-mix(

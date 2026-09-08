@@ -131,7 +131,10 @@ describe('WorkoutTimer safe discard', () => {
     const overflow = screen.getByRole('button', {
       name: 'More workout actions',
     })
+    expect(overflow).toHaveAttribute('aria-haspopup', 'menu')
+    expect(overflow).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(overflow)
+    expect(overflow).toHaveAttribute('aria-expanded', 'true')
     const menu = screen.getByRole('menu', { name: 'Workout actions' })
     expect(
       screen.getByRole('menuitem', { name: 'Discard workout' }),
@@ -162,7 +165,9 @@ describe('WorkoutTimer safe discard', () => {
     expect(controller.dispatch).toHaveBeenCalledWith({
       type: 'workoutDiscarded',
     })
-    expect(screen.getByRole('heading', { name: 'Ready' })).toHaveFocus()
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Ready' })).toHaveFocus()
+    })
   })
 
   it('replaces Finish review with confirmation instead of stacking blocking surfaces', () => {
