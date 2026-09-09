@@ -62,7 +62,8 @@ The correction tests cover the current explicit **Undo Set N completion**
 control and confirmation. Earlier plan references to a Delete set row menu
 refer to the same latest-completion correction flow.
 
-E2E runs separately from `npm run check`. Test sources and configuration are
+E2E runs separately from the fast `npm run check`, and is included in the
+broader `npm run verify` and the dedicated Chromium CI job. Test sources and configuration are
 included in `npm run typecheck`. To run one target or exercise repeatability:
 
 ```sh
@@ -73,3 +74,11 @@ npx playwright show-report
 
 Failure screenshots and traces are saved under `test-results/`; the HTML report
 is under `playwright-report/`. Both are ignored by Git and project packaging.
+
+Coverage includes Records return context and deletion, backup/import/restore,
+theme persistence, keyboard focus, main-content scrolling, and both themes.
+The layout review attaches screenshots at 390x844, 1440x700, 1440x900 and
+1920x1080. Accessibility tests attach axe results for WCAG A/AA checks; these
+automated checks supplement, but do not replace, rendered and assistive-technology review.
+The accessibility audit allows browser time to advance because axe schedules
+browser tasks. Timing-specific workflow tests retain the controlled clock.

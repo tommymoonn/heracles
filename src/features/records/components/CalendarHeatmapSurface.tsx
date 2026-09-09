@@ -132,6 +132,13 @@ export function CalendarHeatmapSurface({
   const selectedRows = buildRecordsListItems(selectedDay.sessions)
   const firstWeekday = weekdayFromKey(model.startDateKey)
   const weekCount = Math.ceil((firstWeekday + model.days.length) / 7)
+  const calendarRows = Array.from({ length: 7 }, (_, weekday) =>
+    model.days.flatMap((day, index) =>
+      weekdayFromKey(day.dateKey) === weekday
+        ? [{ day, column: Math.floor((firstWeekday + index) / 7) + 1 }]
+        : [],
+    ),
+  )
 
   const monthMarkers = useMemo(() => {
     const markers: Array<Readonly<{ label: string; column: number }>> = []
@@ -275,43 +282,51 @@ export function CalendarHeatmapSurface({
               gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))`,
             }}
           >
-            {model.days.map((day, index) => {
-              const row = weekdayFromKey(day.dateKey) + 1
-              const column = Math.floor((firstWeekday + index) / 7) + 1
-              const formattedDate = formatDate(day.dateKey)
-              const selected = selectedDateKey === day.dateKey
+            {calendarRows.map((days, rowIndex) => (
+              <div
+                aria-rowindex={rowIndex + 1}
+                className="calendar-heatmap__row"
+                key={rowIndex}
+                role="row"
+              >
+                {days.map(({ day, column }) => {
+                  const formattedDate = formatDate(day.dateKey)
+                  const selected = selectedDateKey === day.dateKey
 
-              return (
-                <div
-                  aria-colindex={column}
-                  aria-rowindex={row}
-                  aria-selected={selected}
-                  className="calendar-heatmap__cell"
-                  key={day.dateKey}
-                  role="gridcell"
-                  style={{ gridColumn: column, gridRow: row }}
-                >
-                  <button
-                    aria-label={activityLabel(day, formattedDate)}
-                    aria-pressed={selected}
-                    className="calendar-heatmap__day"
-                    data-activity-level={day.level}
-                    onClick={() => selectDate(day.dateKey)}
-                    onFocus={() => setFocusedDateKey(day.dateKey)}
-                    onKeyDown={(event) => handleDayKeyDown(event, day.dateKey)}
-                    ref={(node) => {
-                      if (node) {
-                        dayButtonRefs.current.set(day.dateKey, node)
-                      } else {
-                        dayButtonRefs.current.delete(day.dateKey)
-                      }
-                    }}
-                    tabIndex={focusedDateKey === day.dateKey ? 0 : -1}
-                    type="button"
-                  />
-                </div>
-              )
-            })}
+                  return (
+                    <div
+                      aria-colindex={column}
+                      aria-selected={selected}
+                      className="calendar-heatmap__cell"
+                      key={day.dateKey}
+                      role="gridcell"
+                      style={{ gridColumn: column }}
+                    >
+                      <button
+                        aria-label={activityLabel(day, formattedDate)}
+                        aria-pressed={selected}
+                        className="calendar-heatmap__day"
+                        data-activity-level={day.level}
+                        onClick={() => selectDate(day.dateKey)}
+                        onFocus={() => setFocusedDateKey(day.dateKey)}
+                        onKeyDown={(event) =>
+                          handleDayKeyDown(event, day.dateKey)
+                        }
+                        ref={(node) => {
+                          if (node) {
+                            dayButtonRefs.current.set(day.dateKey, node)
+                          } else {
+                            dayButtonRefs.current.delete(day.dateKey)
+                          }
+                        }}
+                        tabIndex={focusedDateKey === day.dateKey ? 0 : -1}
+                        type="button"
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
           </div>
         </div>
 

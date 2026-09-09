@@ -114,7 +114,7 @@ describe('WorkoutTimer latest-set correction', () => {
       }),
     )
 
-    const region = screen.getByRole('complementary', {
+    const region = await screen.findByRole('complementary', {
       name: 'Current session',
     })
     expect(within(region).queryByText('Set 2')).toBeNull()

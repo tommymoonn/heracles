@@ -1,0 +1,129 @@
+import {
+  test,
+  expect,
+  startWorkout,
+  completeSet,
+  expectNoHorizontalOverflow,
+} from './fixtures'
+import { importFixture, selectFixtureDay } from './support/backupFixture'
+
+test('full application surfaces retain their footprint and main scrolling owns long content', async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  test.setTimeout(120_000)
+  await importFixture(page, 28, 30)
+  const viewports = isMobile
+    ? [{ width: 390, height: 844 }]
+    : [
+        { width: 1440, height: 900 },
+        { width: 1920, height: 1080 },
+        { width: 1440, height: 700 },
+      ]
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport)
+    for (const theme of ['Light', 'Dark'] as const) {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
+      await page.getByRole('radio', { name: theme, exact: true }).check()
+      await page.getByRole('button', { name: 'Back', exact: true }).click()
+      const main = page.getByRole('main')
+      const footprint = await main.boundingBox()
+      async function capture(surface: string) {
+        await expectNoHorizontalOverflow(page)
+        expect(await main.boundingBox()).toEqual(footprint)
+        await testInfo.attach(
+          `${viewport.width}x${viewport.height}-${theme}-${surface}`,
+          {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          },
+        )
+      }
+      async function mainScrolls(surface: string) {
+        const nav = page.getByRole('button', { name: 'Records', exact: true })
+        const navBefore = await nav.boundingBox()
+        await main.evaluate((node) => {
+          node.scrollTop = node.scrollHeight
+        })
+        expect(
+          await main.evaluate((node) => node.scrollTop),
+          `${surface} main scroll`,
+        ).toBeGreaterThan(0)
+        expect(await nav.boundingBox()).toEqual(navBefore)
+        await expect(nav).toBeInViewport()
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollHeight <= innerHeight,
+          ),
+        ).toBe(true)
+        const nested = await main.evaluate((node) =>
+          Array.from(node.querySelectorAll('*'))
+            .filter((element) => {
+              const style = getComputedStyle(element)
+              return (
+                /^(auto|scroll)$/.test(style.overflowY) &&
+                element.scrollHeight > element.clientHeight
+              )
+            })
+            .map((element) => element.tagName),
+        )
+        expect(
+          nested,
+          `${surface} has no nested vertical scroll owner`,
+        ).toEqual([])
+        await capture(`${surface}-scrolled`)
+        await main.evaluate((node) => {
+          node.scrollTop = 0
+        })
+      }
+      await capture('idle')
+      await startWorkout(page)
+      await capture('active')
+      await completeSet(page, 1)
+      await capture('rest')
+      await page
+        .getByRole('button', { name: 'Pause workout', exact: true })
+        .click()
+      await capture('paused')
+      await page
+        .getByRole('button', { name: 'Resume workout', exact: true })
+        .click()
+      await page
+        .getByRole('button', { name: 'Finish workout', exact: true })
+        .click()
+      await capture('finish')
+      const finishBounds = await page
+        .getByRole('region', { name: 'Finish workout', exact: true })
+        .boundingBox()
+      await page
+        .getByRole('button', { name: 'Save session', exact: true })
+        .click()
+      await expect(page.getByRole('status')).toContainText('Session saved')
+      expect(await page.getByRole('status').boundingBox()).toEqual(finishBounds)
+      await capture('success')
+      await page.clock.fastForward(1_400)
+      await page.getByRole('button', { name: 'Records', exact: true }).click()
+      const day = await selectFixtureDay(page, isMobile)
+      await capture('calendar')
+      await mainScrolls('calendar')
+      await day.getByRole('button').first().click()
+      await expect(
+        page
+          .getByRole('list', { name: 'Saved set timings' })
+          .getByRole('listitem'),
+      ).toHaveCount(30)
+      await capture('saved-session')
+      await mainScrolls('saved-session')
+      await page.getByRole('button', { name: 'Back to Records' }).click()
+      await page.getByRole('radio', { name: 'List', exact: true }).check()
+      await capture('list')
+      await mainScrolls('list')
+      await page.getByRole('button', { name: 'Settings', exact: true }).click()
+      await capture('settings')
+      // Settings is naturally longer than these constrained content viewports.
+      if (viewport.height <= 844) await mainScrolls('settings')
+      await page.getByRole('button', { name: 'Back', exact: true }).click()
+      await page.getByRole('button', { name: 'Timer', exact: true }).click()
+    }
+  }
+})

@@ -131,17 +131,8 @@
 }
 
 .ui-button.settings-surface__restore-action {
-  border-color: var(--color-destructive);
-  color: var(--color-destructive);
-}
-
-.ui-button.settings-surface__restore-action:hover:not(:disabled) {
-  border-color: var(--color-destructive-hover);
-}
-
-.ui-button.settings-surface__restore-action:active:not(:disabled) {
-  border-color: var(--color-destructive-pressed);
-  color: var(--color-destructive-pressed);
+  border-color: var(--color-destructive-label);
+  color: var(--color-destructive-label);
 }
 
 .settings-surface__data-status {

@@ -69,6 +69,12 @@
   aspect-ratio: 1;
 }
 
+.calendar-heatmap__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
 .calendar-heatmap__day {
   display: block;
   width: 100%;

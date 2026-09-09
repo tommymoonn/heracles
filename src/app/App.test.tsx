@@ -270,7 +270,9 @@ describe('App', () => {
     ).toHaveAttribute('data-session-id', 'session-42')
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to Records' }))
-    expect(await screen.findByRole('button', { name: /workout/ })).toHaveFocus()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /workout/ })).toHaveFocus(),
+    )
   })
 
   it('restores Records focus by stable session id rather than newest-first row index', async () => {

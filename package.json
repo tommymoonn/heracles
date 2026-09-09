@@ -23,7 +23,7 @@
     "test:e2e:ui": "playwright test --ui",
     "check": "npm run fmt && npm run lint && npm run typecheck && npm run test && npm run test:scripts",
     "check:summary": "npm run --silent fmt && npm run --silent lint && npm run --silent typecheck && npm run --silent test:summary && npm run --silent test:scripts",
-    "verify": "npm run check && npm run build",
+    "verify": "npm run check && npm run build && npm run test:e2e",
     "version:check": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check-release.ps1",
     "version:set": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/set-version.ps1",
     "release:check": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/check-release.ps1",
@@ -45,6 +45,7 @@
     "react-router-dom": "6.30.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.63.0",
     "@testing-library/dom": "10.4.1",

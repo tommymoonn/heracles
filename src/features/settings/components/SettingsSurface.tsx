@@ -315,7 +315,9 @@ export function SettingsSurface({
                 className="settings-surface__description"
                 id="repeat-rest-alert-description"
               >
-                Repeat the sound while the overtime alert remains active.
+                {settings.restSoundEnabled
+                  ? 'Repeat the sound while the overtime alert remains active.'
+                  : 'Turn on Rest sound to enable repeating alerts.'}
               </span>
             </span>
             <input

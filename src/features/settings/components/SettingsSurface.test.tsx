@@ -216,6 +216,9 @@ describe('SettingsSurface', () => {
     fireEvent.click(restSound)
 
     expect(repeatRestAlert).toBeDisabled()
+    expect(repeatRestAlert).toHaveAccessibleDescription(
+      'Turn on Rest sound to enable repeating alerts.',
+    )
     expect(repeatRestAlert).toBeChecked()
     expect(themeController.setWorkoutPreferences).toHaveBeenCalledOnce()
     expect(themeController.setWorkoutPreferences).toHaveBeenLastCalledWith({

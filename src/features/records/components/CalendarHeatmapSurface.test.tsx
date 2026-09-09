@@ -79,11 +79,21 @@ describe('CalendarHeatmapSurface', () => {
     const lastCell = lastDay.closest('[role="gridcell"]')
 
     expect(firstCell).toHaveAttribute('aria-colindex', '1')
-    expect(firstCell).toHaveAttribute('aria-rowindex', '6')
+    expect(firstDay.closest('[role="row"]')).toHaveAttribute(
+      'aria-rowindex',
+      '6',
+    )
     expect(sundayCell).toHaveAttribute('aria-colindex', '2')
-    expect(sundayCell).toHaveAttribute('aria-rowindex', '1')
+    expect(firstSunday.closest('[role="row"]')).toHaveAttribute(
+      'aria-rowindex',
+      '1',
+    )
     expect(lastCell).toHaveAttribute('aria-colindex', '53')
-    expect(lastCell).toHaveAttribute('aria-rowindex', '6')
+    expect(lastDay.closest('[role="row"]')).toHaveAttribute(
+      'aria-rowindex',
+      '6',
+    )
+    expect(screen.getAllByRole('row')).toHaveLength(7)
   })
 
   it('selects a day and exposes only that day completed sessions newest-first', () => {
