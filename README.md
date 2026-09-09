@@ -82,3 +82,43 @@ The layout review attaches screenshots at 390x844, 1440x700, 1440x900 and
 automated checks supplement, but do not replace, rendered and assistive-technology review.
 The accessibility audit allows browser time to advance because axe schedules
 browser tasks. Timing-specific workflow tests retain the controlled clock.
+
+## GitHub Pages deployment
+
+CI builds production once and preserves `production-dist`. A separate Chromium
+smoke gate downloads that artifact and serves it at `/heracles/`, using the real
+production adapters. Run the same gate locally after building:
+
+```sh
+npm run build
+npm run test:e2e:production
+```
+
+Keep port 4174 free. This command tests existing `dist/` without rebuilding;
+`npm run verify` builds once and includes both browser suites. Production smoke
+reports are under `playwright-report/production/` and `test-results/production/`.
+The existing relative Vite asset base and hash routes support the project URL
+`https://tommymoonn.github.io/heracles/`, including reloads of hash routes.
+
+Only pushes to `main` can package and deploy Pages, after all frontend checks,
+the build, repository tooling, development E2E, and production smoke pass.
+Pages packaging downloads the same immutable, run-scoped production artifact;
+deployment does not install dependencies, rebuild, or rerun checks. Only the
+deploy job receives Pages write and OIDC permissions. Workflow cancellation
+supersedes older runs on the same ref; the Pages deployment group also serializes
+and cancels superseded deploy jobs. Pull requests run gates but cannot deploy.
+
+### Intentional cutover
+
+Do not switch the archived site during development. When intentionally merging
+the replacement deployment, a repository administrator must change **Settings →
+Pages → Build and deployment → Source** from branch publishing to **GitHub
+Actions**. Branch publishing must not remain enabled: it is a separate deployment
+path outside these quality gates. No workflow changes the repository setting
+automatically. Keep the `github-pages` environment restricted to `main`.
+
+After the authorized cutover, verify the successful CI run and its `github-pages`
+deployment URL. Smoke-test Timer, Records Calendar and List, Saved Session,
+Settings, mobile/desktop navigation, advancing sidebar elapsed time, and immediate
+latest-set correction on the live site. Local artifact tests do not establish
+live deployment acceptance. Release metadata and tagging belong to phase 0.1.0.57.
