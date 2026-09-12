@@ -9,7 +9,6 @@ const sessionRow = {
   startedAtMs: 1_000,
   workoutDurationMs: 90_000,
   setCount: 1,
-  totalPostSetIntervalMs: 30_000,
 } as const
 
 describe('SessionSummaryRow', () => {
@@ -25,13 +24,14 @@ describe('SessionSummaryRow', () => {
     )
 
     const row = screen.getByRole('button', {
-      name: 'Sep 4 · 12:00 01:30 workout · 1 set 00:30 rest interval',
+      name: 'Sep 4 · 12:00 01:30 workout · 1 set',
     })
 
     expect(row).toBeInTheDocument()
     fireEvent.click(row)
     expect(onOpen).toHaveBeenCalledOnce()
     expect(onOpen).toHaveBeenCalledWith('session-42')
+    expect(screen.queryByText(/rest interval/i)).toBeNull()
   })
 
   it('pluralizes set metadata and forwards focus ownership to the consumer', () => {

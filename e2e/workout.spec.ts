@@ -21,6 +21,18 @@ test('workout loop saves exactly one completed session and clears the active wor
   await expect(
     page.getByRole('heading', { name: '-00:05', exact: true }),
   ).toBeVisible()
+  const overtimeLog = await openSetLog(page, isMobile)
+  await expect(
+    overtimeLog.getByText('Rest target', { exact: true }),
+  ).toBeVisible()
+  await expect(overtimeLog.getByText('01:30', { exact: true })).toBeVisible()
+  await expect(
+    overtimeLog.getByText(/(?:rest|live|paused) interval/i),
+  ).toHaveCount(0)
+  await returnFromSetLog(page, isMobile)
+  await expect(
+    page.getByRole('heading', { name: '-00:05', exact: true }),
+  ).toBeVisible()
   await completeSet(page, 2)
   await page.clock.fastForward(5_000)
   await page
@@ -29,6 +41,7 @@ test('workout loop saves exactly one completed session and clears the active wor
   await expect(
     page.getByRole('heading', { name: 'Finish workout', exact: true }),
   ).toBeVisible()
+  await expect(page.getByText(/rest interval/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Save session', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('saved')
   await page.clock.fastForward(1_400)
@@ -40,6 +53,16 @@ test('workout loop saves exactly one completed session and clears the active wor
   const sessions = page.getByRole('list', { name: 'Completed sessions' })
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
   await expect(sessions).toContainText('2 sets')
+  await expect(sessions.getByText(/rest interval/i)).toHaveCount(0)
+  await sessions.getByRole('button').click()
+  await expect(
+    page.getByRole('heading', { name: 'Saved session', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('Rest target', { exact: true })).toHaveCount(2)
+  await expect(page.getByText(/rest interval/i)).toHaveCount(0)
+  await page
+    .getByRole('button', { name: 'Back to Records', exact: true })
+    .click()
   await page.reload()
   await page.getByRole('radio', { name: 'List', exact: true }).check()
   await expect(sessions.getByRole('listitem')).toHaveCount(1)

@@ -36,9 +36,6 @@ export const SessionSummaryRow = forwardRef<
           {setLabel}
         </span>
       </span>
-      <span className="session-summary-row__rest">
-        {formatDuration(row.totalPostSetIntervalMs)} rest interval
-      </span>
     </button>
   )
 })

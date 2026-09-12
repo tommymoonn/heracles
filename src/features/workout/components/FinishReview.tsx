@@ -65,10 +65,6 @@ export function FinishReview({
             <dt>Sets</dt>
             <dd>{summary.setCount}</dd>
           </div>
-          <div className="finish-review__summary-row">
-            <dt>Total rest interval</dt>
-            <dd>{formatDuration(summary.totalPostSetIntervalMs)}</dd>
-          </div>
         </dl>
 
         <div className="finish-review__actions">

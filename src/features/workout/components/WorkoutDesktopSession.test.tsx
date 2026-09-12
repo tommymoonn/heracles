@@ -68,7 +68,7 @@ describe('desktop current-session Timer workspace', () => {
     ).toBeInTheDocument()
   })
 
-  it('updates the current live interval in place from the same display clock as the Timer', () => {
+  it('keeps factual set-log fields stable while the live Timer advances', () => {
     vi.useFakeTimers()
     let nowMs = 2_500
     const runtime = new WorkoutRuntime(createController(buildRestingState()), {
@@ -80,15 +80,16 @@ describe('desktop current-session Timer workspace', () => {
     const region = screen.getByRole('complementary', {
       name: 'Current session',
     })
-    expect(within(region).getByText('Live interval')).toBeInTheDocument()
-    expect(within(region).getByText('00:00')).toBeInTheDocument()
+    expect(within(region).getByText('Rest target')).toBeInTheDocument()
+    expect(within(region).getByText('00:10')).toBeInTheDocument()
+    expect(within(region).queryByText(/interval/i)).toBeNull()
 
     nowMs = 3_500
     act(() => {
       vi.advanceTimersByTime(1_000)
     })
 
-    expect(within(region).getByText('00:01')).toBeInTheDocument()
+    expect(within(region).getByText('00:10')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Complete next set' }),
     ).toHaveClass('ui-button--primary')

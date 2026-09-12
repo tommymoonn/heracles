@@ -29,88 +29,65 @@ function buildTwoSetRestingState(): WorkoutState {
 }
 
 describe('current-session set log', () => {
-  it('orders newest-first and exposes stable identity, completion point, and interval semantics', () => {
-    const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
+  it('orders newest-first and exposes only stable identity, completion point, and rest target', () => {
+    const rows = getCurrentSessionLogRows(buildTwoSetRestingState())
 
     expect(rows).toEqual([
       {
         setId: 'set-alpha',
         setNumber: 2,
         completionElapsedMs: 4_000,
-        postSetInterval: {
-          status: 'live',
-          elapsedMs: 500,
-          paused: false,
-        },
+        restTargetMs: 2_000,
         undoCompletionAvailable: true,
       },
       {
         setId: 'set-zeta',
         setNumber: 1,
         completionElapsedMs: 1_000,
-        postSetInterval: {
-          status: 'finalized',
-          durationMs: 3_000,
-        },
+        restTargetMs: 1_000,
         undoCompletionAvailable: false,
       },
     ])
   })
 
-  it('updates only the live interval as time advances', () => {
+  it('does not change factual rows as live time advances', () => {
     const state = buildTwoSetRestingState()
-    const firstRead = getCurrentSessionLogRows(state, 5_500)
-    const secondRead = getCurrentSessionLogRows(state, 6_500)
+    const firstRead = getCurrentSessionLogRows(state)
+    const secondRead = getCurrentSessionLogRows(state)
 
-    expect(firstRead[0]?.postSetInterval).toEqual({
-      status: 'live',
-      elapsedMs: 500,
-      paused: false,
-    })
-    expect(secondRead[0]?.postSetInterval).toEqual({
-      status: 'live',
-      elapsedMs: 1_500,
-      paused: false,
-    })
-    expect(secondRead[1]).toEqual(firstRead[1])
+    expect(secondRead).toEqual(firstRead)
   })
 
-  it('freezes the live interval while paused without changing row identity', () => {
+  it('keeps the same factual fields while paused', () => {
     const paused = transitionWorkout(buildTwoSetRestingState(), {
       type: 'workoutPaused',
       atMs: 5_600,
     })
 
-    const rows = getCurrentSessionLogRows(paused, 50_000)
+    const rows = getCurrentSessionLogRows(paused)
 
     expect(rows[0]).toMatchObject({
       setId: 'set-alpha',
-      postSetInterval: {
-        status: 'live',
-        elapsedMs: 600,
-        paused: true,
-      },
+      completionElapsedMs: 4_000,
+      restTargetMs: 2_000,
       undoCompletionAvailable: true,
     })
   })
 
-  it('finalizes the current interval in the finishing snapshot', () => {
+  it('keeps post-set chronology out of the finishing snapshot read model', () => {
     const finishing = transitionWorkout(buildTwoSetRestingState(), {
       type: 'finishRequested',
       atMs: 6_250,
     })
 
-    const rows = getCurrentSessionLogRows(finishing, 99_000)
+    const rows = getCurrentSessionLogRows(finishing)
 
-    expect(rows[0]?.postSetInterval).toEqual({
-      status: 'finalized',
-      durationMs: 1_250,
-    })
+    expect(rows[0]).not.toHaveProperty('postSetInterval')
+    expect(rows[0]).not.toHaveProperty('postSetIntervalMs')
+    expect(rows[0]?.restTargetMs).toBe(2_000)
     expect(rows[0]?.undoCompletionAvailable).toBe(false)
-    expect(rows[1]?.postSetInterval).toEqual({
-      status: 'finalized',
-      durationMs: 3_000,
-    })
+    expect(rows[1]).not.toHaveProperty('postSetInterval')
+    expect(rows[1]).not.toHaveProperty('postSetIntervalMs')
   })
 
   it('does not expose completed history as the current-session log', () => {
@@ -120,8 +97,8 @@ describe('current-session set log', () => {
     })
     const completed = transitionWorkout(finishing, { type: 'sessionSaved' })
 
-    expect(getCurrentSessionLogRows(initialWorkoutState, 6_000)).toEqual([])
-    expect(getCurrentSessionLogRows(completed, 6_000)).toEqual([])
+    expect(getCurrentSessionLogRows(initialWorkoutState)).toEqual([])
+    expect(getCurrentSessionLogRows(completed)).toEqual([])
   })
 
   it('uses active-workout completion time rather than wall-clock span', () => {
@@ -145,14 +122,14 @@ describe('current-session set log', () => {
       restTargetMs: 1_000,
     })
 
-    expect(getCurrentSessionLogRows(state, 6_000)[0]).toMatchObject({
+    expect(getCurrentSessionLogRows(state)[0]).toMatchObject({
       setId: 'set-after-pause',
       completionElapsedMs: 2_000,
     })
   })
 
   it('keeps stable set IDs independent from newest-first visual ordering', () => {
-    const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
+    const rows = getCurrentSessionLogRows(buildTwoSetRestingState())
 
     expect(rows.map((row) => row.setId)).toEqual(['set-alpha', 'set-zeta'])
     expect(rows.map((row) => row.setNumber)).toEqual([2, 1])

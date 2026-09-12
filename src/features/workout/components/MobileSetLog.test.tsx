@@ -31,7 +31,7 @@ function buildTwoSetRestingState(): WorkoutState {
 
 describe('MobileSetLog', () => {
   it('renders the shared current-session rows as a stacked list rather than a table', () => {
-    const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
+    const rows = getCurrentSessionLogRows(buildTwoSetRestingState())
 
     render(<MobileSetLog onClose={() => undefined} rows={rows} />)
 
@@ -44,7 +44,9 @@ describe('MobileSetLog', () => {
     ).toEqual(['Set 2', 'Set 1'])
     expect(screen.getByText('Completed 00:04')).toBeInTheDocument()
     expect(screen.getByText('Completed 00:01')).toBeInTheDocument()
-    expect(screen.getByText('Live interval')).toBeInTheDocument()
+    expect(screen.getAllByText('Rest target')).toHaveLength(2)
+    expect(screen.getAllByText('00:10')).toHaveLength(2)
+    expect(screen.queryByText(/(?:rest|live|paused) interval/i)).toBeNull()
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.getByRole('list')).toBeInTheDocument()
   })
@@ -62,7 +64,7 @@ describe('MobileSetLog', () => {
 
   it('uses one top-level Back affordance as the only return owner', () => {
     const onClose = vi.fn()
-    const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
+    const rows = getCurrentSessionLogRows(buildTwoSetRestingState())
 
     render(<MobileSetLog onClose={onClose} rows={rows} />)
 
@@ -77,7 +79,7 @@ describe('MobileSetLog', () => {
   })
 
   it('exposes one direct undo control for only the newest set', () => {
-    const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
+    const rows = getCurrentSessionLogRows(buildTwoSetRestingState())
     const onUndoRequested = vi.fn()
 
     render(

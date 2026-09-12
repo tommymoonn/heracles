@@ -78,12 +78,8 @@ describe('RecordsDestination', () => {
     const rows = await screen.findAllByRole('button', { name: /date-/ })
 
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveAccessibleName(
-      'date-100000 01:30 workout · 2 sets 00:30 rest interval',
-    )
-    expect(rows[1]).toHaveAccessibleName(
-      'date-1000 01:00 workout · 2 sets 00:30 rest interval',
-    )
+    expect(rows[0]).toHaveAccessibleName('date-100000 01:30 workout · 2 sets')
+    expect(rows[1]).toHaveAccessibleName('date-1000 01:00 workout · 2 sets')
   })
 
   it('shows an explicit empty history state in List', async () => {

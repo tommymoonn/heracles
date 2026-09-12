@@ -90,7 +90,7 @@ describe('mobile Set Log Timer surface', () => {
     expect(screen.getByRole('button', { name: 'Open set log' })).toHaveFocus()
   })
 
-  it('keeps the live post-set interval updating while Set Log is open', () => {
+  it('keeps factual Set Log fields stable while the live Timer advances', () => {
     vi.useFakeTimers()
     let nowMs = 3_000
     const runtime = new WorkoutRuntime(createController(buildRestingState()), {
@@ -101,14 +101,16 @@ describe('mobile Set Log Timer surface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
 
     const surface = screen.getByRole('region', { name: 'Set log' })
-    expect(within(surface).getByText('00:01')).toBeInTheDocument()
+    expect(within(surface).getByText('Rest target')).toBeInTheDocument()
+    expect(within(surface).getByText('00:10')).toBeInTheDocument()
+    expect(within(surface).queryByText(/interval/i)).toBeNull()
 
     nowMs = 4_000
     act(() => {
       vi.advanceTimersByTime(1_000)
     })
 
-    expect(within(surface).getByText('00:02')).toBeInTheDocument()
+    expect(within(surface).getByText('00:10')).toBeInTheDocument()
   })
 
   it('exposes Set Log from workout start and opens a coherent zero-set state', () => {

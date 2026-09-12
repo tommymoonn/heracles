@@ -79,32 +79,32 @@
 }
 
 .current-session-row__completed,
-.current-session-row__interval-label {
+.current-session-row__target-label {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
 }
 
 .current-session-row__completed,
-.current-session-row__interval-value {
+.current-session-row__target-value {
   font-variant-numeric: tabular-nums;
 }
 
-.current-session-row__interval {
+.current-session-row__target {
   display: grid;
   min-width: 88px;
   gap: var(--space-1);
   justify-items: end;
 }
 
-.current-session-row__interval-value {
+.current-session-row__target-value {
   color: var(--color-text);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   line-height: 1;
 }
 
-.current-session-row:first-child .current-session-row__interval-label {
+.current-session-row:first-child .current-session-row__target-label {
   color: var(--color-utility-label);
 }
 

@@ -8,7 +8,6 @@ export type RecordsListItem = Readonly<{
   startedAtMs: number
   workoutDurationMs: number
   setCount: number
-  totalPostSetIntervalMs: number
 }>
 
 export function buildRecordsListItems(
@@ -29,9 +28,5 @@ export function buildRecordsListItems(
         completed.finishedAtMs,
       ),
       setCount: completed.session.sets.length,
-      totalPostSetIntervalMs: completed.session.sets.reduce(
-        (total, set) => total + (set.postSetIntervalMs ?? 0),
-        0,
-      ),
     }))
 }

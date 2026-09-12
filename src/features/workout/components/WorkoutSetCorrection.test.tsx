@@ -119,8 +119,8 @@ describe('WorkoutTimer latest-set correction', () => {
     })
     expect(within(region).queryByText('Set 2')).toBeNull()
     expect(within(region).getByText('Set 1')).toBeInTheDocument()
-    expect(within(region).getByText('Live interval')).toBeInTheDocument()
-    expect(within(region).getByText('00:06')).toBeInTheDocument()
+    expect(within(region).getByText('Rest target')).toBeInTheDocument()
+    expect(within(region).getByText('00:10')).toBeInTheDocument()
     expect(runtime.getState().status).toBe('resting')
   })
 
@@ -190,7 +190,8 @@ describe('WorkoutTimer latest-set correction', () => {
     const region = screen.getByRole('complementary', {
       name: 'Current session',
     })
-    expect(within(region).getByText('00:06')).toBeInTheDocument()
+    expect(within(region).getByText('Rest target')).toBeInTheDocument()
+    expect(within(region).getByText('00:05')).toBeInTheDocument()
   })
 
   it('keeps a paused workout paused while restoring the previous live rest state', async () => {
@@ -217,7 +218,8 @@ describe('WorkoutTimer latest-set correction', () => {
     })
     expect(within(region).queryByText('Set 2')).toBeNull()
     expect(within(region).getByText('Set 1')).toBeInTheDocument()
-    expect(within(region).getByText('00:04')).toBeInTheDocument()
+    expect(within(region).getByText('Rest target')).toBeInTheDocument()
+    expect(within(region).getByText('00:10')).toBeInTheDocument()
   })
 
   it('keeps failed undo visible and exposes an actionable error while confirmation remains retryable', async () => {
@@ -285,7 +287,7 @@ describe('WorkoutTimer latest-set correction', () => {
     const setLog = await screen.findByRole('region', { name: 'Set log' })
     expect(within(setLog).queryByText('Set 2')).toBeNull()
     expect(within(setLog).getByText('Set 1')).toBeInTheDocument()
-    expect(within(setLog).getByText('Live interval')).toBeInTheDocument()
-    expect(within(setLog).getByText('00:06')).toBeInTheDocument()
+    expect(within(setLog).getByText('Rest target')).toBeInTheDocument()
+    expect(within(setLog).getByText('00:10')).toBeInTheDocument()
   })
 })

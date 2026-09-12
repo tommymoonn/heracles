@@ -130,10 +130,10 @@ describe('CalendarHeatmapSurface', () => {
     })
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveAccessibleName(
-      `time-${evening.session.startedAtMs} 35:00 workout · 0 sets 00:00 rest interval`,
+      `time-${evening.session.startedAtMs} 35:00 workout · 0 sets`,
     )
     expect(rows[1]).toHaveAccessibleName(
-      `time-${morning.session.startedAtMs} 25:00 workout · 0 sets 00:00 rest interval`,
+      `time-${morning.session.startedAtMs} 25:00 workout · 0 sets`,
     )
 
     const newestRow = rows[0]
@@ -205,7 +205,7 @@ describe('CalendarHeatmapSurface', () => {
       )
       expect(
         within(selectedDay).getByRole('button', {
-          name: /45:00 workout · 0 sets 00:00 rest interval/i,
+          name: /45:00 workout · 0 sets/i,
         }),
       ).toBeInTheDocument()
       expect(

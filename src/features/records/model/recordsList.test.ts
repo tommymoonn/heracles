@@ -58,7 +58,7 @@ describe('buildRecordsListItems', () => {
     ).toEqual(['newest', 'middle', 'older'])
   })
 
-  it('derives the timing-only row summary from completed session data', () => {
+  it('derives only observed row-summary facts from completed session data', () => {
     const [row] = buildRecordsListItems([
       completedSession({
         id: 'summary',
@@ -74,7 +74,6 @@ describe('buildRecordsListItems', () => {
       startedAtMs: 10_000,
       workoutDurationMs: 60_000,
       setCount: 3,
-      totalPostSetIntervalMs: 35_000,
     })
   })
 })

@@ -31,7 +31,7 @@ function buildTwoSetRestingState(): WorkoutState {
 
 describe('CurrentSessionRegion', () => {
   it('renders newest-first desktop rows from the shared Phase 0.1.0.17 model', () => {
-    const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
+    const rows = getCurrentSessionLogRows(buildTwoSetRestingState())
 
     render(<CurrentSessionRegion rows={rows} />)
 
@@ -43,8 +43,9 @@ describe('CurrentSessionRegion', () => {
     ).toEqual(['Set 2', 'Set 1'])
     expect(screen.getByText('Completed 00:04')).toBeInTheDocument()
     expect(screen.getByText('Completed 00:01')).toBeInTheDocument()
-    expect(screen.getByText('Live interval')).toBeInTheDocument()
-    expect(screen.getByText('00:03')).toBeInTheDocument()
+    expect(screen.getAllByText('Rest target')).toHaveLength(2)
+    expect(screen.getAllByText('00:10')).toHaveLength(2)
+    expect(screen.queryByText(/(?:rest|live|paused) interval/i)).toBeNull()
   })
 
   it('keeps the desktop Current Session region present with a restrained zero-set state', () => {
@@ -57,7 +58,7 @@ describe('CurrentSessionRegion', () => {
     expect(screen.queryByRole('list')).toBeNull()
   })
 
-  it('renders a coherent first-set live interval', () => {
+  it('renders a coherent first-set factual summary', () => {
     let state: WorkoutState = transitionWorkout(initialWorkoutState, {
       type: 'workoutStarted',
       atMs: 1_000,
@@ -70,18 +71,16 @@ describe('CurrentSessionRegion', () => {
       restTargetMs: 10_000,
     })
 
-    render(
-      <CurrentSessionRegion rows={getCurrentSessionLogRows(state, 2_750)} />,
-    )
+    render(<CurrentSessionRegion rows={getCurrentSessionLogRows(state)} />)
 
     expect(screen.getByText('Set 1')).toBeInTheDocument()
     expect(screen.getByText('Completed 00:01')).toBeInTheDocument()
-    expect(screen.getByText('Live interval')).toBeInTheDocument()
-    expect(screen.getByText('00:00')).toBeInTheDocument()
+    expect(screen.getByText('Rest target')).toBeInTheDocument()
+    expect(screen.getByText('00:10')).toBeInTheDocument()
   })
 
   it('exposes one direct undo control for only the newest set', () => {
-    const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
+    const rows = getCurrentSessionLogRows(buildTwoSetRestingState())
     const onUndoRequested = vi.fn()
 
     render(
@@ -103,7 +102,7 @@ describe('CurrentSessionRegion', () => {
   })
 
   it('does not expose undo without its safe action owner', () => {
-    const rows = getCurrentSessionLogRows(buildTwoSetRestingState(), 5_500)
+    const rows = getCurrentSessionLogRows(buildTwoSetRestingState())
 
     render(<CurrentSessionRegion rows={rows} />)
 

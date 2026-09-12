@@ -1,11 +1,8 @@
 import { useEffect, useRef, type Ref, type RefObject } from 'react'
 
+import { formatDuration } from '../../../shared/lib/duration'
 import { Button } from '../../../shared/ui'
 import type { CurrentSessionSetLogRow } from '../model/currentSessionLog'
-import {
-  formatSetLogDuration,
-  getSetLogIntervalPresentation,
-} from './currentSessionPresentation'
 import { SetLogUndoButton } from './SetLogUndoButton'
 
 import './MobileSetLog.css'
@@ -64,7 +61,6 @@ export function MobileSetLog({
       ) : (
         <ol className="mobile-set-log__list">
           {rows.map((row) => {
-            const interval = getSetLogIntervalPresentation(row)
             const canRequestUndo =
               onUndoRequested !== undefined && row.undoCompletionAvailable
 
@@ -73,16 +69,16 @@ export function MobileSetLog({
                 <div className="mobile-set-log-row__identity">
                   <p className="mobile-set-log-row__set">Set {row.setNumber}</p>
                   <p className="mobile-set-log-row__completed">
-                    Completed {formatSetLogDuration(row.completionElapsedMs)}
+                    Completed {formatDuration(row.completionElapsedMs)}
                   </p>
                 </div>
 
-                <div className="mobile-set-log-row__interval">
-                  <strong className="mobile-set-log-row__interval-value">
-                    {interval.value}
+                <div className="mobile-set-log-row__target">
+                  <strong className="mobile-set-log-row__target-value">
+                    {formatDuration(row.restTargetMs)}
                   </strong>
-                  <span className="mobile-set-log-row__interval-label">
-                    {interval.label}
+                  <span className="mobile-set-log-row__target-label">
+                    Rest target
                   </span>
                 </div>
 

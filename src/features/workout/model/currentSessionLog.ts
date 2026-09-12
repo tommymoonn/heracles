@@ -1,25 +1,10 @@
 import type { WorkoutSessionTiming, WorkoutState } from './workoutState'
-import { getRestTiming } from './workoutTiming'
-
-export type CurrentSessionPostSetInterval =
-  | Readonly<{
-      status: 'finalized'
-      durationMs: number
-    }>
-  | Readonly<{
-      status: 'live'
-      elapsedMs: number
-      paused: boolean
-    }>
-  | Readonly<{
-      status: 'unavailable'
-    }>
 
 export type CurrentSessionSetLogRow = Readonly<{
   setId: string
   setNumber: number
   completionElapsedMs: number
-  postSetInterval: CurrentSessionPostSetInterval
+  restTargetMs: number
   undoCompletionAvailable: boolean
 }>
 
@@ -38,45 +23,6 @@ function getCurrentSession(state: WorkoutState): WorkoutSessionTiming | null {
   }
 }
 
-function getLiveRestOwnerSetId(state: WorkoutState) {
-  const liveState = state.status === 'paused' ? state.previous : state
-
-  if (
-    liveState.status !== 'resting' &&
-    liveState.status !== 'resting-overtime'
-  ) {
-    return null
-  }
-
-  return liveState.session.sets[liveState.session.sets.length - 1]?.id ?? null
-}
-
-function getPostSetInterval(
-  state: WorkoutState,
-  nowMs: number,
-  setId: string,
-  finalizedDurationMs: number | null,
-): CurrentSessionPostSetInterval {
-  if (finalizedDurationMs !== null) {
-    return { status: 'finalized', durationMs: finalizedDurationMs }
-  }
-
-  if (getLiveRestOwnerSetId(state) !== setId) {
-    return { status: 'unavailable' }
-  }
-
-  const timing = getRestTiming(state, nowMs)
-  if (!timing) {
-    return { status: 'unavailable' }
-  }
-
-  return {
-    status: 'live',
-    elapsedMs: timing.elapsedMs,
-    paused: state.status === 'paused',
-  }
-}
-
 function canUndoCompletion(
   state: WorkoutState,
   setId: string,
@@ -91,7 +37,6 @@ function canUndoCompletion(
 
 export function getCurrentSessionLogRows(
   state: WorkoutState,
-  nowMs: number,
 ): readonly CurrentSessionSetLogRow[] {
   const session = getCurrentSession(state)
   if (!session) {
@@ -111,12 +56,7 @@ export function getCurrentSessionLogRows(
       setId: set.id,
       setNumber: set.setNumber,
       completionElapsedMs: set.activeElapsedAtCompletionMs,
-      postSetInterval: getPostSetInterval(
-        state,
-        nowMs,
-        set.id,
-        set.postSetIntervalMs,
-      ),
+      restTargetMs: set.restTargetMs,
       undoCompletionAvailable: canUndoCompletion(
         state,
         set.id,

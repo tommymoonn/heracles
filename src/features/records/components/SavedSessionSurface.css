@@ -62,7 +62,7 @@
   margin: 0;
 }
 .saved-session-summary {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-block: 1px solid var(--color-line);
 }
 .saved-session-summary > div {

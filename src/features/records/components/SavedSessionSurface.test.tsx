@@ -73,7 +73,7 @@ describe('SavedSessionSurface', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('loads immutable timing-only set detail with finalized post-set intervals', async () => {
+  it('loads immutable timing-only set detail with completion points and rest targets', async () => {
     render(
       <SavedSessionSurface
         deleteSession={vi.fn()}
@@ -88,9 +88,16 @@ describe('SavedSessionSurface', () => {
     expect(await screen.findByText('Set 1')).toBeInTheDocument()
     expect(screen.getByText('Set 2')).toBeInTheDocument()
     expect(screen.getByText('00:10')).toBeInTheDocument()
-    expect(screen.getAllByText('Rest interval')).toHaveLength(2)
-    expect(screen.getByText('00:20')).toBeInTheDocument()
-    expect(screen.getAllByText('00:30')).toHaveLength(2)
+    expect(screen.getAllByText('Rest target')).toHaveLength(2)
+    for (const setRow of screen.getAllByRole('listitem')) {
+      const targetLabel = within(setRow).getByText('Rest target')
+      const targetField = targetLabel.closest('div')
+      expect(targetField).not.toBeNull()
+      if (!targetField) throw new Error('Expected a Rest target field.')
+      expect(within(targetField).getByText('00:30')).toBeInTheDocument()
+    }
+    expect(screen.queryByText(/rest intervals?/i)).toBeNull()
+    expect(screen.queryByText('00:20')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('spinbutton')).toBeNull()
   })

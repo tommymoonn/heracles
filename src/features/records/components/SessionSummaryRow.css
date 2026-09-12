@@ -2,7 +2,7 @@
   display: grid;
   width: 100%;
   min-height: 72px;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   padding: var(--space-4) var(--space-3);
   align-items: center;
@@ -26,8 +26,7 @@
   gap: var(--space-1);
 }
 
-.session-summary-row__time,
-.session-summary-row__rest {
+.session-summary-row__time {
   font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-semibold);
 }
@@ -37,19 +36,9 @@
   font-size: var(--font-size-sm);
 }
 
-.session-summary-row__rest {
-  white-space: nowrap;
-}
-
 @media (max-width: 600px) {
   .session-summary-row {
     min-height: 84px;
     gap: var(--space-3);
-  }
-
-  .session-summary-row__rest {
-    align-self: start;
-    padding-top: 1px;
-    font-size: var(--font-size-sm);
   }
 }

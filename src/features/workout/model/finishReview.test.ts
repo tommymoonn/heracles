@@ -24,7 +24,7 @@ function startWorkout() {
 }
 
 describe('finish review summary', () => {
-  it('summarizes a zero-set finishing workout without inventing rest time', () => {
+  it('summarizes a zero-set finishing workout using observed facts only', () => {
     const finishing = expectFinishing(
       transitionWorkout(startWorkout(), {
         type: 'finishRequested',
@@ -35,11 +35,10 @@ describe('finish review summary', () => {
     expect(getFinishReviewSummary(finishing)).toEqual({
       workoutDurationMs: 60_000,
       setCount: 0,
-      totalPostSetIntervalMs: 0,
     })
   })
 
-  it('uses the post-set interval closed by Finish in the read-only summary', () => {
+  it('does not expose the post-set interval closed by Finish', () => {
     const resting = transitionWorkout(startWorkout(), {
       type: 'setCompleted',
       atMs: 11_000,
@@ -56,11 +55,10 @@ describe('finish review summary', () => {
     expect(getFinishReviewSummary(finishing)).toEqual({
       workoutDurationMs: 40_000,
       setCount: 1,
-      totalPostSetIntervalMs: 30_000,
     })
   })
 
-  it('sums finalized post-set intervals across the full finishing session', () => {
+  it('does not aggregate internal post-set chronology', () => {
     let state = transitionWorkout(startWorkout(), {
       type: 'setCompleted',
       atMs: 11_000,
@@ -83,7 +81,6 @@ describe('finish review summary', () => {
     expect(getFinishReviewSummary(finishing)).toEqual({
       workoutDurationMs: 49_000,
       setCount: 2,
-      totalPostSetIntervalMs: 39_000,
     })
   })
 })

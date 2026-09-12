@@ -49,11 +49,8 @@ for (const paused of [false, true]) {
       .click()
     await expect(log.getByRole('listitem')).toHaveCount(1)
     await expect(log.getByText('Set 1', { exact: true })).toBeVisible()
-    await expect(
-      log.getByText(paused ? 'Paused interval' : 'Live interval', {
-        exact: true,
-      }),
-    ).toBeVisible()
+    await expect(log.getByText('Rest target', { exact: true })).toBeVisible()
+    await expect(log.getByText(/(?:rest|live|paused) interval/i)).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
     await returnFromSetLog(page, isMobile)
     await expect(page.getByText('Rest · Set 1', { exact: true })).toBeVisible()

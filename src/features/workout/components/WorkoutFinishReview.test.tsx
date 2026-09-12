@@ -69,8 +69,7 @@ describe('WorkoutTimer finish review', () => {
     expect(screen.getByText('00:20')).toBeInTheDocument()
     expect(screen.getByText('Sets')).toBeInTheDocument()
     expect(screen.getByText('0')).toBeInTheDocument()
-    expect(screen.getByText('Total rest interval')).toBeInTheDocument()
-    expect(screen.getByText('00:00')).toBeInTheDocument()
+    expect(screen.queryByText(/rest interval/i)).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Save session' }),
@@ -78,7 +77,7 @@ describe('WorkoutTimer finish review', () => {
     expect(screen.queryByText('Current session')).toBeNull()
   })
 
-  it('reports the post-set interval closed by Finish and Continue restores live rest exactly', async () => {
+  it('keeps internal post-set timing out of review and Continue restores live rest exactly', async () => {
     let nowMs = 32_000
     const controller = createController(restingState())
     const runtime = new WorkoutRuntime(controller, { now: () => nowMs })
@@ -87,8 +86,10 @@ describe('WorkoutTimer finish review', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
-    expect(await screen.findByText('Total rest interval')).toBeInTheDocument()
-    expect(screen.getByText('00:30')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Finish workout' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/rest interval/i)).toBeNull()
     expect(runtime.getState().status).toBe('finishing')
 
     nowMs = 42_000

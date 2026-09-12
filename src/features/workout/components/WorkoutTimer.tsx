@@ -233,7 +233,7 @@ export function WorkoutTimer({
   const restTiming = getRestTiming(state, renderNowMs)
   const setCount = getSessionSetCount(state)
   const upcomingSetNumber = setCount + 1
-  const currentSessionRows = getCurrentSessionLogRows(state, renderNowMs)
+  const currentSessionRows = getCurrentSessionLogRows(state)
   const hasWorkout = hasWorkoutSession(state)
 
   useEffect(() => {
@@ -298,7 +298,7 @@ export function WorkoutTimer({
       return
     }
 
-    const setStillExists = getCurrentSessionLogRows(nextState, atMs).some(
+    const setStillExists = getCurrentSessionLogRows(nextState).some(
       (row) => row.setId === request.setId,
     )
     if (setStillExists) {

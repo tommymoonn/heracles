@@ -85,10 +85,6 @@ export function SavedSessionSurface({
         session.finishedAtMs,
       ),
       setCount: session.session.sets.length,
-      totalPostSetIntervalMs: session.session.sets.reduce(
-        (total, set) => total + (set.postSetIntervalMs ?? 0),
-        0,
-      ),
     }
   }, [loadState])
 
@@ -210,10 +206,6 @@ export function SavedSessionSurface({
               <dt>Sets</dt>
               <dd>{summary.setCount}</dd>
             </div>
-            <div>
-              <dt>Rest intervals</dt>
-              <dd>{formatDuration(summary.totalPostSetIntervalMs)}</dd>
-            </div>
           </dl>
           <ol className="saved-session-sets" aria-label="Saved set timings">
             {loadState.session.session.sets.map((set) => (
@@ -225,12 +217,8 @@ export function SavedSessionSurface({
                     <dd>{formatDuration(set.activeElapsedAtCompletionMs)}</dd>
                   </div>
                   <div>
-                    <dt>Rest interval</dt>
-                    <dd>
-                      {set.postSetIntervalMs === null
-                        ? '—'
-                        : formatDuration(set.postSetIntervalMs)}
-                    </dd>
+                    <dt>Rest target</dt>
+                    <dd>{formatDuration(set.restTargetMs)}</dd>
                   </div>
                 </dl>
               </li>

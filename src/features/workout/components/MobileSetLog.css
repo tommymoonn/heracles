@@ -84,7 +84,7 @@
 }
 
 .mobile-set-log-row__identity,
-.mobile-set-log-row__interval {
+.mobile-set-log-row__target {
   display: grid;
   min-width: 0;
   gap: var(--space-1);
@@ -97,30 +97,30 @@
 }
 
 .mobile-set-log-row__completed,
-.mobile-set-log-row__interval-label {
+.mobile-set-log-row__target-label {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
 }
 
 .mobile-set-log-row__completed,
-.mobile-set-log-row__interval-value {
+.mobile-set-log-row__target-value {
   font-variant-numeric: tabular-nums;
 }
 
-.mobile-set-log-row__interval {
+.mobile-set-log-row__target {
   min-width: 76px;
   justify-items: end;
 }
 
-.mobile-set-log-row__interval-value {
+.mobile-set-log-row__target-value {
   color: var(--color-text);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   line-height: 1;
 }
 
-.mobile-set-log-row:first-child .mobile-set-log-row__interval-label {
+.mobile-set-log-row:first-child .mobile-set-log-row__target-label {
   color: var(--color-utility-label);
 }
 
