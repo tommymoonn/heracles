@@ -85,8 +85,8 @@ export function SavedSessionSurface({
         session.finishedAtMs,
       ),
       setCount: session.session.sets.length,
-      totalRestIntervalMs: session.session.sets.reduce(
-        (total, set) => total + (set.restIntervalMs ?? 0),
+      totalPostSetIntervalMs: session.session.sets.reduce(
+        (total, set) => total + (set.postSetIntervalMs ?? 0),
         0,
       ),
     }
@@ -212,7 +212,7 @@ export function SavedSessionSurface({
             </div>
             <div>
               <dt>Rest intervals</dt>
-              <dd>{formatDuration(summary.totalRestIntervalMs)}</dd>
+              <dd>{formatDuration(summary.totalPostSetIntervalMs)}</dd>
             </div>
           </dl>
           <ol className="saved-session-sets" aria-label="Saved set timings">
@@ -227,9 +227,9 @@ export function SavedSessionSurface({
                   <div>
                     <dt>Rest interval</dt>
                     <dd>
-                      {set.restIntervalMs === null
+                      {set.postSetIntervalMs === null
                         ? '—'
-                        : formatDuration(set.restIntervalMs)}
+                        : formatDuration(set.postSetIntervalMs)}
                     </dd>
                   </div>
                 </dl>

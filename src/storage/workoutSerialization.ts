@@ -62,14 +62,6 @@ function expectPositiveInteger(value: unknown, description: string) {
 
 function parseSet(value: unknown, index: number): WorkoutSetTiming {
   const record = expectRecord(value, `session.sets[${index}]`)
-  const hasRestInterval = Object.hasOwn(record, 'restIntervalMs')
-  const hasLegacyActualRest = Object.hasOwn(record, 'actualRestMs')
-  if (hasRestInterval === hasLegacyActualRest) {
-    throw new PersistedDataError(
-      `session.sets[${index}] contains an unexpected shape`,
-    )
-  }
-
   expectExactKeys(
     record,
     [
@@ -78,7 +70,7 @@ function parseSet(value: unknown, index: number): WorkoutSetTiming {
       'completedAtMs',
       'activeElapsedAtCompletionMs',
       'restTargetMs',
-      hasRestInterval ? 'restIntervalMs' : 'actualRestMs',
+      'postSetIntervalMs',
     ],
     `session.sets[${index}]`,
   )
@@ -93,15 +85,12 @@ function parseSet(value: unknown, index: number): WorkoutSetTiming {
     )
   }
 
-  const persistedRestInterval = hasRestInterval
-    ? record.restIntervalMs
-    : record.actualRestMs
-  const restIntervalMs =
-    persistedRestInterval === null
+  const postSetIntervalMs =
+    record.postSetIntervalMs === null
       ? null
       : expectDuration(
-          persistedRestInterval,
-          `session.sets[${index}].restIntervalMs`,
+          record.postSetIntervalMs,
+          `session.sets[${index}].postSetIntervalMs`,
         )
 
   return {
@@ -119,7 +108,7 @@ function parseSet(value: unknown, index: number): WorkoutSetTiming {
       record.restTargetMs,
       `session.sets[${index}].restTargetMs`,
     ),
-    restIntervalMs,
+    postSetIntervalMs,
   }
 }
 
@@ -264,17 +253,17 @@ function parseSession(value: unknown): WorkoutSessionTiming {
 
     const nextSet = session.sets[index + 1]
     if (nextSet) {
-      if (set.restIntervalMs === null) {
+      if (set.postSetIntervalMs === null) {
         throw new PersistedDataError(
-          'session rest before a later set must already be closed',
+          'session post-set interval before a later set must already be closed',
         )
       }
 
-      const expectedRestIntervalMs =
+      const expectedPostSetIntervalMs =
         nextSet.activeElapsedAtCompletionMs - set.activeElapsedAtCompletionMs
-      if (set.restIntervalMs !== expectedRestIntervalMs) {
+      if (set.postSetIntervalMs !== expectedPostSetIntervalMs) {
         throw new PersistedDataError(
-          'session intermediate rest must match active-time history',
+          'session intermediate post-set interval must match active-time history',
         )
       }
     }
@@ -312,9 +301,9 @@ function validateLiveRestState(
     )
   }
 
-  if (owningSet.restIntervalMs !== null) {
+  if (owningSet.postSetIntervalMs !== null) {
     throw new PersistedDataError(
-      'live rest cannot reference a set whose rest is already closed',
+      'live rest cannot reference a set whose post-set interval is already closed',
     )
   }
 
@@ -336,23 +325,25 @@ function validateLiveRestState(
   }
 }
 
-function validateFinalRestIntervalClosed(
+function validateFinalPostSetIntervalClosed(
   session: WorkoutSessionTiming,
   description: string,
 ) {
   const finalSet = session.sets[session.sets.length - 1]
-  if (finalSet && finalSet.restIntervalMs === null) {
-    throw new PersistedDataError(`${description} must close its final rest`)
+  if (finalSet && finalSet.postSetIntervalMs === null) {
+    throw new PersistedDataError(
+      `${description} must close its final post-set interval`,
+    )
   }
 }
 
-function validateFinalRestIntervalAgainstFinish(
+function validateFinalPostSetIntervalAgainstFinish(
   session: WorkoutSessionTiming,
   finishedAtMs: number,
   description: string,
 ) {
   const finalSet = session.sets[session.sets.length - 1]
-  if (!finalSet || finalSet.restIntervalMs === null) {
+  if (!finalSet || finalSet.postSetIntervalMs === null) {
     return
   }
 
@@ -360,20 +351,20 @@ function validateFinalRestIntervalAgainstFinish(
     0,
     finishedAtMs - session.startedAtMs - session.accumulatedPauseMs,
   )
-  const expectedFinalRestIntervalMs =
+  const expectedFinalPostSetIntervalMs =
     activeElapsedAtFinishMs - finalSet.activeElapsedAtCompletionMs
 
   if (
-    expectedFinalRestIntervalMs < 0 ||
-    finalSet.restIntervalMs !== expectedFinalRestIntervalMs
+    expectedFinalPostSetIntervalMs < 0 ||
+    finalSet.postSetIntervalMs !== expectedFinalPostSetIntervalMs
   ) {
     throw new PersistedDataError(
-      `${description} final rest must match Finish active-time history`,
+      `${description} final post-set interval must match Finish active-time history`,
     )
   }
 }
 
-function validateSameSetExceptFinalRestInterval(
+function validateSameSetExceptFinalPostSetInterval(
   previousSet: WorkoutSetTiming,
   finishedSet: WorkoutSetTiming,
   isFinalSet: boolean,
@@ -385,7 +376,8 @@ function validateSameSetExceptFinalRestInterval(
     previousSet.activeElapsedAtCompletionMs !==
       finishedSet.activeElapsedAtCompletionMs ||
     previousSet.restTargetMs !== finishedSet.restTargetMs ||
-    (!isFinalSet && previousSet.restIntervalMs !== finishedSet.restIntervalMs)
+    (!isFinalSet &&
+      previousSet.postSetIntervalMs !== finishedSet.postSetIntervalMs)
   ) {
     throw new PersistedDataError(
       'finishing session must preserve its pre-finish session history',
@@ -418,7 +410,7 @@ function validateFinishingSession(
         'finishing session must preserve its pre-finish set history',
       )
     }
-    validateSameSetExceptFinalRestInterval(
+    validateSameSetExceptFinalPostSetInterval(
       previousSet,
       finishedSet,
       index === previousSession.sets.length - 1,
@@ -440,20 +432,21 @@ function validateFinishingSession(
   if (
     !previousFinalSet ||
     !finishedFinalSet ||
-    previousFinalSet.restIntervalMs !== null
+    previousFinalSet.postSetIntervalMs !== null
   ) {
     throw new PersistedDataError(
-      'finishing rest state must preserve one open final rest before Finish',
+      'finishing rest state must preserve one open final post-set interval before Finish',
     )
   }
 
-  const expectedFinalRestIntervalMs = finishedAtMs - previous.rest.startedAtMs
+  const expectedFinalPostSetIntervalMs =
+    finishedAtMs - previous.rest.startedAtMs
   if (
-    expectedFinalRestIntervalMs < 0 ||
-    finishedFinalSet.restIntervalMs !== expectedFinalRestIntervalMs
+    expectedFinalPostSetIntervalMs < 0 ||
+    finishedFinalSet.postSetIntervalMs !== expectedFinalPostSetIntervalMs
   ) {
     throw new PersistedDataError(
-      'finishing session may only close the pre-finish final rest at Finish',
+      'finishing session may only close the pre-finish final post-set interval at Finish',
     )
   }
 }
@@ -572,9 +565,9 @@ function parseWorkoutState(value: unknown): WorkoutState {
           'finishing.finishedAtMs cannot precede accepted live chronology',
         )
       }
-      validateFinalRestIntervalClosed(session, 'finishing session')
+      validateFinalPostSetIntervalClosed(session, 'finishing session')
       validateFinishingSession(previous, session, finishedAtMs)
-      validateFinalRestIntervalAgainstFinish(
+      validateFinalPostSetIntervalAgainstFinish(
         session,
         finishedAtMs,
         'finishing session',
@@ -597,8 +590,8 @@ function parseWorkoutState(value: unknown): WorkoutState {
           'completed.finishedAtMs cannot precede accepted session chronology',
         )
       }
-      validateFinalRestIntervalClosed(session, 'completed session')
-      validateFinalRestIntervalAgainstFinish(
+      validateFinalPostSetIntervalClosed(session, 'completed session')
+      validateFinalPostSetIntervalAgainstFinish(
         session,
         finishedAtMs,
         'completed session',
@@ -619,7 +612,7 @@ function cloneSet(set: WorkoutSetTiming): WorkoutSetTiming {
     completedAtMs: set.completedAtMs,
     activeElapsedAtCompletionMs: set.activeElapsedAtCompletionMs,
     restTargetMs: set.restTargetMs,
-    restIntervalMs: set.restIntervalMs,
+    postSetIntervalMs: set.postSetIntervalMs,
   }
 }
 

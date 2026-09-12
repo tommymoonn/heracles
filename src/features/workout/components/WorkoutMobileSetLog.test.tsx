@@ -90,7 +90,7 @@ describe('mobile Set Log Timer surface', () => {
     expect(screen.getByRole('button', { name: 'Open set log' })).toHaveFocus()
   })
 
-  it('keeps the live rest interval updating while Set Log is open', () => {
+  it('keeps the live post-set interval updating while Set Log is open', () => {
     vi.useFakeTimers()
     let nowMs = 3_000
     const runtime = new WorkoutRuntime(createController(buildRestingState()), {

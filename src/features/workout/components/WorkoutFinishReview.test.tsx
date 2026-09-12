@@ -78,7 +78,7 @@ describe('WorkoutTimer finish review', () => {
     expect(screen.queryByText('Current session')).toBeNull()
   })
 
-  it('reports the rest interval closed by Finish and Continue restores live rest exactly', async () => {
+  it('reports the post-set interval closed by Finish and Continue restores live rest exactly', async () => {
     let nowMs = 32_000
     const controller = createController(restingState())
     const runtime = new WorkoutRuntime(controller, { now: () => nowMs })

@@ -102,12 +102,12 @@ describe('deterministic workout timing', () => {
         completedAtMs: 42_000,
         activeElapsedAtCompletionMs: 12_000,
         restTargetMs: 45_000,
-        restIntervalMs: null,
+        postSetIntervalMs: null,
       },
     ])
   })
 
-  it('keeps rest target separate from rest interval and closes rest interval when the next set completes', () => {
+  it('keeps rest target separate and closes the post-set interval at the next completion', () => {
     const clock = new TestClock()
     let state = startWorkout(clock)
 
@@ -130,12 +130,12 @@ describe('deterministic workout timing', () => {
 
     expect(state.session.sets[0]).toMatchObject({
       restTargetMs: 30_000,
-      restIntervalMs: 35_000,
+      postSetIntervalMs: 35_000,
     })
     expect(state.session.sets[1]).toMatchObject({
       setNumber: 2,
       restTargetMs: 45_000,
-      restIntervalMs: null,
+      postSetIntervalMs: null,
     })
   })
 
@@ -204,10 +204,10 @@ describe('deterministic workout timing', () => {
       throw new Error('Expected a resting workout')
     }
 
-    expect(state.session.sets[0]?.restIntervalMs).toBe(15_000)
+    expect(state.session.sets[0]?.postSetIntervalMs).toBe(15_000)
   })
 
-  it('closes an active rest at the finish timestamp', () => {
+  it('closes the final post-set interval at the Finish active-time point', () => {
     const clock = new TestClock()
     let state = startWorkout(clock)
 
@@ -224,7 +224,7 @@ describe('deterministic workout timing', () => {
       throw new Error('Expected a finishing workout')
     }
 
-    expect(state.session.sets[0]?.restIntervalMs).toBe(23_000)
+    expect(state.session.sets[0]?.postSetIntervalMs).toBe(23_000)
     expect(getActiveDurationMs(state, clock.now() + 50_000)).toBe(27_000)
     expect(getWallClockSpanMs(state, clock.now() + 50_000)).toBe(27_000)
   })

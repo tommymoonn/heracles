@@ -15,12 +15,12 @@ function completeSet(
   })
 }
 
-describe('workout rest interval semantics', () => {
-  it('records the completion-to-completion measurement as a neutral rest interval', () => {
+describe('workout post-set interval semantics', () => {
+  it('records active elapsed time between consecutive set completions', () => {
     let state = transitionWorkout(initialWorkoutState, {
       type: 'workoutStarted',
       atMs: 1_000,
-      sessionId: 'session-rest-interval',
+      sessionId: 'session-post-set-interval',
     })
     state = completeSet(state, 'set-1', 2_000)
     state = completeSet(state, 'set-2', 12_000)
@@ -31,8 +31,8 @@ describe('workout rest interval semantics', () => {
 
     const firstSet = state.session.sets[0]
     expect(firstSet).toBeDefined()
-    expect(Reflect.get(firstSet ?? {}, 'restIntervalMs')).toBe(10_000)
+    expect(Reflect.get(firstSet ?? {}, 'postSetIntervalMs')).toBe(10_000)
     expect(Reflect.has(firstSet ?? {}, 'actualRestMs')).toBe(false)
-    expect(state.session.sets[1]?.restIntervalMs).toBeNull()
+    expect(state.session.sets[1]?.postSetIntervalMs).toBeNull()
   })
 })

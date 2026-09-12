@@ -145,6 +145,12 @@ export async function openIndexedDbDriver(
         createObjectStore: (name) => {
           database.createObjectStore(name)
         },
+        resetObjectStore: (name) => {
+          if (database.objectStoreNames.contains(name)) {
+            database.deleteObjectStore(name)
+          }
+          database.createObjectStore(name)
+        },
       },
       oldVersion,
       targetVersion,

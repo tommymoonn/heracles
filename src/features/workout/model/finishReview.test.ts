@@ -35,11 +35,11 @@ describe('finish review summary', () => {
     expect(getFinishReviewSummary(finishing)).toEqual({
       workoutDurationMs: 60_000,
       setCount: 0,
-      totalRestIntervalMs: 0,
+      totalPostSetIntervalMs: 0,
     })
   })
 
-  it('uses the rest interval closed by Finish in the read-only summary', () => {
+  it('uses the post-set interval closed by Finish in the read-only summary', () => {
     const resting = transitionWorkout(startWorkout(), {
       type: 'setCompleted',
       atMs: 11_000,
@@ -56,11 +56,11 @@ describe('finish review summary', () => {
     expect(getFinishReviewSummary(finishing)).toEqual({
       workoutDurationMs: 40_000,
       setCount: 1,
-      totalRestIntervalMs: 30_000,
+      totalPostSetIntervalMs: 30_000,
     })
   })
 
-  it('sums finalized rest intervals across the full finishing session', () => {
+  it('sums finalized post-set intervals across the full finishing session', () => {
     let state = transitionWorkout(startWorkout(), {
       type: 'setCompleted',
       atMs: 11_000,
@@ -83,7 +83,7 @@ describe('finish review summary', () => {
     expect(getFinishReviewSummary(finishing)).toEqual({
       workoutDurationMs: 49_000,
       setCount: 2,
-      totalRestIntervalMs: 39_000,
+      totalPostSetIntervalMs: 39_000,
     })
   })
 })

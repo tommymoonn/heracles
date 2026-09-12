@@ -9,7 +9,7 @@ const sessionRow = {
   startedAtMs: 1_000,
   workoutDurationMs: 90_000,
   setCount: 1,
-  totalRestIntervalMs: 30_000,
+  totalPostSetIntervalMs: 30_000,
 } as const
 
 describe('SessionSummaryRow', () => {

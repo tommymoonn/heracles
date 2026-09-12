@@ -23,13 +23,13 @@ function completedSession({
       startedAtMs,
       accumulatedPauseMs,
       liveEventFloorAtMs: finishedAtMs,
-      sets: rests.map((restIntervalMs, index) => ({
+      sets: rests.map((postSetIntervalMs, index) => ({
         id: `${id}-set-${index + 1}`,
         setNumber: index + 1,
         completedAtMs: startedAtMs + (index + 1) * 1_000,
         activeElapsedAtCompletionMs: (index + 1) * 1_000,
         restTargetMs: 90_000,
-        restIntervalMs,
+        postSetIntervalMs,
       })),
     },
   }
@@ -74,7 +74,7 @@ describe('buildRecordsListItems', () => {
       startedAtMs: 10_000,
       workoutDurationMs: 60_000,
       setCount: 3,
-      totalRestIntervalMs: 35_000,
+      totalPostSetIntervalMs: 35_000,
     })
   })
 })

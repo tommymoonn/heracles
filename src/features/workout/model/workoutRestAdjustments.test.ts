@@ -19,7 +19,7 @@ function restingWorkout(targetMs = 90_000) {
 }
 
 describe('rest target adjustments', () => {
-  it('updates the live and owning-set target while preserving actual elapsed rest', () => {
+  it('updates the live and owning-set target without changing elapsed countdown time', () => {
     const resting = restingWorkout()
     const adjusted = transitionWorkout(resting, {
       type: 'restTargetAdjusted',
@@ -34,10 +34,23 @@ describe('rest target adjustments', () => {
 
     expect(adjusted.rest.targetDurationMs).toBe(80_000)
     expect(adjusted.session.sets[0]?.restTargetMs).toBe(80_000)
+    expect(adjusted.session.sets[0]?.postSetIntervalMs).toBeNull()
     expect(getRestTiming(adjusted, 32_000)).toMatchObject({
       elapsedMs: 30_000,
       remainingMs: 50_000,
     })
+
+    const nextSet = transitionWorkout(adjusted, {
+      type: 'setCompleted',
+      atMs: 32_000,
+      setId: 'set-2',
+      restTargetMs: 45_000,
+    })
+    expect(nextSet.status).toBe('resting')
+    if (nextSet.status !== 'resting') {
+      throw new Error('Expected next set completion to start rest')
+    }
+    expect(nextSet.session.sets[0]?.postSetIntervalMs).toBe(30_000)
   })
 
   it('advances the live chronology floor so stale later rest events cannot move backward', () => {

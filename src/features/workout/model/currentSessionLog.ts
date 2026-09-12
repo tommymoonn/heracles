@@ -1,7 +1,7 @@
 import type { WorkoutSessionTiming, WorkoutState } from './workoutState'
 import { getRestTiming } from './workoutTiming'
 
-export type CurrentSessionRestInterval =
+export type CurrentSessionPostSetInterval =
   | Readonly<{
       status: 'finalized'
       durationMs: number
@@ -19,7 +19,7 @@ export type CurrentSessionSetLogRow = Readonly<{
   setId: string
   setNumber: number
   completionElapsedMs: number
-  restInterval: CurrentSessionRestInterval
+  postSetInterval: CurrentSessionPostSetInterval
   undoCompletionAvailable: boolean
 }>
 
@@ -51,12 +51,12 @@ function getLiveRestOwnerSetId(state: WorkoutState) {
   return liveState.session.sets[liveState.session.sets.length - 1]?.id ?? null
 }
 
-function getRestInterval(
+function getPostSetInterval(
   state: WorkoutState,
   nowMs: number,
   setId: string,
   finalizedDurationMs: number | null,
-): CurrentSessionRestInterval {
+): CurrentSessionPostSetInterval {
   if (finalizedDurationMs !== null) {
     return { status: 'finalized', durationMs: finalizedDurationMs }
   }
@@ -111,7 +111,12 @@ export function getCurrentSessionLogRows(
       setId: set.id,
       setNumber: set.setNumber,
       completionElapsedMs: set.activeElapsedAtCompletionMs,
-      restInterval: getRestInterval(state, nowMs, set.id, set.restIntervalMs),
+      postSetInterval: getPostSetInterval(
+        state,
+        nowMs,
+        set.id,
+        set.postSetIntervalMs,
+      ),
       undoCompletionAvailable: canUndoCompletion(
         state,
         set.id,

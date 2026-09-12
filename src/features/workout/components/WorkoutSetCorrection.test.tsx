@@ -193,7 +193,7 @@ describe('WorkoutTimer latest-set correction', () => {
     expect(within(region).getByText('00:06')).toBeInTheDocument()
   })
 
-  it('keeps a paused workout paused while restoring the previous live rest interval', async () => {
+  it('keeps a paused workout paused while restoring the previous live rest state', async () => {
     const paused = transitionWorkout(buildTwoSetState(), {
       type: 'workoutPaused',
       atMs: 6_000,

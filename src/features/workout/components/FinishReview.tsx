@@ -67,7 +67,7 @@ export function FinishReview({
           </div>
           <div className="finish-review__summary-row">
             <dt>Total rest interval</dt>
-            <dd>{formatDuration(summary.totalRestIntervalMs)}</dd>
+            <dd>{formatDuration(summary.totalPostSetIntervalMs)}</dd>
           </div>
         </dl>
 

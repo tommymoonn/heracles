@@ -79,7 +79,7 @@ describe('latest set completion undo', () => {
         id: 'set-1',
         setNumber: 1,
         restTargetMs: 10_000,
-        restIntervalMs: null,
+        postSetIntervalMs: null,
       }),
     ])
     expect(undone.rest.targetDurationMs).toBe(10_000)

@@ -111,7 +111,7 @@ describe('WorkoutTimer save session', () => {
     if (completed.status !== 'completed') {
       throw new Error('Expected completed workout')
     }
-    expect(completed.session.sets[0]?.restIntervalMs).toBe(30_000)
+    expect(completed.session.sets[0]?.postSetIntervalMs).toBe(30_000)
   })
 
   it('does not publish success when Save persistence fails', async () => {

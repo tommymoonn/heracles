@@ -110,7 +110,7 @@ describe('WorkoutTimer rest loop', () => {
     if (state.status !== 'resting') {
       throw new Error('Expected the next set to start another rest')
     }
-    expect(state.session.sets[0]?.restIntervalMs).toBe(40_000)
+    expect(state.session.sets[0]?.postSetIntervalMs).toBe(40_000)
     expect(state.session.sets[0]?.restTargetMs).toBe(80_000)
   })
 
@@ -169,7 +169,7 @@ describe('WorkoutTimer rest loop', () => {
     expect(screen.getByText('-00:05')).toBeInTheDocument()
   })
 
-  it('Complete next set stops the overtime alert and records rest interval immediately', async () => {
+  it('Complete next set stops the overtime alert and records the post-set interval immediately', async () => {
     let nowMs = 37_000
     const overtime = transitionWorkout(restingState(30_000), {
       type: 'restTargetReached',
@@ -201,7 +201,7 @@ describe('WorkoutTimer rest loop', () => {
     if (state.status !== 'resting') {
       throw new Error('Expected the next set to start a new rest')
     }
-    expect(state.session.sets[0]?.restIntervalMs).toBe(38_000)
+    expect(state.session.sets[0]?.postSetIntervalMs).toBe(38_000)
   })
 
   it('Stop alert immediately disappears without changing overtime and stays stopped on settings sync', () => {

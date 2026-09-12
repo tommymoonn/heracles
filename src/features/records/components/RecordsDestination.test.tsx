@@ -23,7 +23,7 @@ function completedSession(
           completedAtMs: startedAtMs + 10_000,
           activeElapsedAtCompletionMs: 10_000,
           restTargetMs: 30_000,
-          restIntervalMs: 20_000,
+          postSetIntervalMs: 20_000,
         },
         {
           id: `${id}-set-2`,
@@ -31,7 +31,7 @@ function completedSession(
           completedAtMs: startedAtMs + 40_000,
           activeElapsedAtCompletionMs: 40_000,
           restTargetMs: 30_000,
-          restIntervalMs: 10_000,
+          postSetIntervalMs: 10_000,
         },
       ],
     },

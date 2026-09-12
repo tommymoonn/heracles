@@ -181,12 +181,12 @@ describe('workout persistence reducer-reachable invariants', () => {
     )
   })
 
-  it('rejects intermediate rest interval that disagrees with active-time history', () => {
+  it('rejects an intermediate post-set interval that disagrees with active-time history', () => {
     const persisted = serializeActiveWorkoutState(twoSetWorkout())
     const session = asRecord(persisted.session, 'session')
     const sets = asArray(session.sets, 'session.sets')
     const firstSet = asRecord(sets[0], 'first set')
-    firstSet.restIntervalMs = 1
+    firstSet.postSetIntervalMs = 1
 
     expect(() => deserializeActiveWorkoutState(persisted)).toThrow(
       PersistedDataError,
@@ -217,14 +217,14 @@ describe('workout persistence reducer-reachable invariants', () => {
     )
   })
 
-  it('rejects final rest interval that contradicts Finish active-time history', () => {
+  it('rejects a final post-set interval that contradicts Finish active-time history', () => {
     const persisted = serializeCompletedSession(
       complete(restingWorkout(), 2_500),
     )
     const session = asRecord(persisted.session, 'completed session')
     const sets = asArray(session.sets, 'completed session sets')
     const finalSet = asRecord(sets.at(-1), 'final set')
-    finalSet.restIntervalMs = 9_999
+    finalSet.postSetIntervalMs = 9_999
 
     expect(() => deserializeCompletedSession(persisted)).toThrow(
       PersistedDataError,

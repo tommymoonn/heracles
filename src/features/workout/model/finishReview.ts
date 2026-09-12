@@ -4,7 +4,7 @@ import type { FinishingWorkoutState } from './workoutState'
 export type FinishReviewSummary = Readonly<{
   workoutDurationMs: number
   setCount: number
-  totalRestIntervalMs: number
+  totalPostSetIntervalMs: number
 }>
 
 export function getFinishReviewSummary(
@@ -13,8 +13,8 @@ export function getFinishReviewSummary(
   return {
     workoutDurationMs: getActiveDurationMs(state, state.finishedAtMs),
     setCount: state.session.sets.length,
-    totalRestIntervalMs: state.session.sets.reduce(
-      (total, set) => total + (set.restIntervalMs ?? 0),
+    totalPostSetIntervalMs: state.session.sets.reduce(
+      (total, set) => total + (set.postSetIntervalMs ?? 0),
       0,
     ),
   }

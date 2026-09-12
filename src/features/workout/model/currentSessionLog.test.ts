@@ -37,7 +37,7 @@ describe('current-session set log', () => {
         setId: 'set-alpha',
         setNumber: 2,
         completionElapsedMs: 4_000,
-        restInterval: {
+        postSetInterval: {
           status: 'live',
           elapsedMs: 500,
           paused: false,
@@ -48,7 +48,7 @@ describe('current-session set log', () => {
         setId: 'set-zeta',
         setNumber: 1,
         completionElapsedMs: 1_000,
-        restInterval: {
+        postSetInterval: {
           status: 'finalized',
           durationMs: 3_000,
         },
@@ -62,12 +62,12 @@ describe('current-session set log', () => {
     const firstRead = getCurrentSessionLogRows(state, 5_500)
     const secondRead = getCurrentSessionLogRows(state, 6_500)
 
-    expect(firstRead[0]?.restInterval).toEqual({
+    expect(firstRead[0]?.postSetInterval).toEqual({
       status: 'live',
       elapsedMs: 500,
       paused: false,
     })
-    expect(secondRead[0]?.restInterval).toEqual({
+    expect(secondRead[0]?.postSetInterval).toEqual({
       status: 'live',
       elapsedMs: 1_500,
       paused: false,
@@ -85,7 +85,7 @@ describe('current-session set log', () => {
 
     expect(rows[0]).toMatchObject({
       setId: 'set-alpha',
-      restInterval: {
+      postSetInterval: {
         status: 'live',
         elapsedMs: 600,
         paused: true,
@@ -102,12 +102,12 @@ describe('current-session set log', () => {
 
     const rows = getCurrentSessionLogRows(finishing, 99_000)
 
-    expect(rows[0]?.restInterval).toEqual({
+    expect(rows[0]?.postSetInterval).toEqual({
       status: 'finalized',
       durationMs: 1_250,
     })
     expect(rows[0]?.undoCompletionAvailable).toBe(false)
-    expect(rows[1]?.restInterval).toEqual({
+    expect(rows[1]?.postSetInterval).toEqual({
       status: 'finalized',
       durationMs: 3_000,
     })

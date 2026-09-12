@@ -9,6 +9,7 @@ import {
 
 class FixtureDatabase extends EventTarget {
   readonly stores = new Set<string>()
+  readonly resets: string[] = []
   closed = false
 
   get objectStoreNames() {
@@ -20,6 +21,11 @@ class FixtureDatabase extends EventTarget {
   createObjectStore(name: string) {
     this.stores.add(name)
     return {} as IDBObjectStore
+  }
+
+  deleteObjectStore(name: string) {
+    this.resets.push(name)
+    this.stores.delete(name)
   }
 
   close() {
@@ -58,7 +64,7 @@ class FixtureFactory {
 }
 
 describe('IndexedDB driver opening', () => {
-  it('opens schema version 1 and applies the fresh-database migration', async () => {
+  it('opens schema version 2 and applies the fresh-database reset migration', async () => {
     const factory = new FixtureFactory()
 
     const driver = await openIndexedDbDriver(
@@ -69,6 +75,10 @@ describe('IndexedDB driver opening', () => {
     expect(factory.requestedName).toBe('heracles-fixture')
     expect(factory.requestedVersion).toBe(DATABASE_SCHEMA_VERSION)
     expect([...factory.database.stores].sort()).toEqual([
+      ACTIVE_WORKOUT_STORE,
+      COMPLETED_SESSIONS_STORE,
+    ])
+    expect(factory.database.resets).toEqual([
       ACTIVE_WORKOUT_STORE,
       COMPLETED_SESSIONS_STORE,
     ])

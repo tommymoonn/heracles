@@ -150,7 +150,7 @@ describe('workout persistence serialization', () => {
     const session = asRecord(persisted.session, 'session')
     const sets = asArray(session.sets, 'session.sets')
     const lastSet = asRecord(sets.at(-1), 'last set')
-    lastSet.restIntervalMs = 250
+    lastSet.postSetIntervalMs = 250
 
     expect(() => deserializeActiveWorkoutState(persisted)).toThrow(
       PersistedDataError,
@@ -162,7 +162,7 @@ describe('workout persistence serialization', () => {
     const session = asRecord(persisted.session, 'session')
     const sets = asArray(session.sets, 'session.sets')
     const lastSet = asRecord(sets.at(-1), 'last set')
-    lastSet.restIntervalMs = null
+    lastSet.postSetIntervalMs = null
 
     expect(() => deserializeCompletedSession(persisted)).toThrow(
       PersistedDataError,

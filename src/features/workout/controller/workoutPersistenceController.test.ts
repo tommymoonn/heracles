@@ -454,7 +454,7 @@ describe('WorkoutPersistenceController', () => {
 
     expect(storage.completedMoveCount).toBe(1)
     const saved = storage.completed.get('session-save-once')
-    expect(saved?.session.sets[0]?.restIntervalMs).toBe(3_000)
+    expect(saved?.session.sets[0]?.postSetIntervalMs).toBe(3_000)
 
     const clearsBeforeAcknowledgement = storage.clearCount
     await controller.dispatch({ type: 'completionAcknowledged' })

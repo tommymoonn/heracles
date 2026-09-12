@@ -6,7 +6,8 @@ export type WorkoutSetTiming = Readonly<{
   completedAtMs: number
   activeElapsedAtCompletionMs: number
   restTargetMs: number
-  restIntervalMs: number | null
+  /** Active elapsed time until the next set completion or workout Finish. */
+  postSetIntervalMs: number | null
 }>
 
 export type WorkoutSessionTiming = Readonly<{
@@ -141,7 +142,7 @@ function advanceLiveEventFloor(
   }
 }
 
-function closeRestInterval(
+function closePostSetInterval(
   session: WorkoutSessionTiming,
   rest: RestPeriodTiming,
   atMs: number,
@@ -151,8 +152,8 @@ function closeRestInterval(
     return session
   }
 
-  const restIntervalMs = Math.max(0, atMs - rest.startedAtMs)
-  const updatedLastSet: WorkoutSetTiming = { ...lastSet, restIntervalMs }
+  const postSetIntervalMs = Math.max(0, atMs - rest.startedAtMs)
+  const updatedLastSet: WorkoutSetTiming = { ...lastSet, postSetIntervalMs }
 
   return {
     ...session,
@@ -165,7 +166,7 @@ function closeOpenRest(state: LiveWorkoutState, atMs: number) {
     return state.session
   }
 
-  return closeRestInterval(state.session, state.rest, atMs)
+  return closePostSetInterval(state.session, state.rest, atMs)
 }
 
 function undoLatestSetCompletion(
@@ -189,7 +190,7 @@ function undoLatestSetCompletion(
   if (!previousSet) {
     return { status: 'active-set', session }
   }
-  if (previousSet.restIntervalMs === null) {
+  if (previousSet.postSetIntervalMs === null) {
     return null
   }
 
@@ -199,10 +200,10 @@ function undoLatestSetCompletion(
       latestSet.activeElapsedAtCompletionMs,
   )
   const restoredElapsedMs =
-    previousSet.restIntervalMs + activeElapsedSinceLatestCompletionMs
+    previousSet.postSetIntervalMs + activeElapsedSinceLatestCompletionMs
   const restoredSet: WorkoutSetTiming = {
     ...previousSet,
-    restIntervalMs: null,
+    postSetIntervalMs: null,
   }
   session = {
     ...session,
@@ -294,7 +295,7 @@ export function transitionWorkout(
           event.atMs,
         ),
         restTargetMs: event.restTargetMs,
-        restIntervalMs: null,
+        postSetIntervalMs: null,
       }
       const session: WorkoutSessionTiming = {
         ...sessionBeforeSet,

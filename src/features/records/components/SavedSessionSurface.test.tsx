@@ -21,7 +21,7 @@ function completedSession(id = 'session-42'): CompletedWorkoutState {
           completedAtMs: 11_000,
           activeElapsedAtCompletionMs: 10_000,
           restTargetMs: 30_000,
-          restIntervalMs: 20_000,
+          postSetIntervalMs: 20_000,
         },
         {
           id: 'set-2',
@@ -29,7 +29,7 @@ function completedSession(id = 'session-42'): CompletedWorkoutState {
           completedAtMs: 31_000,
           activeElapsedAtCompletionMs: 30_000,
           restTargetMs: 30_000,
-          restIntervalMs: 30_000,
+          postSetIntervalMs: 30_000,
         },
       ],
     },
@@ -73,7 +73,7 @@ describe('SavedSessionSurface', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('loads immutable timing-only set detail with finalized rest intervals', async () => {
+  it('loads immutable timing-only set detail with finalized post-set intervals', async () => {
     render(
       <SavedSessionSurface
         deleteSession={vi.fn()}

@@ -1,5 +1,5 @@
 export const DATABASE_NAME = 'heracles'
-export const DATABASE_SCHEMA_VERSION = 1
+export const DATABASE_SCHEMA_VERSION = 2
 
 export const ACTIVE_WORKOUT_STORE = 'active-workout'
 export const COMPLETED_SESSIONS_STORE = 'completed-sessions'
@@ -10,6 +10,7 @@ export type WorkoutStoreName =
 export type MigrationSchema = Readonly<{
   hasObjectStore: (name: WorkoutStoreName) => boolean
   createObjectStore: (name: WorkoutStoreName) => void
+  resetObjectStore: (name: WorkoutStoreName) => void
 }>
 
 export type DatabaseMigration = Readonly<{
@@ -27,6 +28,16 @@ export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
       if (!schema.hasObjectStore(COMPLETED_SESSIONS_STORE)) {
         schema.createObjectStore(COMPLETED_SESSIONS_STORE)
       }
+    },
+  },
+  {
+    version: 2,
+    migrate: (schema) => {
+      // Pre-release v1 persisted a misleading rest-labelled timing field.
+      // Reset only workout stores so incompatible records cannot surface at
+      // startup; settings live outside this IndexedDB database.
+      schema.resetObjectStore(ACTIVE_WORKOUT_STORE)
+      schema.resetObjectStore(COMPLETED_SESSIONS_STORE)
     },
   },
 ]
