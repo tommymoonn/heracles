@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, startWorkout } from './fixtures'
+import { test, expect, startWorkout, completeSet } from './fixtures'
 import {
   backupFixture,
   chooseBackup,
@@ -38,6 +38,53 @@ test('backup download and import distinguish duplicates, conflicts and new sessi
   const list = page.getByRole('list', { name: 'Completed sessions' })
   await expect(list.getByRole('listitem')).toHaveCount(2)
   await expect(list.getByRole('button').last()).toContainText('00:40 workout')
+})
+
+test('a short workout exports v2 and edited v1 import cannot mutate sessions', async ({
+  page,
+}) => {
+  await startWorkout(page)
+  await completeSet(page, 1)
+  await page
+    .getByRole('button', { name: 'Finish workout', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Save session', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('saved')
+  await page.clock.fastForward(1_400)
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Backup', exact: true }).click()
+  const path = await (await download).path()
+  if (!path) throw new Error('Backup download missing')
+  const document = await readFile(path, 'utf8')
+  const exported = JSON.parse(document) as {
+    version: number
+    sessions: Array<{ session: { sets: Record<string, unknown>[] } }>
+  }
+  expect(exported.version).toBe(2)
+  expect(exported.sessions[0]?.session.sets[0]).toHaveProperty(
+    'postSetIntervalMs',
+  )
+  expect(document).not.toContain('"restIntervalMs"')
+  expect(document).not.toContain('"actualRestMs"')
+
+  await chooseBackup(
+    page,
+    'Import',
+    JSON.stringify({ ...exported, version: 1 }),
+  )
+  await expect(page.getByRole('alert')).toContainText(
+    'Unable to import backup. Try again.',
+  )
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Records', exact: true }).click()
+  await page.getByRole('radio', { name: 'List', exact: true }).check()
+  await expect(
+    page
+      .getByRole('list', { name: 'Completed sessions' })
+      .getByRole('listitem'),
+  ).toHaveCount(1)
 })
 
 test('destructive restore always confirms, Cancel is safe and accepted backup replaces data and unfinished workout', async ({

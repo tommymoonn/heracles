@@ -49,8 +49,25 @@ function completedSession(
 }
 
 describe('backup document', () => {
-  it('uses the v1 Heracles backup envelope and exports completed sessions and supported settings', () => {
-    const session = completedSession('session-backup', 10_000, 70_000)
+  it('uses the v2 envelope and truthful set terminology with unchanged settings', () => {
+    let session = transitionWorkout(initialWorkoutState, {
+      type: 'workoutStarted',
+      sessionId: 'session-backup',
+      atMs: 10_000,
+    })
+    session = transitionWorkout(session, {
+      type: 'setCompleted',
+      setId: 'set-1',
+      atMs: 20_000,
+      restTargetMs: 90_000,
+    })
+    session = transitionWorkout(session, {
+      type: 'finishRequested',
+      atMs: 70_000,
+    })
+    session = transitionWorkout(session, { type: 'sessionSaved' })
+    if (session.status !== 'completed')
+      throw new Error('Expected completed fixture')
     const documentText = createBackupDocument([session], settings)
     const parsed = JSON.parse(documentText) as Record<string, unknown>
 
@@ -59,6 +76,10 @@ describe('backup document', () => {
       version: BACKUP_VERSION,
       settings,
     })
+    expect(parsed.version).toBe(2)
+    expect(documentText).toContain('"postSetIntervalMs"')
+    expect(documentText).not.toContain('"restIntervalMs"')
+    expect(documentText).not.toContain('"actualRestMs"')
     expect(parsed).not.toHaveProperty('activeWorkout')
 
     const sessions = parsed.sessions as unknown[]
@@ -69,7 +90,7 @@ describe('backup document', () => {
   it('represents installation-default settings explicitly when nothing has been persisted', () => {
     expect(JSON.parse(createBackupDocument([], null))).toEqual({
       format: 'heracles-backup',
-      version: 1,
+      version: 2,
       sessions: [],
       settings: null,
     })
@@ -136,7 +157,7 @@ describe('backup export', () => {
     expect(filename).toBe('heracles-backup-20260905T123456Z.json')
     expect(JSON.parse(text)).toMatchObject({
       format: 'heracles-backup',
-      version: 1,
+      version: 2,
       settings,
     })
   })

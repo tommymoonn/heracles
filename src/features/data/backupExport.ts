@@ -10,7 +10,7 @@ export {
   BACKUP_FORMAT,
   BACKUP_VERSION,
   createBackupDocument,
-  type HeraclesBackupV1,
+  type HeraclesBackupV2,
 } from './backupFormat'
 
 type BackupWorkoutReader = Readonly<{

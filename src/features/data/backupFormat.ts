@@ -10,16 +10,16 @@ import {
 } from '../../storage/workoutSerialization'
 
 export const BACKUP_FORMAT = 'heracles-backup'
-export const BACKUP_VERSION = 1
+export const BACKUP_VERSION = 2
 
-export type HeraclesBackupV1 = Readonly<{
+export type HeraclesBackupV2 = Readonly<{
   format: typeof BACKUP_FORMAT
   version: typeof BACKUP_VERSION
   sessions: readonly Record<string, unknown>[]
   settings: AppSettings | null
 }>
 
-export type ParsedHeraclesBackupV1 = Readonly<{
+export type ParsedHeraclesBackupV2 = Readonly<{
   sessions: readonly CompletedWorkoutState[]
   settings: AppSettings | null
 }>
@@ -71,7 +71,7 @@ export function createBackupDocument(
   sessions: readonly CompletedWorkoutState[],
   settings: AppSettings | null,
 ) {
-  const envelope: HeraclesBackupV1 = {
+  const envelope: HeraclesBackupV2 = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     sessions: validateAndSerializeSessions(sessions),
@@ -83,7 +83,7 @@ export function createBackupDocument(
 
 export function parseBackupDocument(
   documentText: string,
-): ParsedHeraclesBackupV1 {
+): ParsedHeraclesBackupV2 {
   let parsed: unknown
   try {
     parsed = JSON.parse(documentText)

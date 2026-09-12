@@ -59,21 +59,24 @@ function backupDocument(sessions: readonly CompletedWorkoutState[]) {
 }
 
 describe('best-effort session import', () => {
-  it('rejects an unsupported backup version before opening mutable storage', async () => {
-    const openWorkoutStorage = vi.fn()
-    const documentText = JSON.stringify({
-      format: BACKUP_FORMAT,
-      version: BACKUP_VERSION + 1,
-      sessions: [],
-      settings,
-    })
+  it.each([1, BACKUP_VERSION + 1])(
+    'rejects unsupported backup version %s before opening mutable storage',
+    async (version) => {
+      const openWorkoutStorage = vi.fn()
+      const documentText = JSON.stringify({
+        format: BACKUP_FORMAT,
+        version,
+        sessions: [],
+        settings,
+      })
 
-    await expect(
-      importBackupSessions(documentText, { openWorkoutStorage }),
-    ).rejects.toThrow()
+      await expect(
+        importBackupSessions(documentText, { openWorkoutStorage }),
+      ).rejects.toThrow()
 
-    expect(openWorkoutStorage).not.toHaveBeenCalled()
-  })
+      expect(openWorkoutStorage).not.toHaveBeenCalled()
+    },
+  )
 
   it('validates every imported session before opening mutable storage', async () => {
     const valid = serializeCompletedSession(

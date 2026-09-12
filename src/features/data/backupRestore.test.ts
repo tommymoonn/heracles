@@ -67,6 +67,29 @@ beforeEach(() => {
 })
 
 describe('full backup restore', () => {
+  it('rejects v1 before confirmation or any mutation', async () => {
+    const confirmRestore = vi.fn()
+    const openWorkoutStorage = vi.fn()
+    const settingsStorage = {
+      captureRollbackSnapshot: vi.fn(),
+      replace: vi.fn(),
+      restoreRollbackSnapshot: vi.fn(),
+    }
+    const v1 = JSON.parse(backupDocument()) as Record<string, unknown>
+    v1.version = 1
+
+    await expect(
+      restoreBackup(JSON.stringify(v1), {
+        confirmRestore,
+        openWorkoutStorage,
+        settingsStorage,
+      }),
+    ).rejects.toThrow('Backup version is not supported')
+    expect(confirmRestore).not.toHaveBeenCalled()
+    expect(openWorkoutStorage).not.toHaveBeenCalled()
+    expect(settingsStorage.replace).not.toHaveBeenCalled()
+  })
+
   it('waits for existing writers before opening replacement storage', async () => {
     let release!: () => void
     const drained = new Promise<void>((resolve) => {
