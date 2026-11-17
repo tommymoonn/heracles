@@ -6,9 +6,9 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot "Cli.Common.ps1")
 
 $cli = ConvertFrom-CliArguments -Arguments $args -OptionSpecs @{
-    project = @{ Aliases = @('-p'); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
-    tag = @{}
-    'require-changelog' = @{ Kind = 'Switch' }
+    project = @{ Aliases = @('-p', '-ProjectRoot'); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
+    tag = @{ Aliases = @('-Tag') }
+    'require-changelog' = @{ Kind = 'Switch'; Aliases = @('-RequireChangelogEntry') }
 }
 
 if ($cli['help']) {
@@ -20,6 +20,8 @@ Options:
   --tag <tag>                   Expected release tag.
   --require-changelog           Require a matching dated changelog entry and link.
   -h, --help                    Show this help.
+
+Legacy PowerShell flags remain accepted for compatibility.
 '@
     return
 }
@@ -126,8 +128,9 @@ if ($RequireChangelog) {
     }
 }
 
-Write-Host "Release configuration is valid."
-Write-Host "Version: $version"
+Write-CliHeading -Text 'Release validation'
+Write-CliSuccess -Message 'Release configuration is valid.'
+Write-CliDetail -Label 'Version' -Value $version
 if (-not [string]::IsNullOrWhiteSpace($effectiveTag)) {
-    Write-Host "Tag:     $effectiveTag"
+    Write-CliDetail -Label 'Tag' -Value $effectiveTag
 }

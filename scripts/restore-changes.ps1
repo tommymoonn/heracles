@@ -6,12 +6,12 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot "Cli.Common.ps1")
 
 $cli = ConvertFrom-CliArguments -Arguments $args -OptionSpecs @{
-    project = @{ Aliases = @("-p"); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
-    backup = @{}
-    "dry-run" = @{ Kind = "Switch"; Aliases = @("-n") }
+    project = @{ Aliases = @('-p', '-ProjectRoot'); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
+    backup = @{ Aliases = @('-BackupPath') }
+    'dry-run' = @{ Kind = 'Switch'; Aliases = @('-n', '-DryRun') }
 }
 
-if ($cli["help"]) {
+if ($cli['help']) {
     Write-CliHelp @'
 Usage: .\scripts\restore-changes.ps1 [options]
 
@@ -20,21 +20,18 @@ Options:
   --backup <path>               Restore a specific backup.
   -n, --dry-run                 Preview without restoring files.
   -h, --help                    Show this help.
+
+Legacy PowerShell flags remain accepted for compatibility.
 '@
     return
 }
 
-$ProjectRoot = [string]$cli["project"]
-$BackupPath = $cli["backup"]
-$DryRun = [bool]$cli["dry-run"]
+$ProjectRoot = $cli['project']
+$BackupPath = $cli['backup']
+$DryRun = [bool]$cli['dry-run']
 
-$ProjectRoot = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd([char[]]@("\", "/"))
-$PathComparison = if ($IsWindows) {
-    [System.StringComparison]::OrdinalIgnoreCase
-}
-else {
-    [System.StringComparison]::Ordinal
-}
+$ProjectRoot = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd([char[]]@('\', '/'))
+$PathComparison = [System.StringComparison]::OrdinalIgnoreCase
 $DirectorySeparator = [System.IO.Path]::DirectorySeparatorChar
 $ProjectRootPrefix = "$ProjectRoot$DirectorySeparator"
 
@@ -44,19 +41,20 @@ function Resolve-SafeProjectPath {
         [string]$RelativePath
     )
 
-    $portable = $RelativePath.Trim().Replace("\", "/")
+    $normalized = $RelativePath.Trim().Replace([char]'/', $DirectorySeparator).Replace([char]'\', $DirectorySeparator)
 
-    if (
-        [string]::IsNullOrWhiteSpace($portable) -or
-        $portable.StartsWith("/") -or
-        $portable -match '^[A-Za-z]:' -or
-        $portable -match '(^|/)\.\.(/|$)' -or
-        $portable -match '(^|/)\.git(/|$)'
-    ) {
+    if ([string]::IsNullOrWhiteSpace($normalized)) {
+        throw "Encountered an empty project-relative path."
+    }
+
+    if ([System.IO.Path]::IsPathRooted($normalized) -or $normalized -match '(^|[\\/])\.\.([\\/]|$)') {
         throw "Unsafe project-relative path: $RelativePath"
     }
 
-    $normalized = $portable.Replace([char]"/", $DirectorySeparator)
+    if ($normalized -match '^(\.git)([\\/]|$)') {
+        throw "Refusing to restore .git content: $RelativePath"
+    }
+
     $fullPath = [System.IO.Path]::GetFullPath((Join-Path $ProjectRoot $normalized))
 
     if (-not $fullPath.StartsWith($ProjectRootPrefix, $PathComparison)) {
@@ -72,111 +70,114 @@ if (-not (Test-Path -LiteralPath $ProjectRoot -PathType Container)) {
 
 $projectName = Split-Path $ProjectRoot -Leaf
 $backupBase = if ($env:LOCALAPPDATA) {
-    Join-Path (Join-Path (Join-Path $env:LOCALAPPDATA "Heracles") "ChangeImports") $projectName
+    Join-Path $env:LOCALAPPDATA "Heracles\ChangeImports\$projectName"
 }
 else {
-    Join-Path (Join-Path ([System.IO.Path]::GetTempPath()) "Heracles-ChangeImports") $projectName
+    Join-Path ([System.IO.Path]::GetTempPath()) "Heracles-ChangeImports\$projectName"
 }
 
-if ([string]::IsNullOrWhiteSpace([string]$BackupPath)) {
+if ([string]::IsNullOrWhiteSpace($BackupPath)) {
     if (-not (Test-Path -LiteralPath $backupBase -PathType Container)) {
-        throw "No change-import backups were found for '$projectName' under: $backupBase"
+        throw "No ChatGPT import backups were found for '$projectName' under: $backupBase"
     }
 
     $latestBackup = Get-ChildItem -LiteralPath $backupBase -Directory |
-        Sort-Object LastWriteTimeUtc, Name -Descending |
+        Sort-Object LastWriteTimeUtc -Descending |
         Select-Object -First 1
 
     if ($null -eq $latestBackup) {
-        throw "No change-import backups were found for '$projectName' under: $backupBase"
+        throw "No ChatGPT import backups were found for '$projectName' under: $backupBase"
     }
 
     $BackupPath = $latestBackup.FullName
 }
 else {
-    $BackupPath = [System.IO.Path]::GetFullPath([string]$BackupPath)
+    $BackupPath = [System.IO.Path]::GetFullPath($BackupPath)
 }
 
 if (-not (Test-Path -LiteralPath $BackupPath -PathType Container)) {
     throw "Backup directory does not exist: $BackupPath"
 }
 
-$backupFiles = @(Get-ChildItem -LiteralPath $BackupPath -File -Recurse -Force)
-$backupDirectories = @(
-    Get-ChildItem -LiteralPath $BackupPath -Directory -Recurse -Force |
-        Sort-Object { $_.FullName.Length }
-)
+$backupFiles = @(Get-ChildItem -LiteralPath $BackupPath -File -Recurse -Force | Sort-Object FullName)
+$backupDirectories = @(Get-ChildItem -LiteralPath $BackupPath -Directory -Recurse -Force |
+    Sort-Object { $_.FullName.Length }, FullName)
 
 if ($backupFiles.Count -eq 0 -and $backupDirectories.Count -eq 0) {
     throw "Backup directory is empty: $BackupPath"
 }
 
-foreach ($file in $backupFiles) {
-    $relativePath = [System.IO.Path]::GetRelativePath($BackupPath, $file.FullName)
-    [void](Resolve-SafeProjectPath -RelativePath $relativePath)
-}
-
+$directoryOperations = [System.Collections.Generic.List[object]]::new()
 foreach ($directory in $backupDirectories) {
     $relativePath = [System.IO.Path]::GetRelativePath($BackupPath, $directory.FullName)
-    [void](Resolve-SafeProjectPath -RelativePath $relativePath)
+    $targetPath = Resolve-SafeProjectPath -RelativePath $relativePath
+
+    if (-not (Test-Path -LiteralPath $targetPath -PathType Container)) {
+        $directoryOperations.Add([pscustomobject]@{
+            RelativePath = $relativePath
+            TargetPath = $targetPath
+        })
+    }
 }
 
-Write-Host "Backup:  $BackupPath"
-Write-Host "Project: $ProjectRoot"
-Write-Host ""
+$fileOperations = [System.Collections.Generic.List[object]]::new()
+foreach ($file in $backupFiles) {
+    $relativePath = [System.IO.Path]::GetRelativePath($BackupPath, $file.FullName)
+    $targetPath = Resolve-SafeProjectPath -RelativePath $relativePath
+    $fileOperations.Add([pscustomobject]@{
+        RelativePath = $relativePath
+        SourcePath = $file.FullName
+        TargetPath = $targetPath
+    })
+}
+
+Write-CliHeading -Text $(if ($DryRun) { "Backup restore preview" } else { "Restore changed-files backup" })
+Write-CliDetail -Label "Backup" -Value $BackupPath -ValueTone 'Important'
+Write-CliDetail -Label "Project" -Value $ProjectRoot -ValueTone 'Important'
+Write-CliText -Text ""
 
 $createdDirectoryCount = 0
-$restoredFileCount = 0
-
-foreach ($directory in $backupDirectories) {
-    $relativePath = [System.IO.Path]::GetRelativePath($BackupPath, $directory.FullName)
-    $targetPath = Resolve-SafeProjectPath -RelativePath $relativePath
-
-    if (Test-Path -LiteralPath $targetPath -PathType Container) {
+foreach ($operation in $directoryOperations) {
+    if ($DryRun) {
+        Write-CliStatus -Label "CREATE" -Message $operation.RelativePath -Tone 'Important'
         continue
     }
 
-    if ($DryRun) {
-        Write-Host "WOULD CREATE  $relativePath"
-    }
-    else {
-        New-Item -ItemType Directory -Path $targetPath -Force | Out-Null
-        Write-Host "CREATED       $relativePath"
-    }
-
+    New-Item -ItemType Directory -Path $operation.TargetPath -Force | Out-Null
     $createdDirectoryCount++
+    Write-CliStatus -Label "CREATE" -Message $operation.RelativePath -Tone 'Important'
 }
 
-foreach ($file in $backupFiles) {
-    $relativePath = [System.IO.Path]::GetRelativePath($BackupPath, $file.FullName)
-    $targetPath = Resolve-SafeProjectPath -RelativePath $relativePath
-
+$restoredFileCount = 0
+foreach ($operation in $fileOperations) {
     if ($DryRun) {
-        Write-Host "WOULD RESTORE $relativePath"
-        $restoredFileCount++
+        Write-CliStatus -Label "RESTORE" -Message $operation.RelativePath -Tone 'Important'
         continue
     }
 
-    $targetParent = Split-Path $targetPath -Parent
+    $targetParent = Split-Path $operation.TargetPath -Parent
     New-Item -ItemType Directory -Path $targetParent -Force | Out-Null
-    Copy-Item -LiteralPath $file.FullName -Destination $targetPath -Force
-    Write-Host "RESTORED      $relativePath"
+    Copy-Item -LiteralPath $operation.SourcePath -Destination $operation.TargetPath -Force
     $restoredFileCount++
+    Write-CliStatus -Label "RESTORE" -Message $operation.RelativePath -Tone 'Important'
 }
 
-Write-Host ""
-Write-Host "Restored files:      $restoredFileCount"
-Write-Host "Created directories: $createdDirectoryCount"
-
+Write-CliText -Text ""
 if ($DryRun) {
-    Write-Host "Mode: dry run, no project files were changed"
+    Write-CliSuccess -Message "Preview complete"
+    Write-CliDetail -Label "Would create" -Value "$($directoryOperations.Count) directories"
+    Write-CliDetail -Label "Would restore" -Value "$($fileOperations.Count) files"
+    Write-CliDetail -Label "Mode" -Value "dry run"
 }
 else {
-    Write-Warning "Backups contain overwritten and deleted paths only. Files newly added by an import are not automatically removed by restore-changes.ps1."
+    Write-CliSuccess -Message "Restore complete"
+    Write-CliDetail -Label "Created" -Value "$createdDirectoryCount directories"
+    Write-CliDetail -Label "Restored" -Value "$restoredFileCount files"
+    Write-CliWarning -Message "The current importer does not record newly added files. This restore reinstates overwritten or deleted paths only. Review untracked files before considering the import fully reverted."
 
     if (Test-Path -LiteralPath (Join-Path $ProjectRoot ".git")) {
-        Write-Host ""
-        Write-Host "Git status:"
+        Write-CliText -Text ""
+        Write-CliHeading -Text "Git status"
         & git -C $ProjectRoot status --short
     }
 }

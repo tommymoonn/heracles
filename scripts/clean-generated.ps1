@@ -6,11 +6,11 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot "Cli.Common.ps1")
 
 $cli = ConvertFrom-CliArguments -Arguments $args -OptionSpecs @{
-    project = @{ Aliases = @('-p'); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
-    deps = @{ Kind = 'Switch' }
-    all = @{ Kind = 'Switch' }
-    'dry-run' = @{ Kind = 'Switch'; Aliases = @('-n') }
-    force = @{ Kind = 'Switch'; Aliases = @('-f') }
+    project = @{ Aliases = @('-p', '-ProjectRoot'); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
+    deps = @{ Kind = 'Switch'; Aliases = @('-Dependencies') }
+    all = @{ Kind = 'Switch'; Aliases = @('-All') }
+    'dry-run' = @{ Kind = 'Switch'; Aliases = @('-n', '-DryRun') }
+    force = @{ Kind = 'Switch'; Aliases = @('-f', '-Force') }
 }
 
 if ($cli['help']) {
@@ -19,11 +19,13 @@ Usage: .\scripts\clean-generated.ps1 [options]
 
 Options:
   -p, --project <path>          Project root to clean.
-  --deps                        Remove node_modules in addition to generated output.
-  --all                         Remove all supported generated output, including dependencies.
+  --deps                        Remove node_modules.
+  --all                         Remove generated output and dependencies.
   -n, --dry-run                 Preview cleanup only.
   -f, --force                   Allow selected tracked content to be removed.
   -h, --help                    Show this help.
+
+Legacy PowerShell flags remain accepted for compatibility.
 '@
     return
 }
@@ -88,27 +90,6 @@ function Get-PathSize {
     return [long]$measurement.Sum
 }
 
-function Format-ByteSize {
-    param(
-        [Parameter(Mandatory)]
-        [long]$Bytes
-    )
-
-    if ($Bytes -ge 1GB) {
-        return "{0:N2} GB" -f ($Bytes / 1GB)
-    }
-
-    if ($Bytes -ge 1MB) {
-        return "{0:N2} MB" -f ($Bytes / 1MB)
-    }
-
-    if ($Bytes -ge 1KB) {
-        return "{0:N2} KB" -f ($Bytes / 1KB)
-    }
-
-    return "$Bytes B"
-}
-
 function Get-TrackedPathsUnder {
     param(
         [Parameter(Mandatory)]
@@ -137,16 +118,40 @@ if ($All) {
     $Dependencies = $true
 }
 
+$scope = [System.Collections.Generic.List[string]]::new()
+$scope.Add("generated outputs and caches")
+if ($Dependencies) {
+    $scope.Add("dependencies")
+}
+
+$modeLabel = if ($DryRun) { "dry run" } else { "apply" }
+Write-CliHeading -Text "Generated output cleanup"
+Write-CliDetail -Label "Project" -Value $ProjectRoot -ValueTone 'Important'
+Write-CliDetail -Label "Scope" -Value ($scope -join ", ")
+Write-CliDetail -Label "Mode" -Value $modeLabel
+if ($Force) {
+    Write-CliWarning -Message "Tracked-file protection is disabled by --force."
+}
+
 $targets = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
 foreach ($path in @(
     "dist",
+    "dist-ssr",
     "coverage",
-    ".eslintcache",
+    ".nyc_output",
+    "test-results",
+    "playwright-report",
+    "blob-report",
+    "artifacts",
     ".vite",
+    ".eslintcache",
+    ".stylelintcache",
+    ".parcel-cache",
+    ".turbo",
+    ".pnpm-store",
     "node_modules/.vite",
-    "node_modules/.cache",
-    "node_modules/.tmp"
+    "node_modules/.cache"
 )) {
     [void]$targets.Add($path)
 }
@@ -189,34 +194,67 @@ foreach ($relativePath in ($targets | Sort-Object { $_.Length })) {
     })
 }
 
+$preservedTargets = [System.Collections.Generic.List[string]]::new()
+if (-not $Dependencies -and (Test-Path -LiteralPath (Join-Path $ProjectRoot "node_modules"))) {
+    $preservedTargets.Add("node_modules (use --deps to remove)")
+}
+
+if ($preservedTargets.Count -gt 0) {
+    Write-Host ""
+    Write-CliHeading -Text "Preserved"
+    foreach ($preservedTarget in $preservedTargets) {
+        Write-CliStatus -Label "PRESERVE" -Message $preservedTarget -Tone 'Muted' -MessageTone 'Muted'
+    }
+}
+
 if ($existingTargets.Count -eq 0) {
-    Write-Host "No selected generated output exists."
+    Write-Host ""
+    Write-CliSuccess -Message "No selected generated output exists"
     exit 0
 }
+
+$cleanupHeading = if ($DryRun) { "Cleanup preview" } else { "Cleanup" }
+Write-Host ""
+Write-CliHeading -Text $cleanupHeading
 
 $totalBytes = 0L
 foreach ($target in $existingTargets) {
     $totalBytes += $target.Size
-    $sizeLabel = Format-ByteSize -Bytes $target.Size
+}
 
-    if ($DryRun) {
-        Write-Host ("WOULD REMOVE {0,-42} {1,12}" -f $target.RelativePath, $sizeLabel)
-    }
-    else {
+$progressId = 31
+try {
+    for ($index = 0; $index -lt $existingTargets.Count; $index++) {
+        $target = $existingTargets[$index]
+        $sizeLabel = Format-CliByteSize -Bytes $target.Size
+        $message = "$($target.RelativePath) ($sizeLabel)"
+
+        if ($DryRun) {
+            Write-CliStatus -Label "WOULD REMOVE" -Message $message -Tone 'Important'
+            continue
+        }
+
+        if ($existingTargets.Count -gt 1) {
+            Write-CliProgress -Activity "Cleaning generated output" -Status $target.RelativePath -Current ($index + 1) -Total $existingTargets.Count -Id $progressId
+        }
+
         Remove-Item -LiteralPath $target.FullPath -Recurse -Force
-        Write-Host ("REMOVED      {0,-42} {1,12}" -f $target.RelativePath, $sizeLabel)
+        Write-CliStatus -Label "REMOVE" -Message $message -Tone 'Important'
     }
+}
+finally {
+    Complete-CliProgress -Id $progressId -Activity "Cleaning generated output"
 }
 
 Write-Host ""
 if ($DryRun) {
-    Write-Host "Would free approximately: $(Format-ByteSize -Bytes $totalBytes)"
-    Write-Host "Mode: dry run, nothing was removed"
+    Write-CliSuccess -Message "Cleanup preview complete"
+    Write-CliDetail -Label "Would remove" -Value "$($existingTargets.Count) target(s)"
+    Write-CliDetail -Label "Would free" -Value (Format-CliByteSize -Bytes $totalBytes)
+    Write-CliDetail -Label "Mode" -Value "dry run"
 }
 else {
-    Write-Host "Freed approximately: $(Format-ByteSize -Bytes $totalBytes)"
-}
-
-if (-not $Dependencies) {
-    Write-Host "node_modules was preserved. Use --deps or --all to remove it."
+    Write-CliSuccess -Message "Cleanup complete"
+    Write-CliDetail -Label "Removed" -Value "$($existingTargets.Count) target(s)"
+    Write-CliDetail -Label "Freed" -Value (Format-CliByteSize -Bytes $totalBytes)
 }

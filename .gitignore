@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+.pnpm-store/
 
 # Build output
 dist/
@@ -13,8 +14,10 @@ artifacts/
 
 # Test and coverage output
 coverage/
+.nyc_output/
 test-results/
 playwright-report/
+blob-report/
 
 # Logs
 *.log
@@ -31,10 +34,13 @@ pnpm-debug.log*
 Thumbs.db
 Desktop.ini
 
-# TypeScript and tooling caches
+# Tooling caches
 *.tsbuildinfo
 .eslintcache
+.stylelintcache
 .vite/
+.parcel-cache/
+.turbo/
 
 # Python tooling caches
 __pycache__/
@@ -45,7 +51,7 @@ __pycache__/
 *.tmp
 *.swp
 
-# Local planning and project work files
+# Local planning and development work
 /.agent-work/
 /.plans/
 /.project/

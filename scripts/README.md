@@ -1,235 +1,121 @@
-# Project Scripts
+# Project scripts
 
-Run from the project root with PowerShell 7.
+Run these commands from the repository root with PowerShell 7. The `pnpm run` aliases in `package.json` call the same scripts.
 
-Public flags use Git-style `--kebab-case`. No legacy wrapper names or PowerShell-style compatibility aliases are supported.
-
-Every command supports `-h` / `--help`.
+Commands use `--kebab-case` flags. The newer CLI also accepts compatible historical PowerShell-style names where supported. Use `-h` or `--help` to inspect a command's options.
 
 ## Commands
 
-| Script                | Purpose                                                     | Example                                                |
-| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
-| `apply-changes.ps1`   | Apply a changed-files ZIP safely.                           | `.\scripts\apply-changes.ps1 --dry-run`                |
-| `package-changes.ps1` | Package current Git changes.                                | `.\scripts\package-changes.ps1 --name "phase-0.1.0.4"` |
-| `review-changes.ps1`  | Summarize working-tree changes.                             | `.\scripts\review-changes.ps1 --files`                 |
-| `restore-changes.ps1` | Restore overwritten/deleted paths from an import backup.    | `.\scripts\restore-changes.ps1 --dry-run`              |
-| `clean-generated.ps1` | Remove generated frontend output and caches safely.         | `.\scripts\clean-generated.ps1 --dry-run`              |
-| `zip-project.ps1`     | Create `heracles(yyMMddHHmm).zip` using `.zipignore`.       | `.\scripts\zip-project.ps1`                            |
-| `set-version.ps1`     | Update web package version metadata transactionally.        | `.\scripts\set-version.ps1 0.1.0`                      |
-| `check-release.ps1`   | Validate web package, tag, and optional changelog metadata. | `.\scripts\check-release.ps1 --tag v0.1.0`             |
+| Script | Purpose | pnpm alias |
+| --- | --- | --- |
+| `apply-changes.ps1` | Preview or apply a changed-files ZIP | `changes:peek`, `changes:apply`, `changes:apply:force` |
+| `package-changes.ps1` | Export tracked changes, deletions, and optional untracked files | `changes:package` |
+| `restore-changes.ps1` | Restore backed-up overwritten/deleted files | `changes:restore` |
+| `review-changes.ps1` | Summarize Git changes and review flags | `changes:review` |
+| `clean-generated.ps1` | Remove generated files, caches, optionally dependencies | `clean`, `clean:all` |
+| `zip-project.ps1` | Export committed source or a filtered working tree | `zip:repo`, `zip:workspace` |
+| `check-release.ps1` | Verify pnpm lock, version, tag, optional changelog | `version:check`, `release:check` |
+| `set-version.ps1` | Transactionally update the Heracles package version | `version:set` |
 
-## Common flags
+### Common flags and output
 
-Use the same long names when a command exposes the same concept:
+The same concepts use the same flag names wherever available: `--project`, `--output`, `--dry-run`, `--force`, `--help`. Short flags include `-p`, `-o`, `-f`, and `-h`; `-n` means `--dry-run` on previewable commands but `--name` on `package-changes.ps1`.
 
-```text
---project <path>
---output <path>
---dry-run
---force
---help
-```
+`Cli.Common.ps1` provides argument parsing, permanent progress steps, size formatting, and status messages. Output is readable without color and in CI. Set `NO_COLOR=1` to disable semantic color and transient progress.
 
-Short aliases are command-specific. `-p`, `-o`, `-f`, and `-h` keep their obvious meanings where exposed; `-n` is `--dry-run` on previewable commands but `--name` on `package-changes.ps1`.
+## Changed-files workflow
 
-## `apply-changes.ps1`
-
-```text
---zip <path>
--p, --project <path>
---downloads <path>
---pattern <glob>
---strip-root
--n, --dry-run
---allow-dirty
---no-backup
---allow-directory-deletion
--h, --help
-```
-
-Without `--zip`, the newest file matching `heracles*.zip` in Downloads is selected by modification time. Browser duplicate names such as `heracles(1).zip` and `heracles(2).zip` are valid matches.
-
-Tracked working-tree changes are rejected by default. Use `--allow-dirty` only after reviewing the risk.
-
-Overwritten and deleted paths are backed up before mutation unless `--no-backup` is supplied. Backups live outside the repository under:
-
-```text
-%LOCALAPPDATA%\Heracles\ChangeImports\<project-name>\
-```
-
-A temporary-directory equivalent is used when `LOCALAPPDATA` is unavailable.
-
-The importer rejects absolute paths, parent traversal, `.git` targets, unsafe deletion-manifest entries, and directory deletions that are not both explicitly marked with `dir:` and enabled with `--allow-directory-deletion`.
+First inspect the working tree:
 
 ```powershell
-.\scripts\apply-changes.ps1 --dry-run
-.\scripts\apply-changes.ps1 --zip ..\heracles-phase-0.1.0.4-changed-files.zip
+pnpm run changes:review
+pnpm run changes:review --files
 ```
 
-## `package-changes.ps1`
-
-```text
--n, --name <slug>
--p, --project <path>
--o, --output <path>
---tracked-only
--f, --force
--h, --help
-```
-
-Packaging is driven by Git state:
-
-- modified tracked files are copied;
-- tracked deletions are recorded in `.chatgpt-delete-manifest.txt`;
-- untracked non-ignored files are included by default;
-- ignored files are naturally excluded by `git ls-files --others --exclude-standard`;
-- `.git` content is never packaged.
-
-Use `--tracked-only` when untracked files must be excluded.
+Package changes:
 
 ```powershell
-.\scripts\package-changes.ps1 --name "phase-0.1.0.4"
+pnpm run changes:package --name "refine-timer"
+pnpm run changes:package --name "refine-timer" --tracked-only
 ```
 
-## `review-changes.ps1`
+The package includes current tracked modifications and deletions, plus untracked nonignored files by default. It excludes `.git` and files excluded by Git. Deleted paths are listed in `.chatgpt-delete-manifest.txt`. New packages also include `.heracles-change-package.json`, with the project name, source commit, timestamp, tracked-only mode, and file counts. When there are no changes, packaging exits successfully without producing an archive. Use `--force` to replace an existing package.
 
-```text
--p, --project <path>
---files
--h, --help
-```
-
-The review summarizes statuses and areas, then flags deletions, source-without-test changes, generated output, dependency metadata, workflow edits, large files, and Git whitespace errors.
-
-## `restore-changes.ps1`
-
-```text
--p, --project <path>
---backup <path>
--n, --dry-run
--h, --help
-```
-
-Without `--backup`, the newest Heracles import backup for the project is selected. Restore reinstates only paths that existed before an import and were therefore backed up. Files newly added by an import are not automatically removed.
-
-## `clean-generated.ps1`
-
-```text
--p, --project <path>
---deps
---all
--n, --dry-run
--f, --force
--h, --help
-```
-
-The default cleanup targets only disposable frontend output and caches owned by the current Heracles toolchain:
-
-```text
-dist/
-coverage/
-.eslintcache
-.vite/
-node_modules/.vite/
-node_modules/.cache/
-node_modules/.tmp/
-```
-
-`node_modules/` itself is preserved unless `--deps` or `--all` is supplied. Before removing any selected target, the script asks Git whether tracked files exist under that path and refuses the cleanup unless `--force` is explicitly supplied.
-
-Use dry-run before destructive cleanup when you want to review the selected paths and approximate size:
+Preview before applying:
 
 ```powershell
-.\scripts\clean-generated.ps1 --dry-run
-.\scripts\clean-generated.ps1 --all --dry-run
+pnpm run changes:peek
+pnpm run changes:apply --zip ..\heracles-refine-timer-changed-files.zip
 ```
 
-## `zip-project.ps1`
+Without `--zip`, the importer selects the newest `heracles*.zip` in Downloads. It refuses to modify a dirty tracked working tree unless you explicitly pass `--allow-dirty`. Directory removals require `dir:` in the deletion manifest and `--allow-directory-deletion` at invocation. Paths escaping the project or touching `.git` are rejected.
 
-The full-project ZIP command is intentionally zero-config. It derives the project slug from the repository directory, timestamps the archive with `yyMMddHHmm`, writes it next to the repository, and uses `.zipignore` as the packaging contract.
+New packages include provenance metadata. The importer validates the format, project name, and declared file counts, and warns if the source commit cannot be found in the destination repository. Old packages without a provenance manifest remain supported, but have no verifiable baseline.
 
-For a repository directory named `heracles`, output is:
+Overwritten and deleted files are backed up before mutation under `%LOCALAPPDATA%\Heracles\ChangeImports\<project-name>\` (a temp-directory equivalent is used outside Windows). Use `--no-backup` only if you have another recovery path. Import is not atomic: if a later operation fails, inspect the created backup.
 
-```text
-heracles(yyMMddHHmm).zip
-```
-
-The `.zipignore` policy keeps agent-useful local specification, planning, and development-script context available while excluding dependencies, generated builds, caches, scratch content, generated ChatGPT bundles, logs, nested ZIPs, and `.git`.
+Restore a backup:
 
 ```powershell
-.\scripts\zip-project.ps1
+pnpm run changes:restore --dry-run
+pnpm run changes:restore
+pnpm run changes:restore --backup C:\path\to\backup
 ```
 
-## `set-version.ps1`
+Restore selects the most recently modified project backup by default. It restores overwritten and deleted files, but **cannot automatically remove files newly introduced by an import**.
 
-```text
-set-version.ps1 VERSION
--p, --project <path>
--h, --help
-```
+## Repository and workspace ZIPs
 
-`VERSION` is the primary positional operand. The script validates semantic-version syntax, edits the `package.json` version, and validates the release metadata. The original manifest bytes are restored if validation fails. `pnpm-lock.yaml` contains dependency resolutions, not the application version, and remains untouched.
+The ZIP exporter supports two explicit modes:
+
+| Command | Content | Default output |
+| --- | --- | --- |
+| `pnpm run zip:repo` | Files committed at `HEAD`, using `git archive` | `heracles-repo(yyMMddHHmm).zip` |
+| `pnpm run zip:workspace` | Current local files filtered by `.zipignore` | `heracles-workspace(yyMMddHHmm).zip` |
+
+Use `zip:repo` for a reproducible committed-source snapshot. It does not include uncommitted changes or untracked files. Use `zip:workspace` when sharing a working copy, including local `.plans`, `.project`, and eligible `.dev` resources. The workspace archive excludes dependencies, build artifacts, browser evidence, scratch files, local secrets, and offline bundle output.
+
+Both modes write `EXPORT_MANIFEST.json` with the export mode, available source commit, tree state, creation timestamp, and local-only content indicators. Output goes beside the repository unless overridden with `--output`. The script refuses to overwrite an existing archive or place an archive inside the exported project.
 
 ```powershell
-.\scripts\set-version.ps1 0.1.0
-pnpm run version:set 0.1.0
+pnpm run zip:repo
+pnpm run zip:workspace
+pnpm run zip:repo --output C:\Exports\heracles-source.zip
 ```
 
-## `check-release.ps1`
+`zip:workspace` uses .NET ZIP APIs and reads `.zipignore` directly. Patterns match repository-root paths or basenames and support `*` and `?`. `.gitignore` does not automatically apply to workspace exports.
 
-```text
--p, --project <path>
---tag <tag>
---require-changelog
--h, --help
+## Cleanup
+
+```powershell
+pnpm run clean --dry-run
+pnpm run clean
+pnpm run clean:all --dry-run
+pnpm run clean:all
 ```
 
-The release check validates only metadata owned by the Heracles web project:
+Default cleanup covers disposable frontend output, coverage, Playwright artifacts, and tooling caches. `node_modules` is preserved unless `--deps` or `--all` is selected. Each target is checked for tracked files before removal. The script refuses to delete tracked content unless `--force` is explicitly provided. A dry run shows exact targets and estimated sizes.
 
-- the `package.json` version and `packageManager` pin (`pnpm@10.33.0`);
-- absence of the obsolete `package-lock.json`;
-- `pnpm-lock.yaml`/manifest consistency, using an offline frozen lockfile check in a disposable directory;
-- an explicit `--tag`, or the GitHub tag environment when running on a tag ref;
-- a dated `CHANGELOG.md` section and comparison link when `--require-changelog` is requested.
-
-There are no Rust, Tauri, Windows installer, or bundle-staging checks.
+## Version and release validation
 
 ```powershell
 pnpm run version:check
-pnpm run release:check --tag v0.1.0
+pnpm run version:set 0.2.0
+pnpm run release:check --tag v0.2.0
 ```
 
-## Tests
+`version:check` validates the single application version in `package.json`, the pinned pnpm version, absence of npm's old lockfile, and manifest/`pnpm-lock.yaml` consistency using an offline frozen lockfile check on disposable copies. It also validates an optional tag. The lockfile does not contain Heracles' application version.
 
-The disposable-repository safety suite runs the scripts against temporary Git repositories and package/changelog fixtures. It validates change import/export, full-project ZIP and cleanup behavior, plus transactional web release metadata handling:
+`version:set VERSION` updates only `package.json`, validates the resulting state, and restores the original file exactly if validation fails. It does **not** regenerate the pnpm lockfile.
+
+`release:check` also requires a dated `## [VERSION] - YYYY-MM-DD` section and a `[VERSION]: URL` comparison link in `CHANGELOG.md`. Heracles does not have Archeion's Cargo or Tauri metadata, release-note parser, or Windows installer staging workflow; those commands were deliberately not ported.
+
+## Testing
+
+Run the PowerShell script fixtures with:
 
 ```powershell
 pnpm run test:scripts
 ```
 
-The repository `check` command includes this suite after the frontend tests.
-
-## pnpm aliases
-
-`version:check` validates package and lockfile metadata. `release:check` additionally requires a matching dated changelog section and comparison link, as in Archeion. Create those release records before running it.
-
-`zip:workspace` is intentionally the only ZIP alias for now. The current Heracles script exports the filtered working tree, not a clean Git snapshot, so adding a `zip:repo` alias would be misleading until the script is updated.
-
-```powershell
-pnpm run version:check
-pnpm run version:set 0.1.0
-pnpm run release:check --tag v0.1.0
-pnpm run zip:workspace
-pnpm run clean
-pnpm run clean --dry-run
-pnpm run clean:all --dry-run
-pnpm run changes:peek
-pnpm run changes:apply
-pnpm run changes:apply:force
-pnpm run changes:package --name "phase-0.1.0.4"
-pnpm run changes:restore
-pnpm run changes:review --files
-```
-
-Pass script arguments directly after the script name. A separate `--` is not needed.
+CI runs these tests in a dedicated Windows repository-tooling job. They cover importing, deletion safety, backups, the change package contract, ZIP exports, cleanup protection, and release metadata. The general `pnpm run check` command includes the same fixtures.

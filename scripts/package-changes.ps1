@@ -6,14 +6,14 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot "Cli.Common.ps1")
 
 $cli = ConvertFrom-CliArguments -Arguments $args -OptionSpecs @{
-    name = @{ Aliases = @("-n"); Default = "changes" }
-    project = @{ Aliases = @("-p"); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
-    output = @{ Aliases = @("-o") }
-    "tracked-only" = @{ Kind = "Switch" }
-    force = @{ Kind = "Switch"; Aliases = @("-f") }
+    name = @{ Aliases = @('-n', '-Name'); Default = 'changes' }
+    project = @{ Aliases = @('-p', '-ProjectRoot'); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
+    output = @{ Aliases = @('-o', '-OutputPath') }
+    'tracked-only' = @{ Kind = 'Switch'; Aliases = @('-ExcludeUntracked') }
+    force = @{ Kind = 'Switch'; Aliases = @('-f', '-Force') }
 }
 
-if ($cli["help"]) {
+if ($cli['help']) {
     Write-CliHelp @'
 Usage: .\scripts\package-changes.ps1 [options]
 
@@ -24,24 +24,25 @@ Options:
   --tracked-only                Exclude untracked files.
   -f, --force                   Replace an existing output ZIP.
   -h, --help                    Show this help.
+
+Legacy PowerShell flags remain accepted for compatibility.
 '@
     return
 }
 
-$Name = [string]$cli["name"]
-$ProjectRoot = [string]$cli["project"]
-$OutputPath = $cli["output"]
-$ExcludeUntracked = [bool]$cli["tracked-only"]
-$Force = [bool]$cli["force"]
+$Name = $cli['name']
+$ProjectRoot = $cli['project']
+$OutputPath = $cli['output']
+$ExcludeUntracked = [bool]$cli['tracked-only']
+$Force = [bool]$cli['force']
 
 $DeleteManifestName = ".chatgpt-delete-manifest.txt"
-$ProjectRoot = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd([char[]]@("\", "/"))
-$PathComparison = if ($IsWindows) {
-    [System.StringComparison]::OrdinalIgnoreCase
-}
-else {
-    [System.StringComparison]::Ordinal
-}
+$PackageManifestName = ".heracles-change-package.json"
+$PackageKind = "heracles-change-package"
+$PackageSchemaVersion = 1
+$PackageProjectName = "Heracles"
+$ProjectRoot = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd([char[]]@('\', '/'))
+$PathComparison = [System.StringComparison]::OrdinalIgnoreCase
 $DirectorySeparator = [System.IO.Path]::DirectorySeparatorChar
 $ProjectRootPrefix = "$ProjectRoot$DirectorySeparator"
 
@@ -86,17 +87,13 @@ function Resolve-SafeProjectPath {
         [string]$RelativePath
     )
 
-    $normalized = $RelativePath.Trim().Replace([char]"/", $DirectorySeparator).Replace([char]"\", $DirectorySeparator)
+    $normalized = $RelativePath.Trim().Replace([char]'/', $DirectorySeparator).Replace([char]'\', $DirectorySeparator)
 
     if ([string]::IsNullOrWhiteSpace($normalized)) {
         throw "Encountered an empty project-relative path."
     }
 
-    if (
-        [System.IO.Path]::IsPathRooted($normalized) -or
-        $normalized -match '(^|[\\/])\.\.([\\/]|$)' -or
-        $normalized -match '^[A-Za-z]:'
-    ) {
+    if ([System.IO.Path]::IsPathRooted($normalized) -or $normalized -match '(^|[\\/])\.\.([\\/]|$)') {
         throw "Unsafe project-relative path: $RelativePath"
     }
 
@@ -105,6 +102,7 @@ function Resolve-SafeProjectPath {
     }
 
     $fullPath = [System.IO.Path]::GetFullPath((Join-Path $ProjectRoot $normalized))
+
     if (-not $fullPath.StartsWith($ProjectRootPrefix, $PathComparison)) {
         throw "Path resolves outside the project root: $RelativePath"
     }
@@ -138,7 +136,7 @@ function Add-TrackedChanges {
         $statusToken = $tokens[$index++]
         $status = $statusToken[0]
 
-        if ($status -eq "R" -or $status -eq "C") {
+        if ($status -eq 'R' -or $status -eq 'C') {
             if (($index + 1) -ge $tokens.Length) {
                 throw "Unexpected Git rename/copy output."
             }
@@ -147,9 +145,10 @@ function Add-TrackedChanges {
             $newPath = $tokens[$index++]
             [void]$CopyPaths.Add($newPath)
 
-            if ($status -eq "R") {
+            if ($status -eq 'R') {
                 [void]$DeletePaths.Add($oldPath)
             }
+
             continue
         }
 
@@ -158,7 +157,8 @@ function Add-TrackedChanges {
         }
 
         $path = $tokens[$index++]
-        if ($status -eq "D") {
+
+        if ($status -eq 'D') {
             [void]$DeletePaths.Add($path)
         }
         else {
@@ -176,28 +176,32 @@ if ($insideWorkTree -ne "true") {
     throw "Project root is not inside a Git working tree: $ProjectRoot"
 }
 
-[void](Invoke-GitRaw -Arguments @("rev-parse", "--verify", "HEAD"))
-
+$sourceCommit = (Invoke-GitRaw -Arguments @("rev-parse", "--verify", "HEAD")).Trim()
 $projectName = Split-Path $ProjectRoot -Leaf
 $cleanName = $Name.Trim()
-$cleanName = $cleanName -replace '\.zip$', ""
-$cleanName = $cleanName -replace "^$([regex]::Escape($projectName))-", ""
-$cleanName = $cleanName -replace "-changed-files$", ""
-$cleanName = ($cleanName.ToLowerInvariant() -replace '[^a-z0-9._-]+', "-" -replace "-+", "-").Trim("-")
+$cleanName = $cleanName -replace '\.zip$', ''
+$cleanName = $cleanName -replace "^$([regex]::Escape($projectName))-", ''
+$cleanName = $cleanName -replace '-changed-files$', ''
+$cleanName = ($cleanName.ToLowerInvariant() -replace '[^a-z0-9._-]+', '-' -replace '-+', '-').Trim('-')
 
 if ([string]::IsNullOrWhiteSpace($cleanName)) {
     $cleanName = "changes"
 }
 
-if ([string]::IsNullOrWhiteSpace([string]$OutputPath)) {
+if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $OutputPath = Join-Path (Split-Path $ProjectRoot -Parent) "$projectName-$cleanName-changed-files.zip"
 }
 else {
-    $OutputPath = [System.IO.Path]::GetFullPath([string]$OutputPath)
+    $OutputPath = [System.IO.Path]::GetFullPath($OutputPath)
+
     if (-not [System.IO.Path]::GetExtension($OutputPath).Equals(".zip", [System.StringComparison]::OrdinalIgnoreCase)) {
         $OutputPath = "$OutputPath.zip"
     }
 }
+
+Write-CliHeading -Text "Changed-files package"
+Write-CliDetail -Label "Project" -Value $ProjectRoot -ValueTone 'Important'
+Write-CliDetail -Label "Tracked only" -Value $(if ($ExcludeUntracked) { 'yes' } else { 'no' })
 
 $copyPaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
 $deletePaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
@@ -205,7 +209,9 @@ Add-TrackedChanges -CopyPaths $copyPaths -DeletePaths $deletePaths
 
 if (-not $ExcludeUntracked) {
     $untrackedRaw = Invoke-GitRaw -Arguments @("ls-files", "--others", "--exclude-standard", "-z")
-    foreach ($path in $untrackedRaw.Split([char]0, [System.StringSplitOptions]::RemoveEmptyEntries)) {
+    $untrackedPaths = $untrackedRaw.Split([char]0, [System.StringSplitOptions]::RemoveEmptyEntries)
+
+    foreach ($path in $untrackedPaths) {
         [void]$copyPaths.Add($path)
     }
 }
@@ -225,46 +231,83 @@ foreach ($path in @($copyPaths)) {
 
 foreach ($path in @($deletePaths)) {
     $targetPath = Resolve-SafeProjectPath -RelativePath $path
+
     if (Test-Path -LiteralPath $targetPath) {
         [void]$deletePaths.Remove($path)
     }
 }
 
+if ($copyPaths.Contains($DeleteManifestName) -or $copyPaths.Contains($PackageManifestName)) {
+    throw "Change set contains a reserved package metadata filename."
+}
+
 if ($copyPaths.Count -eq 0 -and $deletePaths.Count -eq 0) {
-    throw "No changed files were found."
+    Write-CliSuccess -Message "No changes to package"
+    Write-CliDetail -Label "Included" -Value "0 files"
+    Write-CliDetail -Label "Deleted" -Value "0 paths"
+    return
 }
 
 if (Test-Path -LiteralPath $OutputPath) {
     if (-not $Force) {
         throw "Output already exists: $OutputPath. Use --force to replace it."
     }
+
     Remove-Item -LiteralPath $OutputPath -Force
 }
 
 $outputParent = Split-Path $OutputPath -Parent
 New-Item -ItemType Directory -Path $outputParent -Force | Out-Null
 
+$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 $stagingRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("heracles-package-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $stagingRoot -Force | Out-Null
+$progressId = 21
 
 try {
-    foreach ($relativePath in ($copyPaths | Sort-Object)) {
+    $sortedCopyPaths = @($copyPaths | Sort-Object)
+    if ($sortedCopyPaths.Count -gt 0) {
+        Write-CliStep -Message "Staging $($sortedCopyPaths.Count) file(s)"
+    }
+
+    for ($index = 0; $index -lt $sortedCopyPaths.Count; $index++) {
+        $relativePath = $sortedCopyPaths[$index]
         $sourcePath = Resolve-SafeProjectPath -RelativePath $relativePath
         $destinationPath = Join-Path $stagingRoot $relativePath
         $destinationParent = Split-Path $destinationPath -Parent
         New-Item -ItemType Directory -Path $destinationParent -Force | Out-Null
         Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
+        Write-CliProgress -Activity "Packaging changes" -Status "Staging files" -Current ($index + 1) -Total $sortedCopyPaths.Count -Id $progressId
     }
 
     if ($deletePaths.Count -gt 0) {
         $manifestPath = Join-Path $stagingRoot $DeleteManifestName
+        $manifestLines = @($deletePaths | Sort-Object)
         [System.IO.File]::WriteAllLines(
             $manifestPath,
-            @($deletePaths | Sort-Object),
+            $manifestLines,
             [System.Text.UTF8Encoding]::new($false)
         )
     }
 
+    $packageManifest = [ordered]@{
+        schemaVersion = $PackageSchemaVersion
+        packageKind = $PackageKind
+        projectName = $PackageProjectName
+        sourceCommit = $sourceCommit
+        trackedOnly = $ExcludeUntracked
+        includedFiles = $copyPaths.Count
+        deletedPaths = $deletePaths.Count
+        createdAt = [DateTime]::UtcNow.ToString("o")
+    }
+    $packageManifestJson = $packageManifest | ConvertTo-Json -Depth 4
+    [System.IO.File]::WriteAllText(
+        (Join-Path $stagingRoot $PackageManifestName),
+        "$packageManifestJson`n",
+        [System.Text.UTF8Encoding]::new($false)
+    )
+
+    Write-CliStep -Message "Compressing archive"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory(
         $stagingRoot,
@@ -274,15 +317,18 @@ try {
     )
 }
 finally {
+    Complete-CliProgress -Id $progressId -Activity "Packaging changes"
+
     if (Test-Path -LiteralPath $stagingRoot) {
         Remove-Item -LiteralPath $stagingRoot -Recurse -Force
     }
 }
 
-Write-Host "Created:  $OutputPath"
-Write-Host "Included: $($copyPaths.Count) file(s)"
-Write-Host "Deleted:  $($deletePaths.Count) path(s)"
-
-if ($deletePaths.Count -gt 0) {
-    Write-Host "Manifest: $DeleteManifestName"
-}
+$stopwatch.Stop()
+$archiveSize = (Get-Item -LiteralPath $OutputPath).Length
+Write-CliSuccess -Message "Package created"
+Write-CliDetail -Label "Archive" -Value $OutputPath -ValueTone 'Important'
+Write-CliDetail -Label "Size" -Value (Format-CliByteSize -Bytes $archiveSize)
+Write-CliDetail -Label "Included" -Value "$($copyPaths.Count) file(s)"
+Write-CliDetail -Label "Deleted" -Value "$($deletePaths.Count) path(s)"
+Write-CliDetail -Label "Elapsed" -Value ("{0:0.0}s" -f $stopwatch.Elapsed.TotalSeconds)

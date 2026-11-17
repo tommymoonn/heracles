@@ -5,55 +5,321 @@ Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot "Cli.Common.ps1")
 
-$cli = ConvertFrom-CliArguments -Arguments $args -OptionSpecs @{}
+$cli = ConvertFrom-CliArguments -Arguments $args -OptionSpecs @{
+    mode = @{ Aliases = @('-Mode') }
+    project = @{ Aliases = @('-p', '-ProjectRoot'); Default = (Join-Path $PSScriptRoot '..') }
+    output = @{ Aliases = @('-o', '-OutputPath') }
+}
 if ($cli['help']) {
     Write-CliHelp @'
-Usage: .\scripts\zip-project.ps1
+Usage: .\scripts\zip-project.ps1 --mode repo|workspace [options]
 
 Options:
+  --mode <repo|workspace>       Export committed Git source or the filtered workspace.
+  -p, --project <path>          Git repository root to export.
+  -o, --output <path>           ZIP path outside the repository.
   -h, --help                    Show this help.
 '@
     return
 }
 
-$ProjectRoot = Resolve-Path "$PSScriptRoot/.."
-$ProjectName = Split-Path $ProjectRoot -Leaf
-$ProjectSlug = ($ProjectName.ToLowerInvariant() -replace '[^a-z0-9]+', '-').Trim('-')
+# Workspace ignore rules are repository-root paths or basename patterns.
+# Exclude directories before descending, so node_modules is never enumerated.
+function Get-ZipIgnoreRegexes {
+    param([Parameter(Mandatory)][string]$Path)
 
-if ([string]::IsNullOrWhiteSpace($ProjectSlug)) {
-    throw "Could not derive a project slug from '$ProjectName'."
+    $regexes = [System.Collections.Generic.List[regex]]::new()
+    foreach ($line in (Get-Content -LiteralPath $Path)) {
+        $pattern = $line.Trim().Replace('\', '/').TrimStart([char]'/')
+        if ([string]::IsNullOrWhiteSpace($pattern) -or $pattern.StartsWith('#')) { continue }
+        $pattern = $pattern.TrimEnd([char]'/')
+
+        $escaped = [System.Text.StringBuilder]::new()
+        foreach ($character in $pattern.ToCharArray()) {
+            if ($character -eq '*') {
+                [void]$escaped.Append('[^/]*')
+            }
+            elseif ($character -eq '?') {
+                [void]$escaped.Append('[^/]')
+            }
+            else {
+                [void]$escaped.Append([regex]::Escape([string]$character))
+            }
+        }
+
+        $prefix = if ($pattern.Contains('/')) { '^' } else { '(^|/)' }
+        $regexes.Add([regex]::new("$prefix$escaped(?:/|$)", [System.Text.RegularExpressions.RegexOptions]::IgnoreCase))
+    }
+    return $regexes.ToArray()
 }
 
-$Timestamp = Get-Date -Format "yyMMddHHmm"
-$OutputFileName = "$ProjectSlug($Timestamp).zip"
-$OutputPath = Join-Path (Split-Path $ProjectRoot -Parent) $OutputFileName
-$IgnoreFile = Join-Path $ProjectRoot ".zipignore"
-$FileList = Join-Path $env:TEMP "$ProjectName-zip-filelist.txt"
+function Test-ZipIgnored {
+    param(
+        [Parameter(Mandatory)][string]$RelativePath,
+        [Parameter(Mandatory)][regex[]]$IgnorePatterns
+    )
 
-Push-Location $ProjectRoot
+    # A checked-in example env file is safe to share and useful for bootstrapping.
+    if ($RelativePath -eq '.env.example') { return $false }
+    foreach ($ignorePattern in $IgnorePatterns) {
+        if ($ignorePattern.IsMatch($RelativePath)) { return $true }
+    }
+    return $false
+}
+
+function New-WorkspaceSourceArchive {
+    param(
+        [Parameter(Mandatory)][string]$Root,
+        [Parameter(Mandatory)][string]$Destination,
+        [Parameter(Mandatory)][regex[]]$IgnorePatterns
+    )
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::Open($Destination, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $pending = [System.Collections.Generic.Stack[string]]::new()
+        $pending.Push($Root)
+
+        while ($pending.Count -gt 0) {
+            $directory = $pending.Pop()
+            foreach ($item in (Get-ChildItem -LiteralPath $directory -Force)) {
+                # Do not traverse or serialize symlinks to outside the project.
+                if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
+                $relativePath = [System.IO.Path]::GetRelativePath($Root, $item.FullName).Replace('\', '/')
+                if (Test-ZipIgnored -RelativePath $relativePath -IgnorePatterns $IgnorePatterns) { continue }
+
+                if ($item.PSIsContainer) {
+                    $pending.Push($item.FullName)
+                    continue
+                }
+
+                [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                    $archive,
+                    $item.FullName,
+                    $relativePath,
+                    [System.IO.Compression.CompressionLevel]::NoCompression
+                )
+            }
+        }
+    }
+    finally { $archive.Dispose() }
+}
+
+$Mode = [string]$cli['mode']
+if ($Mode -notin @('repo', 'workspace')) {
+    throw "Specify --mode repo or --mode workspace."
+}
+
+$ProjectRoot = [System.IO.Path]::GetFullPath([string]$cli['project']).TrimEnd([char[]]@('\', '/'))
+if (-not (Test-Path -LiteralPath $ProjectRoot -PathType Container)) {
+    throw "Project root does not exist: $ProjectRoot"
+}
+
+$SourceCommit = $null
+$WorkingTreeDirty = $null
+$gitRoot = (& git -C $ProjectRoot rev-parse --show-toplevel 2>$null)
+if ($LASTEXITCODE -eq 0 -and $gitRoot -and [System.IO.Path]::GetFullPath($gitRoot.Trim()).Equals($ProjectRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+    $head = (& git -C $ProjectRoot rev-parse --verify HEAD 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $head) {
+        $SourceCommit = $head.Trim()
+        if ($SourceCommit -notmatch '^[0-9a-f]{40}([0-9a-f]{24})?$') {
+            throw "Invalid Git source commit in $ProjectRoot."
+        }
+    } elseif ($Mode -eq 'repo') {
+        throw "Repo export requires a committed Git repository: $ProjectRoot"
+    }
+    $WorkingTreeDirty = @(& git -C $ProjectRoot status --porcelain --untracked-files=all).Count -gt 0
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not inspect working-tree state in $ProjectRoot."
+    }
+} elseif ($Mode -eq 'repo') {
+    throw "Repo export requires a committed Git repository: $ProjectRoot"
+}
+
+$ProjectName = Split-Path $ProjectRoot -Leaf
+
+$OutputPath = if ($cli['output']) {
+    [System.IO.Path]::GetFullPath([string]$cli['output'])
+} else {
+    $timestamp = (Get-Date).ToString('yyMMddHHmm')
+    Join-Path (Split-Path $ProjectRoot -Parent) "heracles-$Mode($timestamp).zip"
+}
+if (-not [System.IO.Path]::GetExtension($OutputPath).Equals('.zip', [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "Output path must end in .zip: $OutputPath"
+}
+$projectPrefix = "$ProjectRoot$([System.IO.Path]::DirectorySeparatorChar)"
+if ($OutputPath.StartsWith($projectPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "Output ZIP must be outside the exported repository: $OutputPath"
+}
+if (Test-Path -LiteralPath $OutputPath) {
+    throw "Output ZIP already exists: $OutputPath"
+}
+
+$ManifestName = 'EXPORT_MANIFEST.json'
+$sourceArchive = Join-Path ([System.IO.Path]::GetTempPath()) ("heracles-source-$([Guid]::NewGuid().ToString('N')).zip")
+$temporaryArchive = Join-Path ([System.IO.Path]::GetTempPath()) ("heracles-export-$([Guid]::NewGuid().ToString('N')).zip")
+$entryCount = 0
+$progressId = 1
+$progressActivity = "Packaging $ProjectName export"
+$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+
+Write-CliHeading -Text "Exporting $ProjectName ($Mode)"
 
 try {
-    if (Test-Path $OutputPath) {
-        Remove-Item $OutputPath -Force
+    Write-CliStep -Message 'Creating source snapshot'
+
+    Push-Location $ProjectRoot
+    try {
+        if ($Mode -eq 'repo') {
+            # Store source entries without compression; the final ZIP compresses them once.
+            & git archive --format=zip -0 --output=$sourceArchive $SourceCommit
+            if ($LASTEXITCODE -ne 0) {
+                throw "Git archive failed for $SourceCommit."
+            }
+        } else {
+            if (-not (Test-Path -LiteralPath '.zipignore' -PathType Leaf)) {
+                throw "Workspace export requires .zipignore in $ProjectRoot."
+            }
+            $ignorePatterns = @(Get-ZipIgnoreRegexes -Path (Join-Path $ProjectRoot '.zipignore'))
+            New-WorkspaceSourceArchive -Root $ProjectRoot -Destination $sourceArchive -IgnorePatterns $ignorePatterns
+        }
+    } finally {
+        Pop-Location
     }
 
-    Get-ChildItem -Force -Name |
-        Where-Object { $_ -ne $OutputFileName } |
-        Set-Content -Path $FileList -Encoding utf8
+    # The source ZIP is uncompressed; rebuilding compresses its contents only once.
+    # Avoid updating it in place: streamed ZIP data descriptors are not reliably
+    # preserved by ZipArchive Update across archive tools.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $inputArchive = [System.IO.Compression.ZipFile]::OpenRead($sourceArchive)
+    try {
+        $sourceEntries = @($inputArchive.Entries)
+        $paths = @($sourceEntries | ForEach-Object { $_.FullName.Replace('\', '/') })
+        if ($paths -contains $ManifestName) {
+            throw "Export already contains reserved manifest path $ManifestName."
+        }
 
-    if (Test-Path $IgnoreFile) {
-        tar -a -cf $OutputPath --exclude-from=.zipignore --exclude=$OutputFileName -T $FileList
+        $planningPattern = '^\.(?:plans|planning)/.+'
+        $includesPlanning = @($paths | Where-Object { $_ -match $planningPattern -and -not $_.EndsWith('/') }).Count -gt 0
+        $includesProject = @($paths | Where-Object { $_ -match '^\.project/.+' -and -not $_.EndsWith('/') }).Count -gt 0
+        $includesDev = @($paths | Where-Object { $_ -match '^\.dev/.+' -and -not $_.EndsWith('/') }).Count -gt 0
+        if ($Mode -eq 'repo' -and ($includesPlanning -or $includesProject -or $includesDev)) {
+            throw "Repo export contains local-only .plans, .project, or .dev files."
+        }
+
+        $manifest = [ordered]@{
+            schemaVersion = 1
+            exportMode = $Mode
+            sourceCommit = $SourceCommit
+            workingTreeDirty = $WorkingTreeDirty
+            trackedSourceBaseline = if ($Mode -eq 'repo') { 'git-commit' } elseif ($SourceCommit) { 'working-tree-over-commit' } else { 'working-tree' }
+            includedLocalOnly = [ordered]@{
+                planning = $includesPlanning
+                project = $includesProject
+                development = $includesDev
+            }
+            createdAt = (Get-Date).ToUniversalTime().ToString('o')
+        }
+
+        $fileEntries = @($sourceEntries | Where-Object { -not $_.FullName.EndsWith('/') })
+        $fileCount = $fileEntries.Count
+        $progressUpdateEvery = [Math]::Max(1, [int][Math]::Ceiling($fileCount / 100.0))
+        $processedFiles = 0
+
+        Write-CliStep -Message "Packaging $fileCount files"
+
+        $outputArchive = [System.IO.Compression.ZipFile]::Open(
+            $temporaryArchive,
+            [System.IO.Compression.ZipArchiveMode]::Create
+        )
+        try {
+            foreach ($sourceEntry in $sourceEntries) {
+                $destinationEntry = $outputArchive.CreateEntry(
+                    $sourceEntry.FullName,
+                    [System.IO.Compression.CompressionLevel]::Optimal
+                )
+                $destinationEntry.LastWriteTime = $sourceEntry.LastWriteTime
+                $destinationEntry.ExternalAttributes = $sourceEntry.ExternalAttributes
+
+                if ($sourceEntry.FullName.EndsWith('/')) {
+                    continue
+                }
+
+                $sourceStream = $sourceEntry.Open()
+                $destinationStream = $destinationEntry.Open()
+                try {
+                    $sourceStream.CopyTo($destinationStream)
+                } finally {
+                    $destinationStream.Dispose()
+                    $sourceStream.Dispose()
+                }
+
+                $processedFiles++
+                if (
+                    $processedFiles -eq 1 -or
+                    $processedFiles -eq $fileCount -or
+                    ($processedFiles % $progressUpdateEvery) -eq 0
+                ) {
+                    Write-CliProgress `
+                        -Id $progressId `
+                        -Activity $progressActivity `
+                        -Status 'Files' `
+                        -Current $processedFiles `
+                        -Total $fileCount
+                }
+            }
+
+            Complete-CliProgress -Id $progressId -Activity $progressActivity
+            Write-CliStep -Message 'Writing export manifest'
+
+            $entry = $outputArchive.CreateEntry($ManifestName)
+            $writer = [System.IO.StreamWriter]::new($entry.Open(), [System.Text.UTF8Encoding]::new($false))
+            try {
+                $writer.WriteLine(($manifest | ConvertTo-Json -Depth 4))
+            } finally {
+                $writer.Dispose()
+            }
+
+            $entryCount = $fileCount + 1
+        } finally {
+            $outputArchive.Dispose()
+        }
+    } finally {
+        $inputArchive.Dispose()
     }
-    else {
-        tar -a -cf $OutputPath --exclude=$OutputFileName -T $FileList
+
+    Write-CliStep -Message 'Finalizing archive'
+
+    $outputParent = Split-Path $OutputPath -Parent
+    New-Item -ItemType Directory -Path $outputParent -Force | Out-Null
+    Move-Item -LiteralPath $temporaryArchive -Destination $OutputPath
+
+    $stopwatch.Stop()
+    $outputInfo = Get-Item -LiteralPath $OutputPath
+    $commitDisplay = if ($SourceCommit) { $SourceCommit.Substring(0, 12) } else { 'unavailable' }
+
+    Write-Host ''
+    Write-CliSuccess -Message 'Export complete'
+    Write-CliDetail -Label 'Archive' -Value $OutputPath -ValueTone 'Important'
+    Write-CliDetail -Label 'Size' -Value (Format-CliByteSize -Bytes $outputInfo.Length)
+    Write-CliDetail -Label 'Files' -Value ([string]$entryCount)
+    Write-CliDetail -Label 'Mode' -Value $Mode
+    Write-CliDetail -Label 'Commit' -Value $commitDisplay
+    if ($null -ne $WorkingTreeDirty) {
+        $treeState = if ($WorkingTreeDirty) { 'dirty' } else { 'clean' }
+        $treeTone = if ($WorkingTreeDirty) { 'Warning' } else { 'Success' }
+        Write-CliDetail -Label 'Tree' -Value $treeState -ValueTone $treeTone
     }
-
-    Write-Host "Created: $OutputPath"
-}
-finally {
-    Pop-Location
-
-    if (Test-Path $FileList) {
-        Remove-Item $FileList -Force
+    Write-CliDetail -Label 'Elapsed' -Value ("{0:0.0} s" -f $stopwatch.Elapsed.TotalSeconds)
+} finally {
+    Complete-CliProgress -Id $progressId -Activity $progressActivity
+    if ($stopwatch.IsRunning) {
+        $stopwatch.Stop()
+    }
+    if (Test-Path -LiteralPath $sourceArchive) {
+        Remove-Item -LiteralPath $sourceArchive -Force
+    }
+    if (Test-Path -LiteralPath $temporaryArchive) {
+        Remove-Item -LiteralPath $temporaryArchive -Force
     }
 }

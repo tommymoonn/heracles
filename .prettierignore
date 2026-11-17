@@ -1,11 +1,27 @@
+# Dependencies and generated outputs
+node_modules/
+pnpm-lock.yaml
+dist/
+dist-ssr/
+artifacts/
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+
+# Tool caches
+.pnpm-store/
+*.tsbuildinfo
+.eslintcache
+.stylelintcache
+.vite/
+.parcel-cache/
+.turbo/
+
+# Local-only work
 .agent-work/
 .dev/
-.planning/
+.plans/
 .project/
 .scratch/
-coverage/
-dist/
-node_modules/
-playwright-report/
-test-results/
-pnpm-lock.yaml

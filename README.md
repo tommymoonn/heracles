@@ -67,6 +67,20 @@ Playwright runs desktop and mobile Chromium contexts with a controlled clock. Te
 
 Coverage includes session records, backup and restore, theme persistence, keyboard navigation, responsive layouts, accessibility, and session correction.
 
+## Repository utilities
+
+The PowerShell tooling under `scripts/` supports changed-files packages, Git change review, safe cleanup, release validation, and two source-export modes:
+
+```powershell
+pnpm run changes:review
+pnpm run changes:package --name "timer-fix"
+pnpm run changes:peek
+pnpm run zip:repo
+pnpm run zip:workspace
+```
+
+`zip:repo` captures committed source only. `zip:workspace` includes filtered local development context according to `.zipignore`. See [scripts/README.md](scripts/README.md) for the command contracts, backup location, safety flags, and versioning workflow.
+
 ## GitHub Pages deployment
 
 GitHub Actions builds and tests the production app before deploying it to GitHub Pages. Only pushes to `main` can deploy. Pull requests run the checks without deploying.

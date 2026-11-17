@@ -6,11 +6,11 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot "Cli.Common.ps1")
 
 $cli = ConvertFrom-CliArguments -Arguments $args -OptionSpecs @{
-    project = @{ Aliases = @("-p"); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
-    files = @{ Kind = "Switch" }
+    project = @{ Aliases = @('-p', '-ProjectRoot'); Default = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path }
+    files = @{ Kind = 'Switch'; Aliases = @('-Detailed') }
 }
 
-if ($cli["help"]) {
+if ($cli['help']) {
     Write-CliHelp @'
 Usage: .\scripts\review-changes.ps1 [options]
 
@@ -18,18 +18,23 @@ Options:
   -p, --project <path>          Project root to review.
   --files                       List every changed path.
   -h, --help                    Show this help.
+
+Legacy PowerShell flags remain accepted for compatibility.
 '@
     return
 }
 
-$ProjectRoot = [System.IO.Path]::GetFullPath([string]$cli["project"]).TrimEnd([char[]]@("\", "/"))
-$Detailed = [bool]$cli["files"]
+$ProjectRoot = $cli['project']
+$Detailed = [bool]$cli['files']
+
+$ProjectRoot = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd([char[]]@('\', '/'))
 
 function Invoke-GitRaw {
     param(
         [Parameter(Mandatory)]
         [string[]]$Arguments,
 
+        [Parameter()]
         [switch]$AllowFailure
     )
 
@@ -93,7 +98,7 @@ function Get-TrackedChanges {
         $statusToken = $tokens[$index++]
         $status = $statusToken[0]
 
-        if ($status -eq "R" -or $status -eq "C") {
+        if ($status -eq 'R' -or $status -eq 'C') {
             $oldPath = $tokens[$index++]
             $newPath = $tokens[$index++]
             $changes.Add([pscustomobject]@{
@@ -121,7 +126,7 @@ function Get-Category {
         [string]$Path
     )
 
-    $normalized = $Path.Replace("\", "/")
+    $normalized = $Path.Replace('\', '/')
     $extension = [System.IO.Path]::GetExtension($normalized).ToLowerInvariant()
 
     if ($normalized -match '(^|/)(tests?|__tests__)(/|$)' -or $normalized -match '\.(test|spec)\.[^/]+$') {
@@ -132,15 +137,11 @@ function Get-Category {
         return "Frontend"
     }
 
-    if ($normalized.StartsWith("scripts/") -or $extension -eq ".ps1") {
-        return "Tooling"
-    }
-
     if ($extension -in @(".md", ".mdx", ".txt")) {
         return "Documentation"
     }
 
-    if ($normalized.StartsWith(".github/") -or $extension -in @(".json", ".yaml", ".yml", ".toml")) {
+    if ($normalized.StartsWith(".github/") -or $extension -in @(".json", ".toml", ".yaml", ".yml")) {
         return "Configuration"
     }
 
@@ -161,6 +162,9 @@ if ($insideWorkTree -ne "true") {
 }
 
 [void](Invoke-GitRaw -Arguments @("rev-parse", "--verify", "HEAD"))
+
+$branchResult = Invoke-GitRaw -Arguments @("symbolic-ref", "--quiet", "--short", "HEAD") -AllowFailure
+$branchName = if ($branchResult.ExitCode -eq 0) { $branchResult.StdOut.Trim() } else { $null }
 
 $trackedChanges = @(Get-TrackedChanges)
 $untrackedPaths = @(Get-NulSeparatedPaths -Arguments @("ls-files", "--others", "--exclude-standard", "-z"))
@@ -187,11 +191,6 @@ foreach ($path in $untrackedPaths) {
     })
 }
 
-if ($allChanges.Count -eq 0) {
-    Write-Host "Working tree is clean."
-    exit 0
-}
-
 $statusLabels = @{
     "A" = "Added"
     "C" = "Copied"
@@ -203,56 +202,58 @@ $statusLabels = @{
     "?" = "Untracked"
 }
 
-Write-Host "Change review"
-Write-Host "Project: $ProjectRoot"
-Write-Host ""
-Write-Host "Summary"
+Write-CliHeading -Text "Change review"
+Write-CliDetail -Label "Project" -Value $ProjectRoot -ValueTone 'Important'
+if (-not [string]::IsNullOrWhiteSpace($branchName)) {
+    Write-CliDetail -Label "Branch" -Value $branchName
+}
 
+Write-Host ""
+Write-CliHeading -Text "Summary"
 foreach ($status in @("A", "M", "D", "R", "C", "T", "U", "?")) {
     $count = @($allChanges | Where-Object Status -eq $status).Count
     if ($count -gt 0) {
-        Write-Host ("  {0,-13} {1}" -f $statusLabels[$status], $count)
+        Write-CliDetail -Label $statusLabels[$status] -Value ([string]$count)
     }
 }
+Write-CliDetail -Label "Staged" -Value ([string]$stagedPaths.Count)
+Write-CliDetail -Label "Unstaged" -Value ([string]$unstagedPaths.Count)
+Write-CliDetail -Label "Total" -Value ([string]$allChanges.Count)
 
-Write-Host ("  {0,-13} {1}" -f "Staged", $stagedPaths.Count)
-Write-Host ("  {0,-13} {1}" -f "Unstaged", $unstagedPaths.Count)
-Write-Host ("  {0,-13} {1}" -f "Total", $allChanges.Count)
+if ($allChanges.Count -eq 0) {
+    Write-Host ""
+    Write-CliSuccess -Message "Working tree is clean"
+    exit 0
+}
 
 Write-Host ""
-Write-Host "Areas"
+Write-CliHeading -Text "Areas"
 $categoryGroups = $allChanges |
     Group-Object { Get-Category -Path $_.Path } |
     Sort-Object Name
 
 foreach ($group in $categoryGroups) {
-    Write-Host ("  {0,-16} {1}" -f $group.Name, $group.Count)
+    Write-CliDetail -Label $group.Name -Value ([string]$group.Count)
 }
 
 $flags = [System.Collections.Generic.List[string]]::new()
 $deleted = @($allChanges | Where-Object Status -eq "D")
-$sourceChanges = @(
-    $allChanges | Where-Object {
-        (Get-Category -Path $_.Path) -eq "Frontend" -and $_.Status -ne "D"
-    }
-)
+$sourceChanges = @($allChanges | Where-Object {
+    (Get-Category -Path $_.Path) -in @("Frontend") -and $_.Status -ne "D"
+})
 $testChanges = @($allChanges | Where-Object { (Get-Category -Path $_.Path) -eq "Tests" })
-$generatedPaths = @(
-    $allChanges | Where-Object {
-        $_.Path.Replace("\", "/") -match '(^|/)(node_modules|dist|coverage|test-results|playwright-report|\.vite)(/|$)'
-    }
-)
-$dependencyFiles = @(
-    $allChanges | Where-Object {
-        [System.IO.Path]::GetFileName($_.Path) -in @(
-            "package.json",
-            "package-lock.json",
-            "pnpm-lock.yaml",
-            "yarn.lock"
-        )
-    }
-)
-$workflowFiles = @($allChanges | Where-Object { $_.Path.Replace("\", "/").StartsWith(".github/workflows/") })
+$generatedPaths = @($allChanges | Where-Object {
+    $_.Path.Replace('\', '/') -match '(^|/)(node_modules|dist|coverage|target|test-results|playwright-report|\.vite)(/|$)'
+})
+$dependencyFiles = @($allChanges | Where-Object {
+    [System.IO.Path]::GetFileName($_.Path) -in @(
+        "package.json",
+        "package-lock.json",
+        "pnpm-lock.yaml",
+        "yarn.lock"
+    )
+})
+$workflowFiles = @($allChanges | Where-Object { $_.Path.Replace('\', '/').StartsWith(".github/workflows/") })
 $largeFiles = [System.Collections.Generic.List[string]]::new()
 
 foreach ($change in $allChanges | Where-Object Status -ne "D") {
@@ -260,7 +261,7 @@ foreach ($change in $allChanges | Where-Object Status -ne "D") {
     if (Test-Path -LiteralPath $fullPath -PathType Leaf) {
         $item = Get-Item -LiteralPath $fullPath
         if ($item.Length -ge 1MB) {
-            $largeFiles.Add("$($change.Path) ($([math]::Round($item.Length / 1MB, 2)) MB)")
+            $largeFiles.Add("$($change.Path) ($(Format-CliByteSize -Bytes $item.Length))")
         }
     }
 }
@@ -299,30 +300,30 @@ if ($unstagedWhitespace.ExitCode -ne 0 -or $stagedWhitespace.ExitCode -ne 0) {
 }
 
 Write-Host ""
-Write-Host "Review flags"
+Write-CliHeading -Text "Review flags"
 if ($flags.Count -eq 0) {
-    Write-Host "  None detected."
+    Write-CliSuccess -Message "No review flags detected"
 }
 else {
     foreach ($flag in $flags) {
-        Write-Host "  - $flag"
+        Write-CliWarning -Message $flag
     }
 }
 
 if ($Detailed) {
     Write-Host ""
-    Write-Host "Files"
+    Write-CliHeading -Text "Files"
     foreach ($change in $allChanges | Sort-Object Path) {
         $label = $statusLabels[$change.Status]
         if ($change.Status -eq "R" -or $change.Status -eq "C") {
-            Write-Host ("  {0,-13} {1} -> {2}" -f $label, $change.OldPath, $change.Path)
+            Write-CliStatus -Label $label -Message "$($change.OldPath) -> $($change.Path)" -MessageTone 'Important'
         }
         else {
-            Write-Host ("  {0,-13} {1}" -f $label, $change.Path)
+            Write-CliStatus -Label $label -Message $change.Path -MessageTone 'Important'
         }
     }
 }
 else {
     Write-Host ""
-    Write-Host "Run with --files to list every changed path."
+    Write-CliDetail -Label "Files" -Value "Use --files to list every changed path." -ValueTone 'Muted'
 }

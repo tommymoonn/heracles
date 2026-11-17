@@ -428,6 +428,14 @@ Invoke-TestCase "package includes tracked untracked and deletion manifest but no
         Assert-True -Condition ($entries -contains "tracked.txt") -Message "Modified tracked file was not packaged."
         Assert-True -Condition ($entries -contains "untracked.txt") -Message "Untracked non-ignored file was not packaged."
         Assert-True -Condition ($entries -contains ".chatgpt-delete-manifest.txt") -Message "Deletion manifest was not packaged."
+        Assert-True -Condition ($entries -contains ".heracles-change-package.json") -Message "New package is missing provenance metadata."
+
+        $provenance = Get-ZipEntryText -ZipPath $output -EntryName ".heracles-change-package.json" | ConvertFrom-Json
+        Assert-Equal -Expected "Heracles" -Actual $provenance.projectName -Message "The package project identity is incorrect."
+        Assert-Equal -Expected "heracles-change-package" -Actual $provenance.packageKind -Message "Unexpected package kind."
+        Assert-Equal -Expected 2 -Actual $provenance.includedFiles -Message "The provenance file count is incorrect."
+        Assert-Equal -Expected 1 -Actual $provenance.deletedPaths -Message "The provenance deletion count is incorrect."
+        Assert-True -Condition ($provenance.sourceCommit -match '^[0-9a-f]{40,64}$') -Message "The package is missing a source commit."
         Assert-False -Condition (@($entries | Where-Object { $_ -match '(^|/)\.git(/|$)' }).Count -gt 0) -Message ".git content leaked into package."
         Assert-False -Condition (@($entries | Where-Object { $_ -match '(^|/)\.scratch(/|$)' }).Count -gt 0) -Message "Ignored local work leaked into package."
 
@@ -639,7 +647,7 @@ Invoke-TestCase "restore refuses .git backup content" {
         )
 
         Assert-True -Condition ($result.ExitCode -ne 0) -Message "Unsafe .git backup should have been rejected."
-        Assert-Contains -Text $result.Combined -ExpectedSubstring "Unsafe project-relative path" -Message "Unsafe backup rejection was not reported."
+        Assert-Contains -Text $result.Combined -ExpectedSubstring "Refusing to restore .git content" -Message "Unsafe backup rejection was not reported."
         Assert-Equal -Expected $before -Actual ([System.IO.File]::ReadAllText($gitConfigPath)) -Message ".git content was modified by restore."
     }
     finally {
@@ -667,7 +675,7 @@ Invoke-TestCase "apply rejects unsafe .git deletion manifest target" {
         )
 
         Assert-True -Condition ($result.ExitCode -ne 0) -Message "Unsafe deletion target should have been rejected."
-        Assert-Contains -Text $result.Combined -ExpectedSubstring "Unsafe project-relative path" -Message "Unsafe deletion rejection was not reported."
+        Assert-Contains -Text $result.Combined -ExpectedSubstring "The importer will not modify .git" -Message "Unsafe deletion rejection was not reported."
         Assert-Equal -Expected $before -Actual ([System.IO.File]::ReadAllText($gitConfigPath)) -Message ".git content was modified."
     }
     finally {
@@ -676,7 +684,71 @@ Invoke-TestCase "apply rejects unsafe .git deletion manifest target" {
 }
 
 
-Invoke-TestCase "project ZIP uses timestamp and zipignore upload contract" {
+Invoke-TestCase "repo ZIP exports only committed files and records its commit" {
+    $fixture = New-FixtureRepository
+    try {
+        $fixtureScripts = Join-Path $fixture.Project "scripts"
+        New-Item -ItemType Directory -Path $fixtureScripts -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $ScriptsRoot "Cli.Common.ps1") -Destination (Join-Path $fixtureScripts "Cli.Common.ps1")
+        Copy-Item -LiteralPath (Join-Path $ScriptsRoot "zip-project.ps1") -Destination (Join-Path $fixtureScripts "zip-project.ps1")
+        New-Item -ItemType Directory -Path (Join-Path $fixture.Project ".plans") | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $fixture.Project ".plans/work.md"), "local")
+        [System.IO.File]::WriteAllText((Join-Path $fixture.Project "untracked.txt"), "untracked")
+
+        $result = Invoke-Process -FileName $PowerShellExecutable -Arguments @(
+            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+            (Join-Path $fixtureScripts "zip-project.ps1"), "--mode", "repo"
+        ) -WorkingDirectory $fixture.Project
+        Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
+
+        $archives = @(Get-ChildItem -LiteralPath $fixture.Container -File -Filter 'heracles-repo*.zip')
+        Assert-Equal -Expected 1 -Actual $archives.Count -Message "Expected exactly one repo export."
+        $entries = @(Get-ZipEntries -ZipPath $archives[0].FullName)
+        Assert-True -Condition ($entries -contains 'tracked.txt') -Message "Committed file missing from repo archive."
+        Assert-True -Condition ($entries -contains 'EXPORT_MANIFEST.json') -Message "Repo archive manifest is missing."
+        Assert-False -Condition ($entries -contains 'untracked.txt') -Message "Repo export included an untracked file."
+        Assert-False -Condition ($entries -contains '.plans/work.md') -Message "Repo export included local planning data."
+        $manifest = Get-ZipEntryText -ZipPath $archives[0].FullName -EntryName 'EXPORT_MANIFEST.json' | ConvertFrom-Json
+        $head = (Invoke-Git -Project $fixture.Project -Arguments @('rev-parse', 'HEAD')).StdOut.Trim()
+        Assert-Equal -Expected 'repo' -Actual $manifest.exportMode -Message "Repo export mode is wrong."
+        Assert-Equal -Expected $head -Actual $manifest.sourceCommit -Message "Repo export source commit differs from HEAD."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "apply rejects provenance from a different project" {
+    $fixture = New-FixtureRepository
+    try {
+        $zip = Join-Path $fixture.Container 'foreign-package.zip'
+        $manifest = [ordered]@{
+            schemaVersion = 1
+            packageKind = 'heracles-change-package'
+            projectName = 'Archeion'
+            sourceCommit = 'a' * 40
+            trackedOnly = $false
+            includedFiles = 1
+            deletedPaths = 0
+            createdAt = [DateTime]::UtcNow.ToString('o')
+        } | ConvertTo-Json
+        New-ZipFromEntries -ZipPath $zip -Entries @{
+            'foreign.txt' = "unexpected"
+            '.heracles-change-package.json' = $manifest
+        }
+        $result = Invoke-RepositoryScript -Name 'apply-changes.ps1' -Arguments @(
+            '--project', $fixture.Project, '--zip', $zip
+        )
+        Assert-True -Condition ($result.ExitCode -ne 0) -Message "Foreign project provenance was accepted."
+        Assert-Contains -Text $result.Combined -ExpectedSubstring 'different project' -Message "Foreign package rejection was not explained."
+        Assert-False -Condition (Test-Path -LiteralPath (Join-Path $fixture.Project 'foreign.txt')) -Message "Foreign package mutated the target."
+    }
+    finally {
+        Remove-Item -LiteralPath $fixture.Container -Recurse -Force
+    }
+}
+
+Invoke-TestCase "workspace ZIP includes local project context and excludes generated output" {
     $fixture = New-FixtureRepository
 
     try {
@@ -692,11 +764,14 @@ Invoke-TestCase "project ZIP uses timestamp and zipignore upload contract" {
             ".planning/plan.md",
             ".dev/scripts/helper.ps1",
             ".dev/chatgpt/bundles/generated.txt",
+            ".project/v0.1.0/0.1.0.55/browser-evidence/desktop.png",
             ".scratch/note.txt",
             "node_modules/pkg/index.js",
             "dist/index.html",
             "coverage/coverage.json",
             "debug.log",
+            ".env.example",
+            ".env.local",
             "nested.zip"
         )) {
             $fullPath = Join-Path $fixture.Project $relativePath
@@ -710,25 +785,34 @@ Invoke-TestCase "project ZIP uses timestamp and zipignore upload contract" {
             "-ExecutionPolicy",
             "Bypass",
             "-File",
-            (Join-Path $fixtureScripts "zip-project.ps1")
+            (Join-Path $fixtureScripts "zip-project.ps1"),
+            "--mode",
+            "workspace"
         ) -WorkingDirectory $fixture.Project
 
         Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
 
         $archives = @(Get-ChildItem -LiteralPath $fixture.Container -File -Filter "heracles*.zip")
         Assert-Equal -Expected 1 -Actual $archives.Count -Message "Expected exactly one full-project ZIP."
-        Assert-True -Condition ($archives[0].Name -match '^heracles\(\d{10}\)\.zip$') -Message "Project ZIP name does not follow heracles(yyMMddHHmm).zip: $($archives[0].Name)"
+        Assert-True -Condition ($archives[0].Name -match '^heracles-workspace\(\d{10}\)\.zip$') -Message "Workspace ZIP name does not follow heracles-workspace(yyMMddHHmm).zip: $($archives[0].Name)"
 
         $entries = @(Get-ZipEntries -ZipPath $archives[0].FullName | ForEach-Object { $_.Replace('\', '/') })
         foreach ($required in @(
             ".project/spec.md",
             ".planning/plan.md",
             ".dev/scripts/helper.ps1",
+            ".env.example",
             "tracked.txt",
-            "scripts/zip-project.ps1"
+            "scripts/zip-project.ps1",
+            "EXPORT_MANIFEST.json"
         )) {
             Assert-True -Condition ($entries -contains $required) -Message "Required upload context was not packaged: $required"
         }
+
+        $exportManifest = Get-ZipEntryText -ZipPath $archives[0].FullName -EntryName "EXPORT_MANIFEST.json" | ConvertFrom-Json
+        Assert-Equal -Expected "workspace" -Actual $exportManifest.exportMode -Message "Workspace export mode is wrong."
+        Assert-True -Condition ([bool]$exportManifest.includedLocalOnly.project) -Message "Workspace export manifest did not flag included .project files."
+        Assert-True -Condition ([bool]$exportManifest.includedLocalOnly.development) -Message "Workspace export manifest did not flag included .dev files."
 
         foreach ($excludedPattern in @(
             '(^|/)\.git(/|$)',
@@ -738,7 +822,9 @@ Invoke-TestCase "project ZIP uses timestamp and zipignore upload contract" {
             '(^|/)\.scratch(/|$)',
             '(^|/)\.dev/chatgpt/bundles(/|$)',
             '(^|/)debug\.log$',
-            '(^|/)nested\.zip$'
+            '(^|/)\.env\.local$',
+            '(^|/)nested\.zip$',
+            '(^|/)browser-evidence(/|$)'
         )) {
             Assert-False -Condition (@($entries | Where-Object { $_ -match $excludedPattern }).Count -gt 0) -Message "Excluded upload content leaked into project ZIP: $excludedPattern"
         }
@@ -833,7 +919,7 @@ Invoke-TestCase "release check validates pnpm lock tag and changelog metadata" {
 
         Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
         Assert-Contains -Text $result.StdOut -ExpectedSubstring "Release configuration is valid." -Message "Release validation did not report success."
-        Assert-Contains -Text $result.StdOut -ExpectedSubstring "Tag:     v0.3.0" -Message "Release validation did not report the validated tag."
+        Assert-Contains -Text $result.StdOut -ExpectedSubstring "v0.3.0" -Message "Release validation did not report the validated tag."
     }
     finally {
         Remove-Item -LiteralPath $root -Recurse -Force
