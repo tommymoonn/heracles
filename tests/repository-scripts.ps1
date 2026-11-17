@@ -307,7 +307,7 @@ function Get-ZipEntryText {
 
 function New-ReleaseFixture {
     param(
-        [switch]$MissingRootPackage,
+        [switch]$MissingLock,
         [switch]$MissingChangelogRelease
     )
 
@@ -318,23 +318,19 @@ function New-ReleaseFixture {
         name = "heracles"
         private = $true
         version = "0.3.0"
+        packageManager = "pnpm@10.33.0"
     } | ConvertTo-Json -Depth 4
 
-    $packages = @{}
-    if (-not $MissingRootPackage) {
-        $packages[""] = @{
-            name = "heracles"
-            version = "0.3.0"
-        }
-    }
+    $pnpmLock = @'
+lockfileVersion: '9.0'
 
-    $packageLock = @{
-        name = "heracles"
-        version = "0.3.0"
-        lockfileVersion = 3
-        requires = $true
-        packages = $packages
-    } | ConvertTo-Json -Depth 6
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+  .: {}
+'@
 
     $changelog = if ($MissingChangelogRelease) {
         "# Changelog`n`n## [Unreleased]`n"
@@ -355,7 +351,9 @@ function New-ReleaseFixture {
     }
 
     [System.IO.File]::WriteAllText((Join-Path $root "package.json"), "$packageJson`n")
-    [System.IO.File]::WriteAllText((Join-Path $root "package-lock.json"), "$packageLock`n")
+    if (-not $MissingLock) {
+        [System.IO.File]::WriteAllText((Join-Path $root "pnpm-lock.yaml"), "$pnpmLock`n")
+    }
     [System.IO.File]::WriteAllText((Join-Path $root "CHANGELOG.md"), $changelog)
 
     return $root
@@ -821,7 +819,7 @@ Invoke-TestCase "cleanup refuses tracked generated content unless forced" {
 }
 
 
-Invoke-TestCase "release check validates package lock tag and changelog metadata" {
+Invoke-TestCase "release check validates pnpm lock tag and changelog metadata" {
     $root = New-ReleaseFixture
 
     try {
@@ -836,6 +834,19 @@ Invoke-TestCase "release check validates package lock tag and changelog metadata
         Assert-Equal -Expected 0 -Actual $result.ExitCode -Message $result.Combined
         Assert-Contains -Text $result.StdOut -ExpectedSubstring "Release configuration is valid." -Message "Release validation did not report success."
         Assert-Contains -Text $result.StdOut -ExpectedSubstring "Tag:     v0.3.0" -Message "Release validation did not report the validated tag."
+    }
+    finally {
+        Remove-Item -LiteralPath $root -Recurse -Force
+    }
+}
+
+Invoke-TestCase "release check rejects obsolete npm lockfile" {
+    $root = New-ReleaseFixture
+    try {
+        [System.IO.File]::WriteAllText((Join-Path $root "package-lock.json"), "{}")
+        $result = Invoke-RepositoryScript -Name "check-release.ps1" -Arguments @("--project", $root)
+        Assert-True -Condition ($result.ExitCode -ne 0) -Message "Obsolete npm lockfile should be rejected."
+        Assert-Contains -Text $result.Combined -ExpectedSubstring "package-lock.json is obsolete" -Message "Legacy lockfile was not reported."
     }
     finally {
         Remove-Item -LiteralPath $root -Recurse -Force
@@ -880,10 +891,11 @@ Invoke-TestCase "release check requires matching changelog metadata when request
     }
 }
 
-Invoke-TestCase "set version updates package and package lock as one transaction" {
+Invoke-TestCase "set version updates package but preserves pnpm lock" {
     $root = New-ReleaseFixture
 
     try {
+        $originalLock = [System.IO.File]::ReadAllText((Join-Path $root "pnpm-lock.yaml"))
         $result = Invoke-RepositoryScript -Name "set-version.ps1" -Arguments @(
             "0.4.0-beta.1",
             "--project",
@@ -894,11 +906,10 @@ Invoke-TestCase "set version updates package and package lock as one transaction
         Assert-Contains -Text $result.StdOut -ExpectedSubstring "Updated Heracles to version 0.4.0-beta.1." -Message "Version update did not report success."
 
         $packageJson = Get-Content -Raw -LiteralPath (Join-Path $root "package.json") | ConvertFrom-Json
-        $packageLock = Get-Content -Raw -LiteralPath (Join-Path $root "package-lock.json") | ConvertFrom-Json -AsHashtable
+        $pnpmLock = [System.IO.File]::ReadAllText((Join-Path $root "pnpm-lock.yaml"))
 
         Assert-Equal -Expected "0.4.0-beta.1" -Actual ([string]$packageJson.version) -Message "package.json version was not updated."
-        Assert-Equal -Expected "0.4.0-beta.1" -Actual ([string]$packageLock["version"]) -Message "package-lock.json top-level version was not updated."
-        Assert-Equal -Expected "0.4.0-beta.1" -Actual ([string]$packageLock["packages"][""]["version"]) -Message "package-lock.json root package version was not updated."
+        Assert-Equal -Expected $originalLock -Actual $pnpmLock -Message "pnpm-lock.yaml was unexpectedly modified."
     }
     finally {
         Remove-Item -LiteralPath $root -Recurse -Force
@@ -910,7 +921,7 @@ Invoke-TestCase "invalid version input leaves release files unchanged" {
 
     try {
         $packagePath = Join-Path $root "package.json"
-        $lockPath = Join-Path $root "package-lock.json"
+        $lockPath = Join-Path $root "pnpm-lock.yaml"
         $packageBefore = [System.IO.File]::ReadAllText($packagePath)
         $lockBefore = [System.IO.File]::ReadAllText($lockPath)
 
@@ -923,21 +934,21 @@ Invoke-TestCase "invalid version input leaves release files unchanged" {
         Assert-True -Condition ($result.ExitCode -ne 0) -Message "Invalid semantic version should have been rejected."
         Assert-Contains -Text $result.Combined -ExpectedSubstring "valid semantic version" -Message "Invalid version rejection was not reported."
         Assert-Equal -Expected $packageBefore -Actual ([System.IO.File]::ReadAllText($packagePath)) -Message "Invalid version changed package.json."
-        Assert-Equal -Expected $lockBefore -Actual ([System.IO.File]::ReadAllText($lockPath)) -Message "Invalid version changed package-lock.json."
+        Assert-Equal -Expected $lockBefore -Actual ([System.IO.File]::ReadAllText($lockPath)) -Message "Invalid version changed pnpm-lock.yaml."
     }
     finally {
         Remove-Item -LiteralPath $root -Recurse -Force
     }
 }
 
-Invoke-TestCase "set version restores both files when post-update validation fails" {
-    $root = New-ReleaseFixture -MissingRootPackage
+Invoke-TestCase "set version restores package on post-update validation failure" {
+    $root = New-ReleaseFixture -MissingLock
 
     try {
         $packagePath = Join-Path $root "package.json"
-        $lockPath = Join-Path $root "package-lock.json"
+        $lockPath = Join-Path $root "pnpm-lock.yaml"
         $packageBefore = [System.IO.File]::ReadAllText($packagePath)
-        $lockBefore = [System.IO.File]::ReadAllText($lockPath)
+        Assert-False -Condition (Test-Path -LiteralPath $lockPath) -Message "Missing-lock fixture unexpectedly has a lockfile."
 
         $result = Invoke-RepositoryScript -Name "set-version.ps1" -Arguments @(
             "0.4.0",
@@ -946,9 +957,9 @@ Invoke-TestCase "set version restores both files when post-update validation fai
         )
 
         Assert-True -Condition ($result.ExitCode -ne 0) -Message "Post-update validation failure should have failed the transaction."
-        Assert-Contains -Text $result.Combined -ExpectedSubstring "root package entry" -Message "Post-update validation failure was not reported."
+        Assert-Contains -Text $result.Combined -ExpectedSubstring "pnpm-lock.yaml" -Message "Post-update validation failure was not reported."
         Assert-Equal -Expected $packageBefore -Actual ([System.IO.File]::ReadAllText($packagePath)) -Message "Failed transaction did not restore package.json exactly."
-        Assert-Equal -Expected $lockBefore -Actual ([System.IO.File]::ReadAllText($lockPath)) -Message "Failed transaction did not restore package-lock.json exactly."
+        Assert-False -Condition (Test-Path -LiteralPath $lockPath) -Message "Failed transaction created a pnpm-lock.yaml."
     }
     finally {
         Remove-Item -LiteralPath $root -Recurse -Force

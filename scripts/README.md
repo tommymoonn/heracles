@@ -169,13 +169,11 @@ set-version.ps1 VERSION
 -h, --help
 ```
 
-`VERSION` is the primary positional operand. The script validates semantic-version syntax before modifying anything, then uses npm's version command to update `package.json` and both version-owned locations in `package-lock.json` together.
-
-The original package and lockfile contents are kept in memory until post-update validation succeeds. If npm or the release metadata check fails, both files are restored byte-for-byte from those backups.
+`VERSION` is the primary positional operand. The script validates semantic-version syntax, edits the `package.json` version, and validates the release metadata. The original manifest bytes are restored if validation fails. `pnpm-lock.yaml` contains dependency resolutions, not the application version, and remains untouched.
 
 ```powershell
 .\scripts\set-version.ps1 0.1.0
-npm run version:set -- 0.1.0
+pnpm run version:set 0.1.0
 ```
 
 ## `check-release.ps1`
@@ -189,18 +187,18 @@ npm run version:set -- 0.1.0
 
 The release check validates only metadata owned by the Heracles web project:
 
-- `package.json` version;
-- `package-lock.json` top-level version;
-- `package-lock.json` root package version;
+- the `package.json` version and `packageManager` pin (`pnpm@10.33.0`);
+- absence of the obsolete `package-lock.json`;
+- `pnpm-lock.yaml`/manifest consistency, using an offline frozen lockfile check in a disposable directory;
 - an explicit `--tag`, or the GitHub tag environment when running on a tag ref;
 - a dated `CHANGELOG.md` section and comparison link when `--require-changelog` is requested.
 
 There are no Rust, Tauri, Windows installer, or bundle-staging checks.
 
 ```powershell
-npm run version:check
-npm run release:check -- --tag v0.1.0
-npm run release:check -- --tag v0.1.0 --require-changelog
+pnpm run version:check
+pnpm run release:check --tag v0.1.0
+pnpm run release:check --tag v0.1.0 --require-changelog
 ```
 
 ## Tests
@@ -208,27 +206,27 @@ npm run release:check -- --tag v0.1.0 --require-changelog
 The disposable-repository safety suite runs the scripts against temporary Git repositories and package/changelog fixtures. It validates change import/export, full-project ZIP and cleanup behavior, plus transactional web release metadata handling:
 
 ```powershell
-npm run test:scripts
+pnpm run test:scripts
 ```
 
 The repository `check` command includes this suite after the frontend tests.
 
-## npm aliases
+## pnpm aliases
 
 ```powershell
-npm run version:check
-npm run version:set -- 0.1.0
-npm run release:check -- --tag v0.1.0
-npm run zip
-npm run clean
-npm run clean -- --dry-run
-npm run clean:all -- --dry-run
-npm run changes:peek
-npm run changes:apply
-npm run changes:apply:force
-npm run changes:package -- --name "phase-0.1.0.4"
-npm run changes:restore
-npm run changes:review -- --files
+pnpm run version:check
+pnpm run version:set 0.1.0
+pnpm run release:check --tag v0.1.0
+pnpm run zip
+pnpm run clean
+pnpm run clean --dry-run
+pnpm run clean:all --dry-run
+pnpm run changes:peek
+pnpm run changes:apply
+pnpm run changes:apply:force
+pnpm run changes:package --name "phase-0.1.0.4"
+pnpm run changes:restore
+pnpm run changes:review --files
 ```
 
-Arguments after npm's `--` are forwarded to the PowerShell script.
+Pass script arguments directly after the script name. A separate `--` is not needed.

@@ -14,49 +14,51 @@ A local-only workout timer for running and timing-only workout sessions.
 
 ### Prerequisites
 
-- Node.js 22
-- npm
+- Node.js 22 (see `.node-version`)
+- pnpm 10.33.0 (pinned in `package.json`)
 
-Install dependencies:
+Enable the pinned pnpm version with Corepack, then install dependencies:
 
 ```sh
-npm ci
+corepack enable
+corepack prepare pnpm@10.33.0 --activate
+pnpm install --frozen-lockfile
 ```
 
 Start the development server:
 
 ```sh
-npm run dev
+pnpm run dev
 ```
 
 Build and preview the production app:
 
 ```sh
-npm run build
-npm run preview
+pnpm run build
+pnpm run preview
 ```
 
 ## Testing
 
-Install Chromium after `npm ci`:
+Install Chromium after `pnpm install --frozen-lockfile`:
 
 ```sh
-npx playwright install chromium
+pnpm exec playwright install chromium
 ```
 
 On Linux CI, install Chromium with its system dependencies:
 
 ```sh
-npx playwright install --with-deps chromium
+pnpm exec playwright install --with-deps chromium
 ```
 
 Run the checks:
 
 ```sh
-npm run check
-npm run test:e2e
-npm run test:e2e:ui
-npm run verify
+pnpm run check
+pnpm run test:e2e
+pnpm run test:e2e:ui
+pnpm run verify
 ```
 
 Playwright runs desktop and mobile Chromium contexts with a controlled clock. Tests use the real IndexedDB and workout runtime, with browser audio replaced by a silent adapter.
@@ -70,8 +72,8 @@ GitHub Actions builds and tests the production app before deploying it to GitHub
 The production smoke test can also be run locally after building:
 
 ```sh
-npm run build
-npm run test:e2e:production
+pnpm run build
+pnpm run test:e2e:production
 ```
 
 ### Deployment cutover

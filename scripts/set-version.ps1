@@ -34,46 +34,45 @@ if ([string]::IsNullOrWhiteSpace($Version) -or $Version -notmatch $semVerPattern
 
 $ProjectRoot = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd([char[]]@('\', '/'))
 
-if ($null -eq (Get-Command "npm" -ErrorAction SilentlyContinue)) {
-    throw "Required command is not available: npm"
+$packagePath = Join-Path $ProjectRoot "package.json"
+if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) {
+    throw "Required version file does not exist: $packagePath"
 }
 
-$paths = [ordered]@{
-    Package = Join-Path $ProjectRoot "package.json"
-    PackageLock = Join-Path $ProjectRoot "package-lock.json"
-}
-
-foreach ($path in $paths.Values) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        throw "Required version file does not exist: $path"
-    }
-}
-
-$backups = @{}
-foreach ($entry in $paths.GetEnumerator()) {
-    $backups[$entry.Key] = Get-Content -Raw -LiteralPath $entry.Value
-}
-
+$originalBytes = [System.IO.File]::ReadAllBytes($packagePath)
 $utf8WithoutBom = [System.Text.UTF8Encoding]::new($false)
+$versionPattern = [regex]::new('(?m)(^\s*"version"\s*:\s*")[^"]+("\s*,?\s*$)')
 
 Push-Location $ProjectRoot
 try {
-    & npm version $Version --no-git-tag-version --allow-same-version | Out-Host
-    if ($LASTEXITCODE -ne 0) {
-        throw "npm failed to update package.json and package-lock.json."
+    $source = Get-Content -Raw -LiteralPath $packagePath
+    $match = $versionPattern.Match($source)
+    if (-not $match.Success) {
+        throw "package.json does not contain a version field."
     }
 
+    $updated = $versionPattern.Replace(
+        $source,
+        { param($current) "$($current.Groups[1].Value)$Version$($current.Groups[2].Value)" },
+        1
+    )
+    [System.IO.File]::WriteAllText($packagePath, $updated, $utf8WithoutBom)
+
+    # pnpm-lock.yaml does not contain the application version and must remain unchanged.
     & (Join-Path $PSScriptRoot "check-release.ps1") '--project' $ProjectRoot
 
     Write-Host "Updated Heracles to version $Version."
     Write-Host "Add the dated changelog section before creating the release tag."
 }
 catch {
-    foreach ($entry in $paths.GetEnumerator()) {
-        [System.IO.File]::WriteAllText($entry.Value, [string]$backups[$entry.Key], $utf8WithoutBom)
+    $failure = $_
+    try {
+        [System.IO.File]::WriteAllBytes($packagePath, $originalBytes)
     }
-
-    throw
+    catch {
+        throw "Version update failed: $($failure.Exception.Message) Restoring package.json also failed: $($_.Exception.Message)"
+    }
+    throw $failure
 }
 finally {
     Pop-Location

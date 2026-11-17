@@ -32,65 +32,67 @@ $ProjectRoot = [System.IO.Path]::GetFullPath($ProjectRoot).TrimEnd([char[]]@('\'
 $semVerPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$'
 
 function Read-JsonFile {
-    param(
-        [Parameter(Mandatory)]
-        [string]$Path,
-
-        [Parameter()]
-        [switch]$AsHashtable
-    )
+    param([Parameter(Mandatory)][string]$Path)
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         throw "Required release file does not exist: $Path"
     }
 
     $source = Get-Content -Raw -LiteralPath $Path
-
-    if ($AsHashtable) {
-        return $source | ConvertFrom-Json -AsHashtable
-    }
-
     return $source | ConvertFrom-Json
 }
 
 $packagePath = Join-Path $ProjectRoot "package.json"
-$packageLockPath = Join-Path $ProjectRoot "package-lock.json"
+$pnpmLockPath = Join-Path $ProjectRoot "pnpm-lock.yaml"
 $changelogPath = Join-Path $ProjectRoot "CHANGELOG.md"
 
 $packageJson = Read-JsonFile -Path $packagePath
-$packageLock = Read-JsonFile -Path $packageLockPath -AsHashtable
-
-$packageLockPackages = $packageLock["packages"]
-if ($null -eq $packageLockPackages) {
-    throw "package-lock.json does not contain the packages map."
+if ($packageJson.packageManager -cne "pnpm@10.33.0") {
+    throw "package.json must pin packageManager to pnpm@10.33.0."
 }
 
-$packageLockRoot = $packageLockPackages[""]
-if ($null -eq $packageLockRoot) {
-    throw "package-lock.json does not contain the root package entry."
+if (Test-Path -LiteralPath (Join-Path $ProjectRoot "package-lock.json")) {
+    throw "package-lock.json is obsolete; pnpm-lock.yaml must be the only JavaScript lockfile."
+}
+if (-not (Test-Path -LiteralPath $pnpmLockPath -PathType Leaf)) {
+    throw "Required release file does not exist: pnpm-lock.yaml"
+}
+if ($packageJson.PSObject.Properties.Name -contains "overrides") {
+    throw "Root npm overrides are obsolete; use pnpm.overrides."
 }
 
-$versions = [ordered]@{
-    "package.json" = [string]$packageJson.version
-    "package-lock.json" = [string]$packageLock["version"]
-    "package-lock.json root" = [string]$packageLockRoot["version"]
+$version = [string]$packageJson.version
+if ([string]::IsNullOrWhiteSpace($version) -or $version -notmatch $semVerPattern) {
+    throw "package.json contains an invalid semantic version: $version"
 }
 
-foreach ($entry in $versions.GetEnumerator()) {
-    if ([string]::IsNullOrWhiteSpace($entry.Value)) {
-        throw "$($entry.Key) does not contain a release version."
+if ($null -eq (Get-Command "pnpm" -ErrorAction SilentlyContinue)) {
+    throw "Required command is not available: pnpm"
+}
+
+# Validate copies: pnpm may normalize a lockfile even with --frozen-lockfile.
+$validationRoot = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
+[void][System.IO.Directory]::CreateDirectory($validationRoot)
+try {
+    Copy-Item -LiteralPath $packagePath -Destination (Join-Path $validationRoot "package.json")
+    Copy-Item -LiteralPath $pnpmLockPath -Destination (Join-Path $validationRoot "pnpm-lock.yaml")
+    $pnpmVersion = & pnpm --version
+    if ($LASTEXITCODE -ne 0 -or "$pnpmVersion".Trim() -cne "10.33.0") {
+        throw "Release validation requires pnpm 10.33.0."
     }
-
-    if ($entry.Value -notmatch $semVerPattern) {
-        throw "$($entry.Key) contains an invalid semantic version: $($entry.Value)"
+    Push-Location $validationRoot
+    try {
+        & pnpm install --lockfile-only --offline --ignore-scripts --frozen-lockfile | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "pnpm rejected package.json and pnpm-lock.yaml consistency."
+        }
+    }
+    finally {
+        Pop-Location
     }
 }
-
-$version = $versions["package.json"]
-$mismatches = @($versions.GetEnumerator() | Where-Object Value -ne $version)
-if ($mismatches.Count -gt 0) {
-    $details = $versions.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }
-    throw "Release versions are not aligned: $($details -join ', ')"
+finally {
+    Remove-Item -LiteralPath $validationRoot -Recurse -Force
 }
 
 $effectiveTag = $Tag

@@ -6,12 +6,12 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
-      npm-production-minor-and-patch:
+      pnpm-production-minor-and-patch:
         dependency-type: production
         update-types:
           - minor
           - patch
-      npm-development-minor-and-patch:
+      pnpm-development-minor-and-patch:
         dependency-type: development
         update-types:
           - minor
