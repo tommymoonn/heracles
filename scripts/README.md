@@ -2,7 +2,7 @@
 
 Run from the project root with PowerShell 7.
 
-Public flags use Git-style `--kebab-case`. Heracles is a new project, so there are no legacy wrapper names or PowerShell-style compatibility aliases.
+Public flags use Git-style `--kebab-case`. No legacy wrapper names or PowerShell-style compatibility aliases are supported.
 
 Every command supports `-h` / `--help`.
 
@@ -198,7 +198,6 @@ There are no Rust, Tauri, Windows installer, or bundle-staging checks.
 ```powershell
 pnpm run version:check
 pnpm run release:check --tag v0.1.0
-pnpm run release:check --tag v0.1.0 --require-changelog
 ```
 
 ## Tests
@@ -213,11 +212,15 @@ The repository `check` command includes this suite after the frontend tests.
 
 ## pnpm aliases
 
+`version:check` validates package and lockfile metadata. `release:check` additionally requires a matching dated changelog section and comparison link, as in Archeion. Create those release records before running it.
+
+`zip:workspace` is intentionally the only ZIP alias for now. The current Heracles script exports the filtered working tree, not a clean Git snapshot, so adding a `zip:repo` alias would be misleading until the script is updated.
+
 ```powershell
 pnpm run version:check
 pnpm run version:set 0.1.0
 pnpm run release:check --tag v0.1.0
-pnpm run zip
+pnpm run zip:workspace
 pnpm run clean
 pnpm run clean --dry-run
 pnpm run clean:all --dry-run

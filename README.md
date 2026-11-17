@@ -43,13 +43,13 @@ pnpm run preview
 Install Chromium after `pnpm install --frozen-lockfile`:
 
 ```sh
-pnpm exec playwright install chromium
+pnpm run test:e2e:install
 ```
 
 On Linux CI, install Chromium with its system dependencies:
 
 ```sh
-pnpm exec playwright install --with-deps chromium
+pnpm run test:e2e:install --with-deps
 ```
 
 Run the checks:
@@ -60,6 +60,8 @@ pnpm run test:e2e
 pnpm run test:e2e:ui
 pnpm run verify
 ```
+
+`check` runs formatting, linting, application and E2E typechecking, unit tests, and repository-script checks. `verify` also builds the app and runs development and production E2E tests. `test:e2e` runs Playwright directly; use `test:e2e:typecheck` to check the E2E TypeScript configuration separately.
 
 Playwright runs desktop and mobile Chromium contexts with a controlled clock. Tests use the real IndexedDB and workout runtime, with browser audio replaced by a silent adapter.
 

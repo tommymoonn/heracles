@@ -28,6 +28,8 @@ jobs:
             command: pnpm run lint
           - name: Typecheck
             command: pnpm run typecheck
+          - name: E2E typecheck
+            command: pnpm run test:e2e:typecheck
           - name: Tests
             command: pnpm run test
 
@@ -134,7 +136,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm run test:e2e:install --with-deps
 
       - name: Run browser tests
         run: pnpm run test:e2e
@@ -170,7 +172,7 @@ jobs:
           path: dist/
 
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm run test:e2e:install --with-deps
 
       - name: Test production artifact at Pages base
         run: pnpm run test:e2e:production
