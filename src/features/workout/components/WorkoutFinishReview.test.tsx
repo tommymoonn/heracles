@@ -222,7 +222,7 @@ describe('WorkoutTimer finish review', () => {
     const continueButton = await screen.findByRole('button', {
       name: 'Continue workout',
     })
-    expect(continueButton).toHaveClass('ui-button--secondary')
+    expect(continueButton).toHaveAttribute('data-variant', 'standard')
     expect(screen.queryByText(/danger|discard/i)).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()

@@ -74,10 +74,10 @@ describe('WorkoutTimer save session', () => {
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
 
     const save = screen.getByRole('button', { name: 'Save session' })
-    expect(save).toHaveClass('ui-button--primary')
+    expect(save).toHaveAttribute('data-variant', 'primary')
     expect(
       screen.getByRole('button', { name: 'Continue workout' }),
-    ).toHaveClass('ui-button--secondary')
+    ).toHaveAttribute('data-variant', 'standard')
 
     fireEvent.click(save)
 

@@ -1,8 +1,5 @@
-import { useEffect, useId, useRef } from 'react'
-
 import { Button } from './Button'
-
-import './BlockingConfirmation.css'
+import { Dialog } from './Dialog'
 
 export type BlockingConfirmationProps = Readonly<{
   confirmLabel: string
@@ -25,50 +22,31 @@ export function BlockingConfirmation({
   pendingConfirmLabel,
   title,
 }: BlockingConfirmationProps) {
-  const titleId = useId()
-  const descriptionId = useId()
-  const titleRef = useRef<HTMLHeadingElement>(null)
-
-  useEffect(() => {
-    titleRef.current?.focus()
-  }, [])
-
   return (
-    <section
+    <Dialog
       aria-busy={pending}
-      aria-describedby={descriptionId}
-      aria-labelledby={titleId}
-      className="ui-blocking-confirmation"
       data-app-blocking-surface
+      description={description}
+      onClose={onCancel}
+      open
+      showCloseButton={false}
+      title={title}
+      actions={
+        <>
+          <Button disabled={pending} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button disabled={pending} onClick={onConfirm} variant="danger">
+            {pending ? pendingConfirmLabel : confirmLabel}
+          </Button>
+        </>
+      }
     >
-      <header className="ui-blocking-confirmation__header">
-        <h1 id={titleId} ref={titleRef} tabIndex={-1}>
-          {title}
-        </h1>
-        <p className="ui-blocking-confirmation__description" id={descriptionId}>
-          {description}
-        </p>
-      </header>
-
-      <div className="ui-blocking-confirmation__actions">
-        <Button
-          disabled={pending}
-          fullWidth
-          onClick={onConfirm}
-          variant="destructive"
-        >
-          {pending ? pendingConfirmLabel : confirmLabel}
-        </Button>
-        <Button disabled={pending} fullWidth onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-
       {error ? (
-        <p className="ui-blocking-confirmation__error" role="alert">
+        <p className="text-sm font-semibold text-danger" role="alert">
           {error}
         </p>
       ) : null}
-    </section>
+    </Dialog>
   )
 }

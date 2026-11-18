@@ -2,7 +2,12 @@ export {
   BlockingConfirmation,
   type BlockingConfirmationProps,
 } from './BlockingConfirmation'
-export { Button, type ButtonProps, type ButtonVariant } from './Button'
+export {
+  Button,
+  type ButtonProps,
+  type ButtonSize,
+  type ButtonVariant,
+} from './Button'
 export { Dialog, type DialogProps } from './Dialog'
 export { Field, type FieldProps } from './Field'
 export { IconButton, type IconButtonProps } from './IconButton'
@@ -17,3 +22,5 @@ export {
   type OverflowMenuItem,
   type OverflowMenuProps,
 } from './OverflowMenu'
+
+export { Switch, type SwitchProps } from './Switch'

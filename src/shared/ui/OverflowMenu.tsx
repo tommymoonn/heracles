@@ -11,13 +11,11 @@ import {
 
 import { IconButton } from './IconButton'
 
-import './OverflowMenu.css'
-
 export type OverflowMenuItem = Readonly<{
   label: ReactNode
   onSelect: () => void
   disabled?: boolean
-  variant?: 'default' | 'destructive'
+  variant?: 'default' | 'danger'
 }>
 
 export type OverflowMenuProps = Readonly<{
@@ -122,13 +120,12 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
       menuItems[nextIndex]?.focus()
     }
 
-    const classes = ['ui-overflow-menu', className ?? '']
-      .filter(Boolean)
-      .join(' ')
-
     return (
       <div
-        className={classes}
+        className={['relative inline-grid', className ?? '']
+          .filter(Boolean)
+          .join(' ')}
+        data-ui="overflow-menu"
         onBlur={(event) => {
           if (!open) return
 
@@ -175,7 +172,7 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
         {open ? (
           <div
             aria-label={menuLabel}
-            className="ui-overflow-menu__surface"
+            className="absolute right-0 top-[calc(100%+5px)] z-20 w-max min-w-[176px] rounded-control border border-line bg-surface p-[5px] shadow-menu"
             id={menuId}
             onKeyDown={(event) => {
               switch (event.key) {
@@ -205,10 +202,8 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
             {items.map((item, index) => (
               <button
                 className={[
-                  'ui-overflow-menu__item',
-                  item.variant === 'destructive'
-                    ? 'ui-overflow-menu__item--destructive'
-                    : '',
+                  'flex min-h-[38px] w-full items-center gap-2 rounded-segment border-0 bg-transparent px-[10px] text-left text-[13px] font-button transition-colors duration-[130ms] ease-out enabled:hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:text-muted disabled:opacity-[0.48] motion-reduce:transition-none',
+                  item.variant === 'danger' ? 'text-danger' : 'text-text',
                 ]
                   .filter(Boolean)
                   .join(' ')}

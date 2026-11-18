@@ -11,7 +11,7 @@ import {
 } from '../../data/backupRestore'
 
 import type { AppSettings, AppTheme } from '../../../storage/settingsStorage'
-import { Button, Field, SegmentedControl } from '../../../shared/ui'
+import { Button, Field, SegmentedControl, Switch } from '../../../shared/ui'
 import type {
   ThemePreferenceControllerContract,
   WorkoutPreferences,
@@ -277,7 +277,7 @@ export function SettingsSurface({
         <div className="settings-surface__section">
           <h2>Sound</h2>
 
-          <label className="settings-surface__native-setting">
+          <div className="settings-surface__native-setting">
             <span>
               <span className="settings-surface__label" id="rest-sound-label">
                 Rest sound
@@ -289,21 +289,21 @@ export function SettingsSurface({
                 Play a sound when a rest reaches its target.
               </span>
             </span>
-            <input
+            <Switch
               aria-describedby="rest-sound-description"
               aria-labelledby="rest-sound-label"
               checked={settings.restSoundEnabled}
-              onChange={(event) =>
+              label="Rest sound"
+              onCheckedChange={(checked) =>
                 changeWorkoutPreferences({
                   ...workoutPreferencesFrom(settings),
-                  restSoundEnabled: event.currentTarget.checked,
+                  restSoundEnabled: checked,
                 })
               }
-              type="checkbox"
             />
-          </label>
+          </div>
 
-          <label className="settings-surface__native-setting">
+          <div className="settings-surface__native-setting">
             <span>
               <span
                 className="settings-surface__label"
@@ -320,26 +320,26 @@ export function SettingsSurface({
                   : 'Turn on Rest sound to enable repeating alerts.'}
               </span>
             </span>
-            <input
+            <Switch
               aria-describedby="repeat-rest-alert-description"
               aria-labelledby="repeat-rest-alert-label"
               checked={settings.repeatRestAlertEnabled}
               disabled={!settings.restSoundEnabled}
-              onChange={(event) =>
+              label="Repeat rest alert"
+              onCheckedChange={(checked) =>
                 changeWorkoutPreferences({
                   ...workoutPreferencesFrom(settings),
-                  repeatRestAlertEnabled: event.currentTarget.checked,
+                  repeatRestAlertEnabled: checked,
                 })
               }
-              type="checkbox"
             />
-          </label>
+          </div>
         </div>
 
         <div className="settings-surface__section">
           <h2>Confirmations</h2>
 
-          <label className="settings-surface__native-setting">
+          <div className="settings-surface__native-setting">
             <span>
               <span
                 className="settings-surface__label"
@@ -356,16 +356,14 @@ export function SettingsSurface({
                 confirmation.
               </span>
             </span>
-            <input
+            <Switch
               aria-describedby="low-risk-confirmation-description"
               aria-labelledby="low-risk-confirmation-label"
               checked={settings.confirmLowRiskDestructiveActions}
-              onChange={(event) =>
-                changeConfirmationPreference(event.currentTarget.checked)
-              }
-              type="checkbox"
+              label="Confirm lower-risk destructive actions"
+              onCheckedChange={changeConfirmationPreference}
             />
-          </label>
+          </div>
         </div>
 
         <div className="settings-surface__section">
@@ -410,9 +408,9 @@ export function SettingsSurface({
               </p>
             </div>
             <Button
-              className="settings-surface__restore-action"
               disabled={dataPending !== null}
               onClick={() => void restoreInstallation()}
+              variant="danger"
             >
               {dataPending === 'restore' ? 'Restoring…' : 'Restore backup'}
             </Button>

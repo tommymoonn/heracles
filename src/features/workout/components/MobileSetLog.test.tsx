@@ -94,7 +94,7 @@ describe('MobileSetLog', () => {
       name: 'Undo Set 2 completion',
     })
     expect(undo).toHaveAttribute('title', 'Undo Set 2 completion')
-    expect(undo).toHaveClass('ui-icon-button')
+    expect(undo).toHaveAttribute('data-ui', 'icon-button')
     expect(
       screen.queryByRole('button', { name: 'Undo Set 1 completion' }),
     ).toBeNull()

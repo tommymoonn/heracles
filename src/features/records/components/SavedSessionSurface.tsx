@@ -108,130 +108,129 @@ export function SavedSessionSurface({
     ? 'Unable to delete this saved session. Try again.'
     : null
 
-  if (confirmingDelete) {
-    return (
-      <BlockingConfirmation
-        confirmLabel="Delete session"
-        description="This permanently removes this completed session from Records."
-        error={deleteErrorMessage}
-        onCancel={() => {
-          setDeleteError(false)
-          setConfirmingDelete(false)
-          requestAnimationFrame(() => actionTriggerRef.current?.focus())
-        }}
-        onConfirm={performDelete}
-        pending={deletePending}
-        pendingConfirmLabel="Deleting…"
-        title="Delete saved session?"
-      />
-    )
-  }
-
   return (
-    <section
-      aria-labelledby="saved-session-title"
-      className="saved-session-surface"
-      data-session-id={sessionId}
-    >
-      <header className="saved-session-surface__header">
-        <div className="saved-session-surface__identity">
-          <p className="saved-session-surface__eyebrow">Records</p>
-          <h1 id="saved-session-title" ref={titleRef} tabIndex={-1}>
-            Saved session
-          </h1>
-        </div>
-        <IconButton
-          className="saved-session-surface__back"
-          label="Back to Records"
-          onClick={onBack}
-        >
-          ←
-        </IconButton>
-        {loadState.status === 'loaded' ? (
-          <OverflowMenu
-            className="saved-session-actions"
-            disabled={deletePending}
-            items={[
-              {
-                label: 'Delete session',
-                onSelect: () => {
-                  if (deleteConfirmationRequired) {
-                    setConfirmingDelete(true)
-                  } else {
-                    performDelete()
-                  }
-                },
-                variant: 'destructive',
-              },
-            ]}
-            menuLabel="Saved session actions"
-            ref={actionTriggerRef}
-            triggerLabel="More session actions"
-          />
-        ) : null}
-      </header>
-
-      {loadState.status === 'loading' ? (
-        <p className="saved-session-surface__status" role="status">
-          Loading saved session.
-        </p>
-      ) : null}
-      {loadState.status === 'error' ? (
-        <div className="saved-session-surface__status">
-          <p role="alert">Unable to load this saved session.</p>
-          <Button
-            onClick={() => {
-              setLoadState({ status: 'loading' })
-              setLoadAttempt((attempt) => attempt + 1)
-            }}
+    <>
+      <section
+        aria-labelledby="saved-session-title"
+        className="saved-session-surface"
+        data-session-id={sessionId}
+      >
+        <header className="saved-session-surface__header">
+          <div className="saved-session-surface__identity">
+            <p className="saved-session-surface__eyebrow">Records</p>
+            <h1 id="saved-session-title" ref={titleRef} tabIndex={-1}>
+              Saved session
+            </h1>
+          </div>
+          <IconButton
+            className="saved-session-surface__back"
+            label="Back to Records"
+            onClick={onBack}
           >
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      {loadState.status === 'missing' ? (
-        <div className="saved-session-surface__status">
-          <p role="alert">This saved session is no longer available.</p>
-        </div>
-      ) : null}
+            ←
+          </IconButton>
+          {loadState.status === 'loaded' ? (
+            <OverflowMenu
+              className="saved-session-actions"
+              disabled={deletePending}
+              items={[
+                {
+                  label: 'Delete session',
+                  onSelect: () => {
+                    if (deleteConfirmationRequired) {
+                      setConfirmingDelete(true)
+                    } else {
+                      performDelete()
+                    }
+                  },
+                  variant: 'danger',
+                },
+              ]}
+              menuLabel="Saved session actions"
+              ref={actionTriggerRef}
+              triggerLabel="More session actions"
+            />
+          ) : null}
+        </header>
 
-      {loadState.status === 'loaded' && summary ? (
-        <>
-          <dl className="saved-session-summary">
-            <div>
-              <dt>Workout</dt>
-              <dd>{formatDuration(summary.workoutDurationMs)}</dd>
-            </div>
-            <div>
-              <dt>Sets</dt>
-              <dd>{summary.setCount}</dd>
-            </div>
-          </dl>
-          <ol className="saved-session-sets" aria-label="Saved set timings">
-            {loadState.session.session.sets.map((set) => (
-              <li className="saved-session-set" key={set.id}>
-                <strong>Set {set.setNumber}</strong>
-                <dl>
-                  <div>
-                    <dt>Completed</dt>
-                    <dd>{formatDuration(set.activeElapsedAtCompletionMs)}</dd>
-                  </div>
-                  <div>
-                    <dt>Rest target</dt>
-                    <dd>{formatDuration(set.restTargetMs)}</dd>
-                  </div>
-                </dl>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : null}
+        {loadState.status === 'loading' ? (
+          <p className="saved-session-surface__status" role="status">
+            Loading saved session.
+          </p>
+        ) : null}
+        {loadState.status === 'error' ? (
+          <div className="saved-session-surface__status">
+            <p role="alert">Unable to load this saved session.</p>
+            <Button
+              onClick={() => {
+                setLoadState({ status: 'loading' })
+                setLoadAttempt((attempt) => attempt + 1)
+              }}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : null}
+        {loadState.status === 'missing' ? (
+          <div className="saved-session-surface__status">
+            <p role="alert">This saved session is no longer available.</p>
+          </div>
+        ) : null}
 
-      {deleteErrorMessage ? (
-        <p className="saved-session-surface__delete-error" role="alert">
-          {deleteErrorMessage}
-        </p>
+        {loadState.status === 'loaded' && summary ? (
+          <>
+            <dl className="saved-session-summary">
+              <div>
+                <dt>Workout</dt>
+                <dd>{formatDuration(summary.workoutDurationMs)}</dd>
+              </div>
+              <div>
+                <dt>Sets</dt>
+                <dd>{summary.setCount}</dd>
+              </div>
+            </dl>
+            <ol className="saved-session-sets" aria-label="Saved set timings">
+              {loadState.session.session.sets.map((set) => (
+                <li className="saved-session-set" key={set.id}>
+                  <strong>Set {set.setNumber}</strong>
+                  <dl>
+                    <div>
+                      <dt>Completed</dt>
+                      <dd>{formatDuration(set.activeElapsedAtCompletionMs)}</dd>
+                    </div>
+                    <div>
+                      <dt>Rest target</dt>
+                      <dd>{formatDuration(set.restTargetMs)}</dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : null}
+
+        {deleteErrorMessage && !confirmingDelete ? (
+          <p className="saved-session-surface__delete-error" role="alert">
+            {deleteErrorMessage}
+          </p>
+        ) : null}
+      </section>
+      {confirmingDelete ? (
+        <BlockingConfirmation
+          confirmLabel="Delete session"
+          description="This permanently removes this completed session from Records."
+          error={deleteErrorMessage}
+          onCancel={() => {
+            setDeleteError(false)
+            setConfirmingDelete(false)
+            requestAnimationFrame(() => actionTriggerRef.current?.focus())
+          }}
+          onConfirm={performDelete}
+          pending={deletePending}
+          pendingConfirmLabel="Deleting…"
+          title="Delete saved session?"
+        />
       ) : null}
-    </section>
+    </>
   )
 }

@@ -22,28 +22,45 @@ export function Field({
   const errorId = error ? `${id}-error` : undefined
   const describedBy =
     [descriptionId, errorId].filter(Boolean).join(' ') || undefined
+  const { className: inputClassName, ...nativeInputProps } = inputProps ?? {}
+  const numericInput = nativeInputProps.type === 'number'
 
   return (
-    <div className="ui-field">
-      <label className="ui-field__label" htmlFor={id}>
+    <div className="ui-field grid min-w-0 gap-[7px]" data-ui="field">
+      <label
+        className="block text-[13px] font-semibold leading-[1.4] text-muted"
+        htmlFor={id}
+      >
         {label}
       </label>
       {description ? (
-        <div className="ui-field__description" id={descriptionId}>
+        <div
+          className="text-support leading-[1.45] text-muted"
+          id={descriptionId}
+        >
           {description}
         </div>
       ) : null}
       <input
-        {...inputProps}
+        {...nativeInputProps}
         aria-describedby={describedBy}
         aria-invalid={error ? true : undefined}
-        className={['ui-field__input', inputProps?.className ?? '']
+        className={[
+          'min-h-[42px] rounded-control border border-line bg-surface px-3 font-sans text-body text-text transition-colors duration-[130ms] ease-out placeholder:text-subtle focus-visible:border-subtle focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none',
+          numericInput
+            ? 'w-[88px] text-center tabular-nums lining-nums'
+            : 'w-full',
+          inputClassName ?? '',
+        ]
           .filter(Boolean)
           .join(' ')}
         id={id}
       />
       {error ? (
-        <div className="ui-field__error" id={errorId}>
+        <div
+          className="mt-[7px] max-w-[130px] text-xs leading-[1.35] text-danger"
+          id={errorId}
+        >
           {error}
         </div>
       ) : null}

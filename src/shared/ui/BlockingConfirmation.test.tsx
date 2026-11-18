@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { BlockingConfirmation } from './BlockingConfirmation'
 
 describe('BlockingConfirmation', () => {
-  it('owns the blocking surface relationship and focuses its title', () => {
+  it('composes a labelled native dialog and focuses the safe action first', () => {
     render(
       <BlockingConfirmation
         confirmLabel="Delete item"
@@ -16,18 +16,24 @@ describe('BlockingConfirmation', () => {
       />,
     )
 
-    const title = screen.getByRole('heading', { name: 'Delete item?' })
-    const surface = title.closest('[data-app-blocking-surface]')
-    expect(surface).not.toBeNull()
-    if (!surface) throw new Error('Expected the shared blocking surface.')
+    const dialog = screen.getByRole('dialog', { name: 'Delete item?' })
+    expect(dialog).toHaveAttribute('data-app-blocking-surface')
+    expect(dialog).toHaveAttribute('aria-busy', 'false')
+    expect(dialog).toHaveAttribute('open')
 
-    expect(surface).toHaveAttribute('aria-labelledby', title.id)
-    const description = screen.getByText('This permanently removes the item.')
-    expect(surface).toHaveAttribute('aria-describedby', description.id)
-    expect(title).toHaveFocus()
+    const title = within(dialog).getByRole('heading', { name: 'Delete item?' })
+    const description = within(dialog).getByText(
+      'This permanently removes the item.',
+    )
+    expect(dialog).toHaveAttribute('aria-labelledby', title.id)
+    expect(dialog).toHaveAttribute('aria-describedby', description.id)
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    expect(
+      within(dialog).queryByRole('button', { name: 'Close dialog' }),
+    ).toBeNull()
   })
 
-  it('presents destructive confirmation before Cancel and delegates actions', () => {
+  it('presents Cancel before the destructive action and delegates both callbacks', () => {
     const onConfirm = vi.fn()
     const onCancel = vi.fn()
     render(
@@ -41,22 +47,15 @@ describe('BlockingConfirmation', () => {
       />,
     )
 
-    const surface = screen
-      .getByRole('heading', { name: 'Delete item?' })
-      .closest('[data-app-blocking-surface]')
-    expect(surface).not.toBeNull()
-    if (!(surface instanceof HTMLElement)) {
-      throw new Error('Expected the shared blocking surface.')
-    }
-
+    const dialog = screen.getByRole('dialog', { name: 'Delete item?' })
     expect(
-      within(surface)
+      within(dialog)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Delete item', 'Cancel'])
+    ).toEqual(['Cancel', 'Delete item'])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete item' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete item' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
     expect(onCancel).toHaveBeenCalledTimes(1)
   })
@@ -74,15 +73,17 @@ describe('BlockingConfirmation', () => {
       />,
     )
 
-    const surface = screen
-      .getByRole('heading', { name: 'Delete item?' })
-      .closest('[data-app-blocking-surface]')
-    expect(surface).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByRole('button', { name: 'Deleting…' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    const dialog = screen.getByRole('dialog', { name: 'Delete item?' })
+    expect(dialog).toHaveAttribute('aria-busy', 'true')
+    expect(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    ).toBeDisabled()
+    expect(
+      within(dialog).getByRole('button', { name: 'Deleting…' }),
+    ).toBeDisabled()
   })
 
-  it('announces feature-owned error content', () => {
+  it('announces feature-owned error content inside the dialog', () => {
     render(
       <BlockingConfirmation
         confirmLabel="Delete item"
@@ -95,7 +96,8 @@ describe('BlockingConfirmation', () => {
       />,
     )
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    const dialog = screen.getByRole('dialog', { name: 'Delete item?' })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
       'Unable to delete the item. Try again.',
     )
   })

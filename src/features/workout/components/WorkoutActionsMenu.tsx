@@ -20,7 +20,7 @@ export function WorkoutActionsMenu({
         {
           label: 'Discard workout',
           onSelect: onDiscardRequested,
-          variant: 'destructive',
+          variant: 'danger',
         },
       ]}
       menuLabel="Workout actions"

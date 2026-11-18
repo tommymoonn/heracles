@@ -119,13 +119,10 @@ describe('SavedSessionSurface', () => {
     )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
 
-    const confirmationHeading = screen.getByRole('heading', {
+    const dialog = screen.getByRole('dialog', {
       name: 'Delete saved session?',
     })
-    expect(confirmationHeading).toBeInTheDocument()
-    expect(
-      confirmationHeading.closest('[data-app-blocking-surface]'),
-    ).not.toBeNull()
+    expect(dialog).toHaveAttribute('data-app-blocking-surface')
     expect(
       screen.getByText(
         'This permanently removes this completed session from Records.',
@@ -133,8 +130,10 @@ describe('SavedSessionSurface', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Destructive action')).toBeNull()
     expect(
-      screen.getAllByRole('button').map((button) => button.textContent),
-    ).toEqual(['Delete session', 'Cancel'])
+      within(dialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Delete session'])
   })
 
   it('keeps whole-session Delete behind overflow and Cancel leaves the session untouched', async () => {
@@ -167,9 +166,7 @@ describe('SavedSessionSurface', () => {
       screen.queryByRole('menu', { name: 'Saved session actions' }),
     ).toBeNull()
 
-    expect(
-      screen.getByRole('heading', { name: 'Delete saved session?' }),
-    ).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(deleteSession).not.toHaveBeenCalled()

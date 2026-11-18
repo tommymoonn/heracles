@@ -205,4 +205,21 @@ describe('OverflowMenu', () => {
     fireEvent.click(trigger)
     expect(screen.queryByRole('menu')).toBeNull()
   })
+
+  it('uses the semantic danger treatment for destructive menu actions', () => {
+    renderMenu({
+      items: [
+        {
+          label: 'Delete item',
+          onSelect: vi.fn(),
+          variant: 'danger',
+        },
+      ],
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'More test actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Delete item' })).toHaveClass(
+      'text-danger',
+    )
+  })
 })

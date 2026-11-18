@@ -358,78 +358,83 @@ export function WorkoutTimer({
     </button>
   ) : null
 
-  const renderWorkspace = (timerSurface: ReactNode) => (
-    <div
-      className={`workout-workspace${hasWorkout ? ' workout-workspace--with-session' : ''}`}
-    >
-      {timerSurface}
-      {hasWorkout ? (
-        <CurrentSessionRegion
-          onUndoRequested={requestSetUndo}
-          undoDisabled={pending}
-          undoTriggerRef={setUndoTriggerRef}
-          rows={currentSessionRows}
-        />
-      ) : null}
-    </div>
-  )
+  const blockingConfirmation = setCorrectionConfirmation ? (
+    <BlockingConfirmation
+      confirmLabel="Undo completion"
+      description={`This removes Set ${setCorrectionConfirmation.setNumber} and restores the workout to the state before it was completed.`}
+      error={error}
+      onCancel={() => {
+        if (surface === 'set-log') {
+          setSetLogInitialFocus('undo')
+        } else {
+          restoreSetUndoTriggerFocusRef.current = true
+        }
+        setError(null)
+        setSetCorrectionConfirmation(null)
+      }}
+      onConfirm={() => void undoLatestSet(setCorrectionConfirmation)}
+      pending={pending}
+      pendingConfirmLabel="Undoing…"
+      title="Undo set completion?"
+    />
+  ) : discardConfirmationOpen ? (
+    <DiscardWorkoutConfirmation
+      error={error}
+      onCancel={() => {
+        restoreDiscardTriggerFocusRef.current = true
+        setError(null)
+        setDiscardConfirmationOpen(false)
+      }}
+      onConfirm={() => void discardWorkout()}
+      pending={pending}
+    />
+  ) : null
 
-  if (setCorrectionConfirmation) {
-    return (
-      <BlockingConfirmation
-        confirmLabel="Undo completion"
-        description={`This removes Set ${setCorrectionConfirmation.setNumber} and restores the workout to the state before it was completed.`}
-        error={error}
-        onCancel={() => {
-          if (surface === 'set-log') {
-            setSetLogInitialFocus('undo')
-          } else {
-            restoreSetUndoTriggerFocusRef.current = true
-          }
-          setError(null)
-          setSetCorrectionConfirmation(null)
-        }}
-        onConfirm={() => void undoLatestSet(setCorrectionConfirmation)}
-        pending={pending}
-        pendingConfirmLabel="Undoing…"
-        title="Undo set completion?"
-      />
-    )
-  }
+  const renderWorkspace = (timerSurface: ReactNode) => (
+    <>
+      <div
+        className={`workout-workspace${hasWorkout ? ' workout-workspace--with-session' : ''}`}
+      >
+        {timerSurface}
+        {hasWorkout ? (
+          <CurrentSessionRegion
+            onUndoRequested={requestSetUndo}
+            undoDisabled={pending}
+            undoTriggerRef={setUndoTriggerRef}
+            rows={currentSessionRows}
+          />
+        ) : null}
+      </div>
+      {blockingConfirmation}
+    </>
+  )
 
   if (surface === 'set-log' && hasWorkout) {
     return (
-      <MobileSetLog
-        {...(setLogInitialFocus === 'undo'
-          ? { initialFocusRef: setUndoTriggerRef }
-          : {})}
-        error={error}
-        onUndoRequested={requestSetUndo}
-        undoDisabled={pending}
-        undoTriggerRef={setUndoTriggerRef}
-        onClose={closeSetLog}
-        rows={currentSessionRows}
-      />
-    )
-  }
-
-  if (discardConfirmationOpen) {
-    return (
-      <DiscardWorkoutConfirmation
-        error={error}
-        onCancel={() => {
-          restoreDiscardTriggerFocusRef.current = true
-          setError(null)
-          setDiscardConfirmationOpen(false)
-        }}
-        onConfirm={() => void discardWorkout()}
-        pending={pending}
-      />
+      <>
+        <MobileSetLog
+          {...(setLogInitialFocus === 'undo'
+            ? { initialFocusRef: setUndoTriggerRef }
+            : {})}
+          error={blockingConfirmation ? null : error}
+          onUndoRequested={requestSetUndo}
+          undoDisabled={pending}
+          undoTriggerRef={setUndoTriggerRef}
+          onClose={closeSetLog}
+          rows={currentSessionRows}
+        />
+        {blockingConfirmation}
+      </>
     )
   }
 
   if (state.status === 'completed') {
-    return <SaveSuccess />
+    return (
+      <>
+        <SaveSuccess />
+        {blockingConfirmation}
+      </>
+    )
   }
 
   if (state.status === 'idle') {
@@ -461,7 +466,7 @@ export function WorkoutTimer({
             Start workout
           </Button>
         </div>
-        {error ? (
+        {!blockingConfirmation && error ? (
           <p className="timer-surface__error" role="alert">
             {error}
           </p>
@@ -505,7 +510,7 @@ export function WorkoutTimer({
             Resume workout
           </Button>
         </div>
-        {error ? (
+        {!blockingConfirmation && error ? (
           <p className="timer-surface__error" role="alert">
             {error}
           </p>
@@ -569,7 +574,7 @@ export function WorkoutTimer({
             </Button>
           </div>
         </div>
-        {error ? (
+        {!blockingConfirmation && error ? (
           <p className="timer-surface__error" role="alert">
             {error}
           </p>
@@ -580,37 +585,40 @@ export function WorkoutTimer({
 
   if (state.status === 'finishing') {
     return (
-      <FinishReview
-        error={error}
-        formatDuration={formatDuration}
-        onContinue={() => {
-          restoreFinishFocusRef.current = true
-          void dispatch({ type: 'finishCancelled', atMs: now() }).then(() => {
-            if (!isLiveState(runtime.getState())) {
-              restoreFinishFocusRef.current = false
+      <>
+        <FinishReview
+          error={blockingConfirmation ? null : error}
+          formatDuration={formatDuration}
+          onContinue={() => {
+            restoreFinishFocusRef.current = true
+            void dispatch({ type: 'finishCancelled', atMs: now() }).then(() => {
+              if (!isLiveState(runtime.getState())) {
+                restoreFinishFocusRef.current = false
+              }
+            })
+          }}
+          onSave={() => {
+            if (pendingRef.current) {
+              return
             }
-          })
-        }}
-        onSave={() => {
-          if (pendingRef.current) {
-            return
-          }
 
-          setSaving(true)
-          void dispatch(
-            { type: 'sessionSaved' },
-            'Unable to save workout. Your workout is still available.',
-          ).finally(() => {
-            if (mountedRef.current) {
-              setSaving(false)
-            }
-          })
-        }}
-        pending={pending}
-        saving={saving}
-        secondaryActions={workoutActions}
-        summary={getFinishReviewSummary(state)}
-      />
+            setSaving(true)
+            void dispatch(
+              { type: 'sessionSaved' },
+              'Unable to save workout. Your workout is still available.',
+            ).finally(() => {
+              if (mountedRef.current) {
+                setSaving(false)
+              }
+            })
+          }}
+          pending={pending}
+          saving={saving}
+          secondaryActions={workoutActions}
+          summary={getFinishReviewSummary(state)}
+        />
+        {blockingConfirmation}
+      </>
     )
   }
 
@@ -618,12 +626,12 @@ export function WorkoutTimer({
     (state.status !== 'resting' && state.status !== 'resting-overtime') ||
     !restTiming
   ) {
-    return null
+    return blockingConfirmation
   }
 
   const currentSet = state.session.sets[state.session.sets.length - 1]
   if (!currentSet) {
-    return null
+    return blockingConfirmation
   }
 
   const overtime = state.status === 'resting-overtime'
@@ -740,7 +748,7 @@ export function WorkoutTimer({
           </Button>
         </div>
       </div>
-      {error ? (
+      {!blockingConfirmation && error ? (
         <p className="timer-surface__error" role="alert">
           {error}
         </p>

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -67,21 +73,22 @@ describe('WorkoutTimer safe discard', () => {
     )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Discard workout' }))
 
-    const confirmationHeading = screen.getByRole('heading', {
+    const dialog = screen.getByRole('dialog', { name: 'Discard workout?' })
+    const confirmationHeading = within(dialog).getByRole('heading', {
       name: 'Discard workout?',
     })
     expect(confirmationHeading).toBeInTheDocument()
-    expect(
-      confirmationHeading.closest('[data-app-blocking-surface]'),
-    ).not.toBeNull()
+    expect(dialog).toHaveAttribute('data-app-blocking-surface')
     expect(
       screen.getByText('This permanently removes the active unsaved workout.'),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Saved sessions are not affected/i)).toBeNull()
     expect(screen.queryByText('Destructive action')).toBeNull()
     expect(
-      screen.getAllByRole('button').map((button) => button.textContent),
-    ).toEqual(['Discard workout', 'Cancel'])
+      within(dialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Discard workout'])
   })
 
   it('keeps Discard behind a secondary overflow and Cancel preserves the exact workout', async () => {
@@ -99,13 +106,10 @@ describe('WorkoutTimer safe discard', () => {
     fireEvent.click(overflow)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Discard workout' }))
 
-    const confirmationHeading = screen.getByRole('heading', {
-      name: 'Discard workout?',
-    })
-    expect(confirmationHeading).toBeInTheDocument()
-    expect(confirmationHeading).toHaveFocus()
+    const dialog = screen.getByRole('dialog', { name: 'Discard workout?' })
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
     expect(screen.queryByRole('menu', { name: 'Workout actions' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Ready' })).toBeNull()
+    expect(document.querySelector('#timer-active-title')).not.toBeNull()
     expect(runtime.getState()).toBe(initial)
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -170,7 +174,7 @@ describe('WorkoutTimer safe discard', () => {
     })
   })
 
-  it('replaces Finish review with confirmation instead of stacking blocking surfaces', () => {
+  it('shows confirmation over Finish review without replacing the underlying screen', () => {
     const runtime = new WorkoutRuntime(createController(finishingState()), {
       now: () => 5_000,
     })
@@ -186,10 +190,9 @@ describe('WorkoutTimer safe discard', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Discard workout' }))
 
     expect(
-      screen.getByRole('heading', { name: 'Discard workout?' }),
+      screen.getByRole('dialog', { name: 'Discard workout?' }),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Finish workout' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Save session' })).toBeNull()
+    expect(document.querySelector('#finish-review-title')).not.toBeNull()
   })
 
   it('allows the future lower-risk preference to suppress only this confirmation', async () => {
@@ -243,7 +246,11 @@ describe('WorkoutTimer safe discard', () => {
     const confirm = screen.getByRole('button', { name: 'Discard workout' })
     fireEvent.click(confirm)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(
+      await within(
+        screen.getByRole('dialog', { name: 'Discard workout?' }),
+      ).findByRole('alert'),
+    ).toHaveTextContent(
       'Unable to discard workout. Your workout is still available.',
     )
     expect(

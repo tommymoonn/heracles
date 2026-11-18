@@ -82,10 +82,10 @@ describe('WorkoutTimer latest-set correction', () => {
     render(<WorkoutTimer now={() => 8_000} runtime={runtime} />)
     requestLatestSetUndo(2)
 
-    const heading = screen.getByRole('heading', {
+    const dialog = screen.getByRole('dialog', {
       name: 'Undo set completion?',
     })
-    expect(heading).toHaveFocus()
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
     expect(runtime.getState()).toBe(initial)
     expect(controller.dispatch).not.toHaveBeenCalled()
 
@@ -232,7 +232,11 @@ describe('WorkoutTimer latest-set correction', () => {
     const confirm = screen.getByRole('button', { name: 'Undo completion' })
     fireEvent.click(confirm)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(
+      await within(
+        screen.getByRole('dialog', { name: 'Undo set completion?' }),
+      ).findByRole('alert'),
+    ).toHaveTextContent(
       'Unable to undo set completion. Your set is still in the log. Try again.',
     )
     expect(runtime.getState()).toBe(initial)
