@@ -1,15 +1,18 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  initialWorkoutState,
-  transitionWorkout,
-} from '../../features/workout/model/workoutState'
-import { WorkoutRuntime } from '../../features/workout/runtime/workoutRuntime'
-import { AppShell } from './AppShell'
+import { AppShell, type AppShellDestination } from './AppShell'
 
 describe('AppShell', () => {
-  it('returns ordinary content scrolling to the start before persistent chrome changes the destination', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('resets document scrolling before changing the destination', () => {
+    const scrollTo = vi
+      .spyOn(window, 'scrollTo')
+      .mockImplementation(() => undefined)
     const onNavigate = vi.fn()
     const onOpenSettings = vi.fn()
 
@@ -23,22 +26,18 @@ describe('AppShell', () => {
       </AppShell>,
     )
 
-    const content = screen.getByRole('main')
-    content.scrollTop = 320
+    fireEvent.click(screen.getByRole('button', { name: /^Records$/ }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-
-    expect(content.scrollTop).toBe(0)
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
     expect(onNavigate).toHaveBeenCalledWith('records')
 
-    content.scrollTop = 240
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Settings$/ }))
 
-    expect(content.scrollTop).toBe(0)
+    expect(scrollTo).toHaveBeenCalledTimes(2)
     expect(onOpenSettings).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps primary navigation limited to Timer and Records and exposes the current destination', () => {
+  it('uses one navigation model for Timer, Records, and Settings', () => {
     const view = render(
       <AppShell
         activeDestination="timer"
@@ -49,29 +48,28 @@ describe('AppShell', () => {
       </AppShell>,
     )
 
-    const primaryNavigation = screen.getByRole('navigation', {
-      name: 'Primary',
+    const navigation = screen.getByRole('navigation', {
+      name: 'Primary navigation',
     })
-    const primaryButtons = screen
-      .getAllByRole('button')
-      .filter((button) => primaryNavigation.contains(button))
 
-    expect(primaryButtons.map((button) => button.textContent)).toEqual([
-      'Timer',
-      'Records',
-    ])
-    expect(screen.getByRole('button', { name: 'Timer' })).toHaveAttribute(
+    expect(
+      within(navigation)
+        .getAllByRole('button')
+        .map(
+          (button) =>
+            button.getAttribute('aria-label') ?? button.textContent?.trim(),
+        ),
+    ).toEqual(['Timer', 'Records', 'Settings'])
+    expect(screen.getByRole('button', { name: /^Timer$/ })).toHaveAttribute(
       'aria-current',
       'page',
     )
-    expect(screen.getByRole('button', { name: 'Records' })).not.toHaveAttribute(
-      'aria-current',
-    )
     expect(
-      primaryNavigation.contains(
-        screen.getByRole('button', { name: 'Settings' }),
-      ),
-    ).toBe(false)
+      screen.getByRole('button', { name: /^Records$/ }),
+    ).not.toHaveAttribute('aria-current')
+    expect(
+      screen.getByRole('button', { name: /^Settings$/ }),
+    ).not.toHaveAttribute('aria-current')
 
     view.rerender(
       <AppShell
@@ -83,13 +81,54 @@ describe('AppShell', () => {
       </AppShell>,
     )
 
-    expect(screen.getByRole('button', { name: 'Records' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^Records$/ })).toHaveAttribute(
       'aria-current',
       'page',
     )
+
+    view.rerender(
+      <AppShell
+        activeDestination="settings"
+        onNavigate={vi.fn()}
+        onOpenSettings={vi.fn()}
+      >
+        <div>Current destination</div>
+      </AppShell>,
+    )
+
+    expect(screen.getByRole('button', { name: /^Settings$/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('button', { name: /^Timer$/ })).not.toHaveAttribute(
+      'aria-current',
+    )
+    expect(
+      screen.getByRole('button', { name: /^Records$/ }),
+    ).not.toHaveAttribute('aria-current')
   })
 
-  it('locks primary and secondary shell navigation together while interaction is blocked', () => {
+  it('uses the official Lucide gear and centers the Settings control in the desktop header', () => {
+    render(
+      <AppShell
+        activeDestination="timer"
+        onNavigate={vi.fn()}
+        onOpenSettings={vi.fn()}
+      >
+        <p>Timer</p>
+      </AppShell>,
+    )
+
+    const settings = screen.getByRole('button', { name: 'Settings' })
+    expect(settings).toHaveClass('self-center')
+    const icon = settings.querySelector('svg[data-lucide="settings"]')
+    expect(icon).not.toBeNull()
+    expect(icon).toHaveAttribute('viewBox', '0 0 24 24')
+    expect(icon).toHaveAttribute('width', '18')
+    expect(icon).toHaveAttribute('height', '18')
+  })
+
+  it('locks all navigation entry points while application interaction is blocked', () => {
     render(
       <AppShell
         activeDestination="timer"
@@ -101,31 +140,24 @@ describe('AppShell', () => {
       </AppShell>,
     )
 
-    expect(screen.getByRole('button', { name: 'Timer' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Records' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Heracles, Timer' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Timer$/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Records$/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Settings$/ })).toBeDisabled()
   })
 
-  it('exposes the desktop navigation hierarchy and an informational active-workout return action', () => {
+  it('renders a presentation-only active-workout status and returns to Timer when selected', () => {
     const onNavigate = vi.fn()
-    const paused = transitionWorkout(
-      transitionWorkout(initialWorkoutState, {
-        type: 'workoutStarted',
-        sessionId: 'shell-session',
-        atMs: 1_000,
-      }),
-      { type: 'workoutPaused', atMs: 61_000 },
-    )
-    const runtime = new WorkoutRuntime({
-      getState: () => paused,
-      dispatch: vi.fn(async () => paused),
-      dispose: vi.fn(async () => undefined),
-    })
-
     render(
       <AppShell
         activeDestination="records"
-        activeWorkout={{ runtime, now: () => 120_000 }}
+        activeWorkoutStatus={{
+          desktopText: 'Paused',
+          mobileText: 'Paused',
+          accessibleLabel: 'Workout paused · 01:00, return to Timer',
+        }}
         onNavigate={onNavigate}
         onOpenSettings={vi.fn()}
       >
@@ -133,35 +165,127 @@ describe('AppShell', () => {
       </AppShell>,
     )
 
-    const applicationNavigation = screen.getByRole('complementary', {
-      name: 'Application',
+    const navigation = screen.getByRole('navigation', {
+      name: 'Primary navigation',
     })
-    const primaryNavigation = within(applicationNavigation).getByRole(
-      'navigation',
-      { name: 'Primary' },
+    const status = within(navigation).getByRole('button', {
+      name: 'Workout paused · 01:00, return to Timer',
+    })
+
+    expect(status).toHaveTextContent('Paused')
+    fireEvent.click(status)
+    expect(onNavigate).toHaveBeenCalledWith('timer')
+  })
+
+  it('moves focus to Timer after using the active-workout return action', () => {
+    function NavigationHarness() {
+      const [destination, setDestination] =
+        useState<AppShellDestination>('records')
+
+      return (
+        <AppShell
+          activeDestination={destination}
+          activeWorkoutStatus={{
+            desktopText: 'Active 00:05',
+            mobileText: 'Working',
+            accessibleLabel: 'Workout active · 00:05, return to Timer',
+          }}
+          onNavigate={setDestination}
+          onOpenSettings={() => setDestination('settings')}
+        >
+          <p>{destination}</p>
+        </AppShell>
+      )
+    }
+
+    render(<NavigationHarness />)
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Workout active · 00:05, return to Timer',
+      }),
+    )
+
+    const timer = screen.getByRole('button', { name: /^Timer$/ })
+    expect(timer).toHaveAttribute('aria-current', 'page')
+    expect(timer).toHaveFocus()
+  })
+
+  it('keeps the live status visible on Timer without turning it into a return action', () => {
+    render(
+      <AppShell
+        activeDestination="timer"
+        activeWorkoutStatus={{
+          desktopText: 'Active 00:05',
+          mobileText: 'Working',
+          accessibleLabel: 'Workout active · 00:05, return to Timer',
+        }}
+        onNavigate={vi.fn()}
+        onOpenSettings={vi.fn()}
+      >
+        <div>Timer destination</div>
+      </AppShell>,
+    )
+
+    expect(screen.getByText('Active 00:05')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', {
+        name: 'Workout active · 00:05, return to Timer',
+      }),
+    ).toBeNull()
+  })
+
+  it('restores focus to the Settings navigation control after returning from Settings', () => {
+    function NavigationHarness() {
+      const [destination, setDestination] =
+        useState<AppShellDestination>('records')
+
+      return (
+        <AppShell
+          activeDestination={destination}
+          onNavigate={setDestination}
+          onOpenSettings={() => setDestination('settings')}
+        >
+          {destination === 'settings' ? (
+            <button onClick={() => setDestination('records')} type="button">
+              Back
+            </button>
+          ) : (
+            <p>Records destination</p>
+          )}
+        </AppShell>
+      )
+    }
+
+    render(<NavigationHarness />)
+
+    const settings = screen.getByRole('button', {
+      name: /^Settings$/,
+    })
+    fireEvent.click(settings)
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(settings).toHaveFocus()
+  })
+
+  it('keeps the skip link, primary navigation, and main content landmarks available', () => {
+    render(
+      <AppShell
+        activeDestination="timer"
+        onNavigate={vi.fn()}
+        onOpenSettings={vi.fn()}
+      >
+        <h1>Timer</h1>
+      </AppShell>,
     )
 
     expect(
-      within(primaryNavigation)
-        .getAllByRole('button')
-        .map((button) => button.textContent?.trim()),
-    ).toEqual(['Timer', 'Records'])
+      screen.getByRole('link', { name: 'Skip to content' }),
+    ).toHaveAttribute('href', '#main')
     expect(
-      within(primaryNavigation).queryByRole('button', { name: 'Settings' }),
-    ).toBeNull()
-    expect(
-      within(applicationNavigation).getByRole('button', { name: 'Settings' }),
+      screen.getByRole('navigation', { name: 'Primary navigation' }),
     ).toBeInTheDocument()
-
-    const activeWorkout = within(applicationNavigation).getByRole('button', {
-      name: 'Workout paused · 01:00, return to Timer',
-    })
-    expect(activeWorkout).toHaveTextContent('Workout paused · 01:00')
-    expect(
-      within(activeWorkout).queryByRole('button', { name: /pause|resume/i }),
-    ).toBeNull()
-
-    fireEvent.click(activeWorkout)
-    expect(onNavigate).toHaveBeenCalledWith('timer')
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main')
   })
 })

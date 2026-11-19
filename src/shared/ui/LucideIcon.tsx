@@ -1,0 +1,81 @@
+import type { SVGProps } from 'react'
+
+// Paths from Lucide Icons. See LUCIDE-LICENSE.txt in this directory.
+export type LucideIconName =
+  'timer' | 'list' | 'settings' | 'ellipsis' | 'arrow-left' | 'x' | 'undo-2'
+
+export interface LucideIconProps extends Omit<
+  SVGProps<SVGSVGElement>,
+  'children'
+> {
+  name: LucideIconName
+  size?: number
+}
+
+export function LucideIcon({ name, size = 20, ...props }: LucideIconProps) {
+  return (
+    <svg
+      {...props}
+      aria-hidden="true"
+      data-lucide={name}
+      fill="none"
+      focusable="false"
+      height={size}
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      viewBox="0 0 24 24"
+      width={size}
+    >
+      {name === 'settings' ? (
+        <>
+          <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      ) : null}
+      {name === 'timer' ? (
+        <>
+          <line x1="10" x2="14" y1="2" y2="2" />
+          <line x1="12" x2="15" y1="14" y2="11" />
+          <circle cx="12" cy="14" r="8" />
+        </>
+      ) : null}
+      {name === 'list' ? (
+        <>
+          <path d="M3 5h.01" />
+          <path d="M3 12h.01" />
+          <path d="M3 19h.01" />
+          <path d="M8 5h13" />
+          <path d="M8 12h13" />
+          <path d="M8 19h13" />
+        </>
+      ) : null}
+      {name === 'ellipsis' ? (
+        <>
+          <circle cx="12" cy="12" r="1" />
+          <circle cx="19" cy="12" r="1" />
+          <circle cx="5" cy="12" r="1" />
+        </>
+      ) : null}
+      {name === 'arrow-left' ? (
+        <>
+          <path d="m12 19-7-7 7-7" />
+          <path d="M19 12H5" />
+        </>
+      ) : null}
+      {name === 'x' ? (
+        <>
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </>
+      ) : null}
+      {name === 'undo-2' ? (
+        <>
+          <path d="M9 14 4 9l5-5" />
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+        </>
+      ) : null}
+    </svg>
+  )
+}

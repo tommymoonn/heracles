@@ -24,3 +24,8 @@ export {
 } from './OverflowMenu'
 
 export { Switch, type SwitchProps } from './Switch'
+export {
+  LucideIcon,
+  type LucideIconName,
+  type LucideIconProps,
+} from './LucideIcon'

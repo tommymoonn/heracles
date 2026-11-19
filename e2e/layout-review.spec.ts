@@ -7,7 +7,7 @@ import {
 } from './fixtures'
 import { importFixture, selectFixtureDay } from './support/backupFixture'
 
-test('full application surfaces retain their footprint and main scrolling owns long content', async ({
+test('full application surfaces retain shell geometry and document scrolling owns long content', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -27,10 +27,29 @@ test('full application surfaces retain their footprint and main scrolling owns l
       await page.getByRole('radio', { name: theme, exact: true }).check()
       await page.getByRole('button', { name: 'Back', exact: true }).click()
       const main = page.getByRole('main')
-      const footprint = await main.boundingBox()
-      async function capture(surface: string) {
+      const header = page.getByRole('banner')
+      const navigation = page.getByRole('navigation', {
+        name: 'Primary navigation',
+      })
+      const documentBounds = (locator: typeof header) =>
+        locator.evaluate((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          return { x: x + scrollX, y: y + scrollY, width, height }
+        })
+      const headerBounds = await documentBounds(header)
+      const navigationBounds = isMobile
+        ? await navigation.boundingBox()
+        : await documentBounds(navigation)
+      async function capture(surface: string, verifyShell = true) {
         await expectNoHorizontalOverflow(page)
-        expect(await main.boundingBox()).toEqual(footprint)
+        if (verifyShell) {
+          expect(await documentBounds(header)).toEqual(headerBounds)
+          expect(
+            isMobile
+              ? await navigation.boundingBox()
+              : await documentBounds(navigation),
+          ).toEqual(navigationBounds)
+        }
         await testInfo.attach(
           `${viewport.width}x${viewport.height}-${theme}-${surface}`,
           {
@@ -40,20 +59,27 @@ test('full application surfaces retain their footprint and main scrolling owns l
         )
       }
       async function mainScrolls(surface: string) {
-        const nav = page.getByRole('button', { name: 'Records', exact: true })
-        const navBefore = await nav.boundingBox()
-        await main.evaluate((node) => {
-          node.scrollTop = node.scrollHeight
+        const nav = page.getByRole('navigation', {
+          name: 'Primary navigation',
         })
+        const navBefore = await nav.boundingBox()
+        const headerBefore = await header.boundingBox()
+        await page.evaluate(() =>
+          window.scrollTo(0, document.documentElement.scrollHeight),
+        )
         expect(
-          await main.evaluate((node) => node.scrollTop),
-          `${surface} main scroll`,
+          await page.evaluate(() => window.scrollY),
+          `${surface} document scroll`,
         ).toBeGreaterThan(0)
-        expect(await nav.boundingBox()).toEqual(navBefore)
-        await expect(nav).toBeInViewport()
+        if (isMobile) {
+          expect(await nav.boundingBox()).toEqual(navBefore)
+          await expect(nav).toBeInViewport()
+        } else {
+          expect(await header.boundingBox()).not.toEqual(headerBefore)
+        }
         expect(
           await page.evaluate(
-            () => document.documentElement.scrollHeight <= innerHeight,
+            () => document.documentElement.scrollHeight > innerHeight,
           ),
         ).toBe(true)
         const nested = await main.evaluate((node) =>
@@ -71,10 +97,8 @@ test('full application surfaces retain their footprint and main scrolling owns l
           nested,
           `${surface} has no nested vertical scroll owner`,
         ).toEqual([])
-        await capture(`${surface}-scrolled`)
-        await main.evaluate((node) => {
-          node.scrollTop = 0
-        })
+        await capture(`${surface}-scrolled`, false)
+        await page.evaluate(() => window.scrollTo(0, 0))
       }
       await capture('idle')
       await startWorkout(page)

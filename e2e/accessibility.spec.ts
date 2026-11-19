@@ -13,14 +13,19 @@ test('theme preferences persist, System tracks device changes, and Repeat depend
 }) => {
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const main = page.getByRole('main')
-  const footprint = await main.boundingBox()
+  const documentBounds = () =>
+    main.evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return { x: x + scrollX, y: y + scrollY, width, height }
+    })
+  const footprint = await documentBounds()
   for (const theme of ['Dark', 'Light'] as const) {
     await page.getByRole('radio', { name: theme, exact: true }).check()
     await expect(page.locator('html')).toHaveAttribute(
       'data-theme',
       theme.toLowerCase(),
     )
-    expect(await main.boundingBox()).toEqual(footprint)
+    expect(await documentBounds()).toEqual(footprint)
     await page.reload()
     await expect(
       page.getByRole('radio', { name: theme, exact: true }),
@@ -35,8 +40,8 @@ test('theme preferences persist, System tracks device changes, and Repeat depend
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  const sound = page.getByRole('checkbox', { name: 'Rest sound', exact: true })
-  const repeat = page.getByRole('checkbox', {
+  const sound = page.getByRole('switch', { name: 'Rest sound', exact: true })
+  const repeat = page.getByRole('switch', {
     name: 'Repeat rest alert',
     exact: true,
   })
@@ -50,6 +55,46 @@ test('theme preferences persist, System tracks device changes, and Repeat depend
   await page.keyboard.press('Space')
   await expect(repeat).toBeChecked()
   await expectNoHorizontalOverflow(page)
+})
+
+test('primary navigation follows the route and restores keyboard focus after Settings', async ({
+  page,
+}) => {
+  const navigation = page.getByRole('navigation', {
+    name: 'Primary navigation',
+  })
+  const timer = navigation.getByRole('button', {
+    name: 'Timer',
+    exact: true,
+  })
+  const records = navigation.getByRole('button', {
+    name: 'Records',
+    exact: true,
+  })
+  const settings = navigation.getByRole('button', {
+    name: 'Settings',
+    exact: true,
+  })
+
+  await expect(timer).toHaveAttribute('aria-current', 'page')
+  await timer.focus()
+  await page.keyboard.press('Tab')
+  await expect(records).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(settings).toBeFocused()
+
+  await records.click()
+  await expect(records).toHaveAttribute('aria-current', 'page')
+  await expect(page).toHaveURL(/#\/records$/)
+
+  await settings.click()
+  await expect(settings).toHaveAttribute('aria-current', 'page')
+  await expect(page).toHaveURL(/#\/settings$/)
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+
+  await expect(records).toHaveAttribute('aria-current', 'page')
+  await expect(settings).toBeFocused()
+  await expect(page).toHaveURL(/#\/records$/)
 })
 
 test('primary surfaces have no automated WCAG A or AA violations in either theme', async ({

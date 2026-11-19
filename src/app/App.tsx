@@ -36,31 +36,141 @@ import {
   type WorkoutRuntimeContract,
 } from '../features/workout/runtime/workoutRuntime'
 import type { RestAlertServiceContract } from '../features/workout/services/restAlertService'
-import { AppShell, type AppPrimaryDestination } from './shell/AppShell'
+import {
+  AppShell,
+  type AppPrimaryDestination,
+  type AppShellDestination,
+} from './shell/AppShell'
+import { useWorkoutNavigationStatus } from '../features/workout'
 
-type RecordsDestinationState = Readonly<{
-  kind: 'records'
-  restoreFocusSessionId?: string
-  representation?: 'list' | 'calendar'
-  selectedDateKey?: string
+type RecordsReturnContext =
+  | Readonly<{
+      representation: 'list'
+      restoreFocusSessionId: string
+    }>
+  | Readonly<{
+      representation: 'calendar'
+      selectedDateKey: string
+      restoreFocusSessionId: string
+    }>
+
+type SavedSessionNavigationState = Readonly<{
+  kind: 'saved-session'
+  sessionId: string
+  recordsOrigin: RecordsOpenSessionContext
 }>
 
-type AppDestination =
-  | Readonly<{ kind: 'timer' }>
-  | RecordsDestinationState
-  | Readonly<{
-      kind: 'saved-session'
-      sessionId: string
-      recordsOrigin: RecordsOpenSessionContext
-    }>
+type RecordsReturnNavigationState = Readonly<{
+  kind: 'records-return'
+  recordsReturnContext: RecordsReturnContext
+}>
+
+type AppNavigationState =
+  SavedSessionNavigationState | RecordsReturnNavigationState
+
+type SettingsNavigationState = Readonly<{
+  kind: 'settings'
+  backgroundPath: '/timer' | '/records'
+  backgroundState: AppNavigationState | null
+}>
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function getRecordsOpenSessionContext(
+  value: unknown,
+): RecordsOpenSessionContext | null {
+  if (!isObject(value)) return null
+  if (value.representation === 'list') return { representation: 'list' }
+  if (
+    value.representation === 'calendar' &&
+    typeof value.selectedDateKey === 'string'
+  ) {
+    return {
+      representation: 'calendar',
+      selectedDateKey: value.selectedDateKey,
+    }
+  }
+  return null
+}
+
+function getRecordsReturnContext(value: unknown): RecordsReturnContext | null {
+  if (!isObject(value) || typeof value.restoreFocusSessionId !== 'string') {
+    return null
+  }
+
+  if (value.representation === 'list') {
+    return {
+      representation: 'list',
+      restoreFocusSessionId: value.restoreFocusSessionId,
+    }
+  }
+
+  if (
+    value.representation === 'calendar' &&
+    typeof value.selectedDateKey === 'string'
+  ) {
+    return {
+      representation: 'calendar',
+      selectedDateKey: value.selectedDateKey,
+      restoreFocusSessionId: value.restoreFocusSessionId,
+    }
+  }
+
+  return null
+}
+
+function getAppNavigationState(value: unknown): AppNavigationState | null {
+  if (!isObject(value)) return null
+
+  if (value.kind === 'saved-session' && typeof value.sessionId === 'string') {
+    const recordsOrigin = getRecordsOpenSessionContext(value.recordsOrigin)
+    if (recordsOrigin) {
+      return {
+        kind: 'saved-session',
+        sessionId: value.sessionId,
+        recordsOrigin,
+      }
+    }
+  }
+
+  if (value.kind === 'records-return') {
+    const recordsReturnContext = getRecordsReturnContext(
+      value.recordsReturnContext,
+    )
+    if (recordsReturnContext) {
+      return { kind: 'records-return', recordsReturnContext }
+    }
+  }
+
+  return null
+}
+
+function getSettingsNavigationState(
+  value: unknown,
+): SettingsNavigationState | null {
+  if (
+    !isObject(value) ||
+    value.kind !== 'settings' ||
+    (value.backgroundPath !== '/timer' && value.backgroundPath !== '/records')
+  ) {
+    return null
+  }
+
+  return {
+    kind: 'settings',
+    backgroundPath: value.backgroundPath,
+    backgroundState: getAppNavigationState(value.backgroundState),
+  }
+}
 
 function recordsReturnDestination(
   origin: RecordsOpenSessionContext,
   sessionId: string,
-): RecordsDestinationState {
+): RecordsReturnContext {
   if (origin.representation === 'calendar') {
     return {
-      kind: 'records',
       representation: 'calendar',
       selectedDateKey: origin.selectedDateKey,
       restoreFocusSessionId: sessionId,
@@ -68,7 +178,6 @@ function recordsReturnDestination(
   }
 
   return {
-    kind: 'records',
     representation: 'list',
     restoreFocusSessionId: sessionId,
   }
@@ -129,12 +238,31 @@ export function App({
   const [confirmationRequired, setConfirmationRequired] = useState(
     () => themeController.getSettings().confirmLowRiskDestructiveActions,
   )
-  const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
   const location = useLocation()
-  const recordsRoute = useMatch('/records')
   const settingsRoute = useMatch('/settings')
   const settingsOpen = settingsRoute !== null
+  const settingsNavigation = getSettingsNavigationState(location.state)
+  const backgroundPath = settingsOpen
+    ? (settingsNavigation?.backgroundPath ?? '/timer')
+    : location.pathname === '/records'
+      ? '/records'
+      : '/timer'
+  const navigationState = settingsOpen
+    ? (settingsNavigation?.backgroundState ?? null)
+    : getAppNavigationState(location.state)
+  const savedSession =
+    navigationState?.kind === 'saved-session' ? navigationState : null
+  const recordsReturnContext =
+    navigationState?.kind === 'records-return'
+      ? navigationState.recordsReturnContext
+      : null
+  const recordsVisible = backgroundPath === '/records'
+  const activeDestination: AppShellDestination = settingsOpen
+    ? 'settings'
+    : recordsVisible
+      ? 'records'
+      : 'timer'
   const [runtime, setRuntime] = useState<WorkoutRuntimeContract | null>(null)
   const runtimeRef = useRef<WorkoutRuntimeContract | null>(null)
   const runtimeOpeningRef = useRef<Promise<WorkoutRuntimeContract> | null>(null)
@@ -143,23 +271,7 @@ export function App({
   const [restoreExclusive, setRestoreExclusive] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
-  const [destination, setDestination] = useState<AppDestination>(() => ({
-    kind: recordsRoute ? 'records' : 'timer',
-  }))
-
-  useEffect(() => {
-    if (restoreExclusiveRef.current || settingsOpen) {
-      return
-    }
-
-    setDestination((current) => {
-      if (recordsRoute) {
-        return current.kind === 'timer' ? { kind: 'records' } : current
-      }
-
-      return current.kind === 'timer' ? current : { kind: 'timer' }
-    })
-  }, [recordsRoute, settingsOpen])
+  const navigationStatus = useWorkoutNavigationStatus(runtime, now, true)
 
   useEffect(() => {
     themeController.start()
@@ -322,8 +434,48 @@ export function App({
       return
     }
 
-    setDestination({ kind: next })
-    navigate(`/${next}`)
+    if (next === 'timer') {
+      navigate('/timer')
+      return
+    }
+
+    if (savedSession) {
+      const returnState: RecordsReturnNavigationState = {
+        kind: 'records-return',
+        recordsReturnContext: recordsReturnDestination(
+          savedSession.recordsOrigin,
+          savedSession.sessionId,
+        ),
+      }
+      navigate('/records', {
+        ...(settingsOpen ? {} : { replace: true }),
+        state: returnState,
+      })
+      return
+    }
+
+    if (recordsVisible) {
+      if (settingsOpen) {
+        navigate('/records', { state: navigationState })
+      }
+      return
+    }
+
+    navigate('/records')
+  }
+
+  const openSettings = () => {
+    if (restoreExclusiveRef.current || settingsOpen) {
+      return
+    }
+
+    navigate('/settings', {
+      state: {
+        kind: 'settings',
+        backgroundPath: recordsVisible ? '/records' : '/timer',
+        backgroundState: navigationState,
+      } satisfies SettingsNavigationState,
+    })
   }
 
   const closeSettings = () => {
@@ -331,45 +483,26 @@ export function App({
       return
     }
 
-    const openedInApp =
-      typeof location.state === 'object' &&
-      location.state !== null &&
-      'settingsBackground' in location.state &&
-      location.state.settingsBackground === true
-
-    if (openedInApp) {
+    if (settingsNavigation) {
       navigate(-1)
     } else {
       navigate('/timer', { replace: true })
     }
-    settingsButtonRef.current?.focus()
   }
 
-  const activePrimaryDestination: AppPrimaryDestination =
-    destination.kind === 'timer' ? 'timer' : 'records'
-  const timerVisible = !settingsOpen && destination.kind === 'timer'
+  const returnToRecords = (
+    recordsOrigin: RecordsOpenSessionContext,
+    sessionId: string,
+  ) => {
+    const returnState: RecordsReturnNavigationState = {
+      kind: 'records-return',
+      recordsReturnContext: recordsReturnDestination(recordsOrigin, sessionId),
+    }
+    navigate('/records', { replace: true, state: returnState })
+  }
 
   let destinationContent
-  if (destination.kind === 'records') {
-    destinationContent = (
-      <RecordsDestination
-        calendarReferenceTimestampMs={now()}
-        {...(destination.representation !== undefined
-          ? { initialRepresentation: destination.representation }
-          : {})}
-        loadSessions={recordsLoader}
-        onOpenSession={(sessionId, recordsOrigin) =>
-          setDestination({ kind: 'saved-session', sessionId, recordsOrigin })
-        }
-        {...(destination.selectedDateKey !== undefined
-          ? { initialCalendarDateKey: destination.selectedDateKey }
-          : {})}
-        {...(destination.restoreFocusSessionId !== undefined
-          ? { restoreFocusSessionId: destination.restoreFocusSessionId }
-          : {})}
-      />
-    )
-  } else if (destination.kind === 'saved-session') {
+  if (recordsVisible && savedSession) {
     destinationContent = (
       <SavedSessionSurface
         deleteConfirmationRequired={
@@ -378,22 +511,40 @@ export function App({
         deleteSession={coordinatedSavedSessionDeleter}
         loadSession={savedSessionLoader}
         onDeleted={() =>
-          setDestination(
-            recordsReturnDestination(
-              destination.recordsOrigin,
-              destination.sessionId,
-            ),
-          )
+          returnToRecords(savedSession.recordsOrigin, savedSession.sessionId)
         }
         onBack={() =>
-          setDestination(
-            recordsReturnDestination(
-              destination.recordsOrigin,
-              destination.sessionId,
-            ),
-          )
+          returnToRecords(savedSession.recordsOrigin, savedSession.sessionId)
         }
-        sessionId={destination.sessionId}
+        sessionId={savedSession.sessionId}
+      />
+    )
+  } else if (recordsVisible) {
+    destinationContent = (
+      <RecordsDestination
+        calendarReferenceTimestampMs={now()}
+        {...(recordsReturnContext
+          ? {
+              initialRepresentation: recordsReturnContext.representation,
+              ...(recordsReturnContext.representation === 'calendar'
+                ? {
+                    initialCalendarDateKey:
+                      recordsReturnContext.selectedDateKey,
+                  }
+                : {}),
+              restoreFocusSessionId: recordsReturnContext.restoreFocusSessionId,
+            }
+          : {})}
+        loadSessions={recordsLoader}
+        onOpenSession={(sessionId, recordsOrigin) =>
+          navigate('/records', {
+            state: {
+              kind: 'saved-session',
+              sessionId,
+              recordsOrigin,
+            } satisfies SavedSessionNavigationState,
+          })
+        }
       />
     )
   } else if (runtime) {
@@ -451,21 +602,13 @@ export function App({
 
   return (
     <AppShell
-      activeDestination={activePrimaryDestination}
-      {...(!timerVisible && runtime ? { activeWorkout: { runtime, now } } : {})}
+      activeDestination={activeDestination}
+      activeWorkoutStatus={navigationStatus}
       interactionDisabled={restoreExclusive}
       onNavigate={navigatePrimary}
-      onOpenSettings={() => {
-        if (!restoreExclusiveRef.current && !settingsOpen) {
-          navigate('/settings', { state: { settingsBackground: true } })
-        }
-      }}
-      settingsButtonRef={settingsButtonRef}
+      onOpenSettings={openSettings}
     >
-      <div
-        hidden={settingsOpen}
-        style={{ display: settingsOpen ? 'none' : 'contents' }}
-      >
+      <div className={settingsOpen ? 'hidden' : 'contents'}>
         {destinationContent}
       </div>
       {settingsContent}

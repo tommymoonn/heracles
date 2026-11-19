@@ -10,6 +10,7 @@ import {
 } from 'react'
 
 import { IconButton } from './IconButton'
+import { LucideIcon } from './LucideIcon'
 
 export type OverflowMenuItem = Readonly<{
   label: ReactNode
@@ -167,7 +168,7 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
           }}
           ref={setTriggerRef}
         >
-          ⋯
+          <LucideIcon name="ellipsis" size={18} />
         </IconButton>
         {open ? (
           <div

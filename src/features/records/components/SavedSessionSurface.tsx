@@ -6,6 +6,7 @@ import {
   BlockingConfirmation,
   Button,
   IconButton,
+  LucideIcon,
   OverflowMenu,
 } from '../../../shared/ui'
 import type { SavedSessionDeleter, SavedSessionLoader } from '../recordsData'
@@ -127,7 +128,7 @@ export function SavedSessionSurface({
             label="Back to Records"
             onClick={onBack}
           >
-            ←
+            <LucideIcon name="arrow-left" size={18} />
           </IconButton>
           {loadState.status === 'loaded' ? (
             <OverflowMenu

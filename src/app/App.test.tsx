@@ -70,7 +70,9 @@ describe('App', () => {
     const runtime = runtimeWithState()
     render(<App runtimeFactory={async () => runtime} />)
 
-    expect(screen.getByText('Heracles')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Heracles, Timer' }),
+    ).toBeInTheDocument()
     expect(
       await screen.findByRole('button', { name: 'Start workout' }),
     ).toBeInTheDocument()
@@ -84,6 +86,10 @@ describe('App', () => {
     expect(
       await screen.findByRole('button', { name: 'Start workout' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Timer' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
     timerView.unmount()
 
     window.history.replaceState(null, '', '#/records')
@@ -98,6 +104,10 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { name: 'Records' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Records' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
     expect(screen.getByLabelText('Calendar')).toBeChecked()
     recordsView.unmount()
 
@@ -110,11 +120,19 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { name: 'Settings' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(
       await screen.findByRole('button', { name: 'Start workout' }),
     ).toBeInTheDocument()
     expect(window.location.hash).toBe('#/timer')
+    expect(screen.getByRole('button', { name: 'Timer' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
     settingsView.unmount()
   })
 
@@ -189,7 +207,7 @@ describe('App', () => {
     ).toBeInTheDocument()
 
     const primaryNavigation = screen.getByRole('navigation', {
-      name: 'Primary',
+      name: 'Primary navigation',
     })
     expect(
       within(primaryNavigation).queryByRole('button', { name: 'Set log' }),
@@ -200,7 +218,7 @@ describe('App', () => {
     const activeWorkoutReturn = screen.getByRole('button', {
       name: 'Workout active · 00:02, return to Timer',
     })
-    expect(activeWorkoutReturn).toHaveTextContent('Workout active')
+    expect(activeWorkoutReturn).toHaveTextContent('Over +00:00')
     expect(activeWorkoutReturn).not.toHaveTextContent(/pause|resume/i)
 
     fireEvent.click(activeWorkoutReturn)
@@ -543,17 +561,22 @@ describe('App theme Settings', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     const primaryNavigation = screen.getByRole('navigation', {
-      name: 'Primary',
+      name: 'Primary navigation',
     })
     expect(
-      within(primaryNavigation).queryByRole('button', { name: 'Settings' }),
-    ).toBeNull()
+      within(primaryNavigation).getByRole('button', { name: 'Settings' }),
+    ).toBeInTheDocument()
 
     const settingsButton = screen.getByRole('button', { name: 'Settings' })
     fireEvent.click(settingsButton)
 
     expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus()
     expect(screen.getByLabelText('System')).toBeChecked()
+    const timerSurface = screen.getByRole('button', {
+      name: 'Start workout',
+      hidden: true,
+    })
+    expect(timerSurface.closest('.hidden')).not.toBeNull()
     expect(dispose).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))

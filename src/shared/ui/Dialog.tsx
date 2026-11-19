@@ -7,6 +7,7 @@ import {
 } from 'react'
 
 import { IconButton } from './IconButton'
+import { LucideIcon } from './LucideIcon'
 
 export interface DialogProps extends Omit<
   DialogHTMLAttributes<HTMLDialogElement>,
@@ -117,7 +118,7 @@ export function Dialog({
         </h2>
         {showCloseButton ? (
           <IconButton label="Close dialog" onClick={requestClose}>
-            ×
+            <LucideIcon name="x" size={18} />
           </IconButton>
         ) : null}
       </div>

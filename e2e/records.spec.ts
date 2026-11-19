@@ -99,19 +99,23 @@ test('saved-session deletion is keyboard safe and durable under Strict Mode', as
   await expect(menu).toBeFocused()
   await menu.click()
   await page.getByRole('menuitem', { name: 'Delete session' }).click()
+  const confirmation = page.getByRole('dialog', {
+    name: 'Delete saved session?',
+  })
+  await expect(page.locator('#saved-session-title')).toBeAttached()
   await expect(
-    page.getByRole('heading', { name: 'Delete saved session?' }),
+    confirmation.getByRole('button', { name: 'Cancel', exact: true }),
   ).toBeFocused()
   await expect(
-    page.getByRole('heading', { name: 'Saved session', exact: true }),
-  ).toHaveCount(0)
+    confirmation.getByRole('button', { name: 'Delete session', exact: true }),
+  ).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(
-    page.getByRole('button', { name: 'Delete session', exact: true }),
+    confirmation.getByRole('button', { name: 'Delete session', exact: true }),
   ).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(
-    page.getByRole('button', { name: 'Cancel', exact: true }),
+    confirmation.getByRole('button', { name: 'Cancel', exact: true }),
   ).toBeFocused()
   await page.keyboard.press('Enter')
   await page.clock.runFor(20)

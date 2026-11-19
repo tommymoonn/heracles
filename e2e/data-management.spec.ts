@@ -94,11 +94,11 @@ test('destructive restore always confirms, Cancel is safe and accepted backup re
   await startWorkout(page)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page
-    .getByRole('checkbox', {
+    .getByRole('switch', {
       name: 'Confirm lower-risk destructive actions',
       exact: true,
     })
-    .uncheck()
+    .click()
   const original = backupFixture(2)
   page.once('dialog', async (dialog) => {
     expect(dialog.type()).toBe('confirm')
@@ -122,7 +122,7 @@ test('destructive restore always confirms, Cancel is safe and accepted backup re
     page.getByRole('radio', { name: 'Dark', exact: true }),
   ).toBeChecked()
   await expect(
-    page.getByRole('checkbox', {
+    page.getByRole('switch', {
       name: 'Confirm lower-risk destructive actions',
       exact: true,
     }),

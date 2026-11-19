@@ -1,71 +1,55 @@
-import { useCallback, useEffect, useReducer, useSyncExternalStore } from 'react'
-
-import {
-  getActiveDurationMs,
-  type WorkoutRuntimeContract,
-} from '../../features/workout'
-import { formatDuration } from '../../shared/lib/duration'
-
-export type ActiveWorkoutIndicatorSource = Readonly<{
-  runtime: WorkoutRuntimeContract
-  now: () => number
+export type ActiveWorkoutPresentation = Readonly<{
+  desktopText: string
+  mobileText: string
+  accessibleLabel: string
 }>
 
-type ActiveWorkoutIndicatorProps = ActiveWorkoutIndicatorSource &
-  Readonly<{
-    disabled: boolean
-    onReturnToTimer: () => void
-  }>
+export type ActiveWorkoutIndicatorProps = Readonly<{
+  status: ActiveWorkoutPresentation | null
+  disabled: boolean
+  returnToTimerEnabled: boolean
+  onReturnToTimer: () => void
+}>
 
 export function ActiveWorkoutIndicator({
-  runtime,
-  now,
+  status,
   disabled,
+  returnToTimerEnabled,
   onReturnToTimer,
 }: ActiveWorkoutIndicatorProps) {
-  const subscribe = useCallback(
-    (listener: () => void) => runtime.subscribe(() => listener()),
-    [runtime],
+  const content = status ? (
+    <>
+      <span
+        aria-hidden="true"
+        className="size-[7px] flex-none rounded-full bg-current"
+      />
+      <span className="min-w-0 truncate">{status.desktopText}</span>
+    </>
+  ) : (
+    <span aria-hidden="true" className="invisible text-[12px] font-bold">
+      Active 00:00
+    </span>
   )
-  const getSnapshot = useCallback(() => runtime.getState(), [runtime])
-  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  const [, refreshElapsed] = useReducer((tick: number) => tick + 1, 0)
-  const running =
-    state.status === 'active-set' ||
-    state.status === 'resting' ||
-    state.status === 'resting-overtime'
-
-  useEffect(() => {
-    if (!running) {
-      return
-    }
-
-    const handle = globalThis.setInterval(refreshElapsed, 1_000)
-    return () => globalThis.clearInterval(handle)
-  }, [running])
-
-  if (state.status === 'idle' || state.status === 'completed') {
-    return null
-  }
-
-  const status = state.status === 'paused' ? 'paused' : 'active'
-  const elapsed = formatDuration(getActiveDurationMs(state, now()))
 
   return (
-    <button
-      aria-label={`Workout ${status} · ${elapsed}, return to Timer`}
-      className="app-shell__active-workout"
-      disabled={disabled}
-      onClick={onReturnToTimer}
-      type="button"
-    >
-      <span aria-hidden="true" className="app-shell__active-workout-dot">
-        ●
-      </span>
-      <span>
-        Workout {status} ·{' '}
-        <span className="app-shell__active-workout-elapsed">{elapsed}</span>
-      </span>
-    </button>
+    <div className="flex w-[174px] min-w-[174px] items-center justify-end overflow-hidden whitespace-nowrap tabular-nums wide-down:w-[150px] wide-down:min-w-[150px] mobile-down:hidden">
+      {status && returnToTimerEnabled ? (
+        <button
+          aria-label={status.accessibleLabel}
+          className="inline-flex w-full min-w-0 items-center justify-end gap-2 border-0 bg-transparent p-0 text-right text-[12px] font-bold text-warn transition-colors duration-[130ms] hover:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none"
+          disabled={disabled}
+          onClick={onReturnToTimer}
+          type="button"
+        >
+          {content}
+        </button>
+      ) : status ? (
+        <span className="inline-flex w-full min-w-0 items-center justify-end gap-2 text-right text-[12px] font-bold text-warn">
+          {content}
+        </span>
+      ) : (
+        content
+      )}
+    </div>
   )
 }

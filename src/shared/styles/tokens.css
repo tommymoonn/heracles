@@ -44,7 +44,6 @@
   --color-destructive-pressed: #692b22;
   --color-destructive-text: #f4f0e3;
   --color-backdrop: rgb(34 37 30 / 38%);
-  --surface-inset-highlight: rgb(255 255 255 / 18%);
 
   /* Shape */
   --radius-xs: 4px;
@@ -62,11 +61,9 @@
   --space-8: 32px;
 
   /* Layout and controls */
-  --desktop-nav-width: 180px;
   --mobile-target-min: 44px;
   --primary-action-min-height: 58px;
   --control-min-height: 44px;
-  --page-gutter: var(--space-7);
 
   /* Focus */
   --focus-color: #39442b;
@@ -119,17 +116,7 @@
     var(--color-signal) 84%,
     var(--color-signal-text) 16%
   );
-  --surface-inset-highlight: rgb(240 234 216 / 4.5%);
   --focus-color: var(--color-utility-label);
-}
-
-@media (max-width: 700px) {
-  :root,
-  :root[data-theme='light'],
-  :root[data-theme='system'],
-  :root[data-theme='dark'] {
-    --page-gutter: var(--space-4);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

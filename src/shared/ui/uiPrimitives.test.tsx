@@ -120,6 +120,25 @@ describe('UI primitives', () => {
     expect(onChange).toHaveBeenCalledWith('calendar')
   })
 
+  it('keeps native radio inputs on top of their visual labels for pointer input', () => {
+    render(
+      <SegmentedControl
+        label="Theme"
+        name="theme-hit-target"
+        value="system"
+        options={[
+          { value: 'system', label: 'System' },
+          { value: 'dark', label: 'Dark' },
+        ]}
+        onChange={() => undefined}
+      />,
+    )
+
+    const radio = screen.getByRole('radio', { name: 'Dark' })
+    expect(radio).toHaveClass('absolute', 'inset-0', 'z-10', 'opacity-0')
+    expect(radio.nextElementSibling).toHaveClass('pointer-events-none')
+  })
+
   it('keeps segmented options as a native, focusable radio group', () => {
     render(
       <SegmentedControl

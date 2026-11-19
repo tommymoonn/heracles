@@ -1,97 +1,187 @@
-import { useRef, type ReactNode, type Ref } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+
+import { LucideIcon } from '../../shared/ui'
 
 import {
   ActiveWorkoutIndicator,
-  type ActiveWorkoutIndicatorSource,
+  type ActiveWorkoutPresentation,
 } from './ActiveWorkoutIndicator'
-import './AppShell.css'
 
 export type AppPrimaryDestination = 'timer' | 'records'
+export type AppShellDestination = AppPrimaryDestination | 'settings'
 
 export interface AppShellProps {
   children: ReactNode
-  activeDestination: AppPrimaryDestination
-  activeWorkout?: ActiveWorkoutIndicatorSource
+  activeDestination: AppShellDestination
+  activeWorkoutStatus?: ActiveWorkoutPresentation | null
   interactionDisabled?: boolean
   onNavigate: (destination: AppPrimaryDestination) => void
   onOpenSettings: () => void
-  settingsButtonRef?: Ref<HTMLButtonElement>
 }
 
 export function AppShell({
   children,
   activeDestination,
-  activeWorkout,
+  activeWorkoutStatus = null,
   interactionDisabled = false,
   onNavigate,
   onOpenSettings,
-  settingsButtonRef,
 }: AppShellProps) {
-  const contentRef = useRef<HTMLElement>(null)
+  const settingsTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const timerButtonRef = useRef<HTMLButtonElement | null>(null)
+  const returnToTimerFocusRef = useRef(false)
+  const previousDestinationRef = useRef(activeDestination)
 
-  const resetContentScroll = () => {
-    if (contentRef.current) {
-      contentRef.current.scrollTop = 0
+  useLayoutEffect(() => {
+    if (returnToTimerFocusRef.current && activeDestination === 'timer') {
+      returnToTimerFocusRef.current = false
+      settingsTriggerRef.current = null
+      timerButtonRef.current?.focus({ preventScroll: true })
+    } else if (
+      previousDestinationRef.current === 'settings' &&
+      activeDestination !== 'settings'
+    ) {
+      if (document.activeElement === document.body) {
+        settingsTriggerRef.current?.focus({ preventScroll: true })
+      }
+      settingsTriggerRef.current = null
     }
+
+    previousDestinationRef.current = activeDestination
+  }, [activeDestination])
+
+  const resetPageScroll = () => {
+    window.scrollTo(0, 0)
   }
 
   const navigate = (destination: AppPrimaryDestination) => {
-    resetContentScroll()
+    resetPageScroll()
     onNavigate(destination)
   }
 
+  const openSettings = (trigger: HTMLButtonElement) => {
+    settingsTriggerRef.current = trigger
+    resetPageScroll()
+    onOpenSettings()
+  }
+
+  const returnToTimer = () => {
+    returnToTimerFocusRef.current = true
+    navigate('timer')
+  }
+
+  const navigationItems = [
+    { destination: 'timer', label: 'Timer', icon: 'timer' },
+    { destination: 'records', label: 'Records', icon: 'list' },
+  ] as const
+
   return (
-    <div className="app-canvas">
-      <div className="app-shell">
-        <aside aria-label="Application" className="app-shell__chrome">
-          <p className="app-brand">Heracles</p>
-          <nav aria-label="Primary" className="app-shell__navigation">
-            {(['timer', 'records'] as const).map((destination) => {
-              const label = destination === 'timer' ? 'Timer' : 'Records'
+    <div className="min-h-dvh bg-canvas text-text antialiased">
+      <a
+        className="sr-only fixed left-2 top-2 z-[90] bg-action px-3 py-2 text-on-action focus:not-sr-only focus:outline-2 focus:outline-focus focus:outline-offset-2"
+        href="#main"
+      >
+        Skip to content
+      </a>
+
+      <header className="relative z-10 h-[66px] border-b border-line bg-top tablet-down:h-[60px] mobile-down:h-[54px]">
+        <div className="mx-auto flex h-full w-[calc(100%-48px)] max-w-[1144px] items-center gap-10 wide-down:gap-7 tablet-down:w-[calc(100%-40px)] mobile-down:w-[calc(100%-32px)] mobile-down:gap-[10px]">
+          <button
+            aria-label="Heracles, Timer"
+            className="inline-flex flex-none items-center gap-[11px] border-0 bg-transparent p-0 text-[17px] font-bold tracking-[-0.065em] text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[4px] mobile-down:text-[17px]"
+            disabled={interactionDisabled}
+            onClick={() => navigate('timer')}
+            type="button"
+          >
+            <span
+              aria-hidden="true"
+              className="inline-flex size-[29px] flex-none items-center justify-center rounded-[2px] border-2 border-current pb-[1px] pr-[2px] text-[15px] font-bold leading-none tracking-[-0.12em] mobile-down:size-[27px] mobile-down:text-[14px]"
+            >
+              H
+            </span>
+            <span>HERACLES</span>
+          </button>
+
+          <nav
+            aria-label="Primary navigation"
+            className="flex h-full min-w-0 flex-1 items-stretch gap-7 mobile-down:fixed mobile-down:inset-x-0 mobile-down:bottom-0 mobile-down:z-20 mobile-down:h-[calc(62px+env(safe-area-inset-bottom))] mobile-down:w-full mobile-down:flex-none mobile-down:items-stretch mobile-down:justify-center mobile-down:gap-0 mobile-down:border-t mobile-down:border-line mobile-down:bg-top mobile-down:pb-[env(safe-area-inset-bottom)]"
+          >
+            {navigationItems.map(({ destination, label, icon }) => {
               const selected = activeDestination === destination
+              const hasWorkout = activeWorkoutStatus !== null
 
               return (
                 <button
                   aria-current={selected ? 'page' : undefined}
-                  className="app-shell__navigation-item"
+                  className="relative inline-flex h-full items-center whitespace-nowrap border-b-2 border-transparent bg-transparent px-0 pt-[2px] text-[14px] font-medium text-muted transition-[background-color,border-color,color] duration-[130ms] hover:text-text aria-[current=page]:border-text aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none mobile-down:flex-1 mobile-down:min-w-0 mobile-down:flex-col mobile-down:justify-center mobile-down:gap-1 mobile-down:border-0 mobile-down:px-2 mobile-down:pt-0 mobile-down:text-[12px] mobile-down:font-semibold"
                   disabled={interactionDisabled}
                   key={destination}
                   onClick={() => navigate(destination)}
+                  ref={destination === 'timer' ? timerButtonRef : undefined}
                   type="button"
                 >
-                  {label}
+                  <LucideIcon
+                    className="hidden flex-none mobile-down:block"
+                    name={icon}
+                    size={19}
+                  />
+                  <span>{label}</span>
+                  {destination === 'timer' && hasWorkout ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute hidden size-[6px] rounded-full bg-warn mobile-down:block mobile-down:left-[calc(50%+14px)] mobile-down:top-[9px]"
+                    />
+                  ) : null}
                 </button>
               )
             })}
-          </nav>
-          {activeWorkout ? (
+
+            <div className="flex-1 mobile-down:hidden" />
+
             <ActiveWorkoutIndicator
-              {...activeWorkout}
               disabled={interactionDisabled}
-              onReturnToTimer={() => navigate('timer')}
+              onReturnToTimer={returnToTimer}
+              returnToTimerEnabled={activeDestination !== 'timer'}
+              status={activeWorkoutStatus}
             />
-          ) : null}
-          <button
-            aria-label="Settings"
-            className="app-shell__settings-button"
-            disabled={interactionDisabled}
-            onClick={() => {
-              resetContentScroll()
-              onOpenSettings()
-            }}
-            ref={settingsButtonRef}
-            type="button"
+
+            <button
+              aria-current={
+                activeDestination === 'settings' ? 'page' : undefined
+              }
+              aria-label="Settings"
+              className="inline-flex size-10 min-w-10 flex-none self-center items-center justify-center rounded-control border border-transparent bg-transparent text-muted transition-[background-color,color] duration-[130ms] hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
+              disabled={interactionDisabled}
+              onClick={(event) => openSettings(event.currentTarget)}
+              type="button"
+            >
+              <LucideIcon
+                className="size-[18px] flex-none"
+                name="settings"
+                size={18}
+              />
+              <span className="hidden mobile-down:inline">Settings</span>
+            </button>
+          </nav>
+
+          <span
+            aria-hidden={activeWorkoutStatus === null}
+            className={`ml-auto hidden w-[90px] min-w-[90px] flex-none overflow-hidden text-right text-[12px] font-semibold tabular-nums text-warn mobile-down:block ${
+              activeWorkoutStatus ? '' : 'invisible'
+            }`}
           >
-            <span aria-hidden="true" className="app-shell__settings-glyph">
-              ⚙
-            </span>
-            <span className="app-shell__settings-label">Settings</span>
-          </button>
-        </aside>
-        <main className="app-shell__content" ref={contentRef}>
-          {children}
-        </main>
-      </div>
+            {activeWorkoutStatus?.mobileText ?? 'Working'}
+          </span>
+        </div>
+      </header>
+
+      <main
+        className="mx-auto min-h-[calc(100dvh-66px)] w-[calc(100%-48px)] max-w-[1144px] min-w-0 pb-[72px] pt-[38px] tablet-down:min-h-[calc(100dvh-60px)] tablet-down:w-[calc(100%-40px)] tablet-down:pt-[28px] mobile-down:min-h-[calc(100dvh-54px)] mobile-down:w-[calc(100%-32px)] mobile-down:pb-[calc(90px+env(safe-area-inset-bottom))] mobile-down:pt-5"
+        id="main"
+        tabIndex={-1}
+      >
+        {children}
+      </main>
     </div>
   )
 }

@@ -92,15 +92,31 @@ test('empty and populated mobile Set Log each have one return control', async ({
   await expectNoHorizontalOverflow(page)
 })
 
-test('sidebar elapsed advances outside Timer and freezes while paused', async ({
+test('header workout status advances outside Timer and freezes while paused', async ({
   page,
   isMobile,
 }) => {
-  test.skip(isMobile, 'Desktop sidebar indicator')
+  test.skip(isMobile, 'Desktop header status action')
+  const navigation = page.getByRole('navigation', {
+    name: 'Primary navigation',
+  })
+  const navigationButtons = [
+    page.getByRole('button', { name: 'Timer', exact: true }),
+    page.getByRole('button', { name: 'Records', exact: true }),
+    page.getByRole('button', { name: 'Settings', exact: true }),
+  ]
+  const initialNavigationBounds = await Promise.all(
+    navigationButtons.map((button) => button.boundingBox()),
+  )
+
   await startWorkout(page)
   await page.clock.fastForward(5_000)
+  expect(
+    await Promise.all(navigationButtons.map((button) => button.boundingBox())),
+  ).toEqual(initialNavigationBounds)
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   const indicator = page.getByRole('button', { name: /return to Timer/ })
+  await expect(navigation).toBeVisible()
   await expect(indicator).toHaveAccessibleName(
     'Workout active · 00:05, return to Timer',
   )
@@ -143,8 +159,8 @@ test('Stop is truthful for repeat overtime, persists through settings sync, and 
   await expect(stop).toHaveCount(0)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page
-    .getByRole('checkbox', { name: 'Repeat rest alert', exact: true })
-    .check()
+    .getByRole('switch', { name: 'Repeat rest alert', exact: true })
+    .click()
   await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await expect(stop).toBeVisible()
   await stop.focus()
@@ -158,20 +174,69 @@ test('Stop is truthful for repeat overtime, persists through settings sync, and 
     page.getByRole('heading', { name: '-00:08', exact: true }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('switch', { name: 'Rest sound', exact: true }).click()
+  await page.getByRole('switch', { name: 'Rest sound', exact: true }).click()
   await page
-    .getByRole('checkbox', { name: 'Rest sound', exact: true })
-    .uncheck()
-  await page.getByRole('checkbox', { name: 'Rest sound', exact: true }).check()
+    .getByRole('switch', { name: 'Repeat rest alert', exact: true })
+    .click()
   await page
-    .getByRole('checkbox', { name: 'Repeat rest alert', exact: true })
-    .uncheck()
-  await page
-    .getByRole('checkbox', { name: 'Repeat rest alert', exact: true })
-    .check()
+    .getByRole('switch', { name: 'Repeat rest alert', exact: true })
+    .click()
   await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await expect(stop).toHaveCount(0)
   await completeSet(page, 2)
   await expect(stop).toHaveCount(0)
   await page.clock.fastForward(1_000)
   await expect(stop).toBeVisible()
+})
+
+test('mobile bottom navigation stays fixed, tracks the route, and keeps workout status compact', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Mobile navigation layout')
+
+  const navigation = page.getByRole('navigation', {
+    name: 'Primary navigation',
+  })
+  const timer = navigation.getByRole('button', { name: 'Timer', exact: true })
+  const records = navigation.getByRole('button', {
+    name: 'Records',
+    exact: true,
+  })
+  const settings = navigation.getByRole('button', {
+    name: 'Settings',
+    exact: true,
+  })
+
+  await expect(navigation).toHaveCSS('position', 'fixed')
+  await expect(navigation).toHaveCSS('bottom', '0px')
+  await expect(timer).toHaveAttribute('aria-current', 'page')
+  const initialNavigationBounds = await navigation.boundingBox()
+  const initialHeaderBounds = await page.getByRole('banner').boundingBox()
+
+  await startWorkout(page)
+  await page.clock.fastForward(5_000)
+  await expect(page.getByText('Working', { exact: true })).toBeVisible()
+  expect(await navigation.boundingBox()).toEqual(initialNavigationBounds)
+  expect(await page.getByRole('banner').boundingBox()).toEqual(
+    initialHeaderBounds,
+  )
+
+  await records.click()
+  await expect(page.getByRole('heading', { name: 'Records' })).toBeVisible()
+  await expect(records).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByText('Working', { exact: true })).toBeVisible()
+
+  await settings.click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(settings).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(records).toHaveAttribute('aria-current', 'page')
+  await expect(settings).toBeFocused()
+
+  await timer.click()
+  await expect(timer).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: 'Complete set' })).toBeVisible()
+  await expectNoHorizontalOverflow(page)
 })
