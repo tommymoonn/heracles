@@ -117,6 +117,14 @@ test('saved-session deletion is keyboard safe and durable under Strict Mode', as
   await expect(
     confirmation.getByRole('button', { name: 'Cancel', exact: true }),
   ).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(
+    confirmation.getByRole('button', { name: 'Delete session', exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(
+    confirmation.getByRole('button', { name: 'Cancel', exact: true }),
+  ).toBeFocused()
   await page.keyboard.press('Enter')
   await page.clock.runFor(20)
   await expect(menu).toBeFocused()
