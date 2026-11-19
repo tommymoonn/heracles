@@ -92,7 +92,7 @@ describe('WorkoutTimer latest-set correction', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(runtime.getState()).toBe(initial)
-    expect(screen.getByText('Set 2')).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Set 2' })).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Undo Set 2 completion' }),
     ).toHaveFocus()
@@ -117,8 +117,10 @@ describe('WorkoutTimer latest-set correction', () => {
     const region = await screen.findByRole('complementary', {
       name: 'Current session',
     })
-    expect(within(region).queryByText('Set 2')).toBeNull()
-    expect(within(region).getByText('Set 1')).toBeInTheDocument()
+    expect(within(region).queryByRole('listitem', { name: 'Set 2' })).toBeNull()
+    expect(
+      within(region).getByRole('listitem', { name: 'Set 1' }),
+    ).toBeInTheDocument()
     expect(within(region).getByText('Rest target')).toBeInTheDocument()
     expect(within(region).getByText('00:10')).toBeInTheDocument()
     expect(runtime.getState().status).toBe('resting')
@@ -168,8 +170,10 @@ describe('WorkoutTimer latest-set correction', () => {
     const region = screen.getByRole('complementary', {
       name: 'Current session',
     })
-    expect(within(region).getByText('No sets yet')).toBeInTheDocument()
-    expect(within(region).queryByText('Set 1')).toBeNull()
+    expect(
+      within(region).getByText(/No completed sets yet/),
+    ).toBeInTheDocument()
+    expect(within(region).queryByRole('listitem', { name: 'Set 1' })).toBeNull()
   })
 
   it('restores overtime presentation when the previous set is already beyond its target', async () => {
@@ -185,7 +189,7 @@ describe('WorkoutTimer latest-set correction', () => {
     )
     requestLatestSetUndo(2)
 
-    await screen.findByRole('heading', { name: '-00:01' })
+    await screen.findByRole('heading', { name: '+00:01' })
     expect(runtime.getState().status).toBe('resting-overtime')
     const region = screen.getByRole('complementary', {
       name: 'Current session',
@@ -212,12 +216,14 @@ describe('WorkoutTimer latest-set correction', () => {
     requestLatestSetUndo(2)
 
     await waitFor(() => expect(runtime.getState().status).toBe('paused'))
-    expect(screen.getByRole('heading', { name: 'Paused' })).toBeInTheDocument()
+    expect(screen.getByText('Resume when ready')).toBeInTheDocument()
     const region = screen.getByRole('complementary', {
       name: 'Current session',
     })
-    expect(within(region).queryByText('Set 2')).toBeNull()
-    expect(within(region).getByText('Set 1')).toBeInTheDocument()
+    expect(within(region).queryByRole('listitem', { name: 'Set 2' })).toBeNull()
+    expect(
+      within(region).getByRole('listitem', { name: 'Set 1' }),
+    ).toBeInTheDocument()
     expect(within(region).getByText('Rest target')).toBeInTheDocument()
     expect(within(region).getByText('00:10')).toBeInTheDocument()
   })
@@ -261,7 +267,9 @@ describe('WorkoutTimer latest-set correction', () => {
     requestLatestSetUndo(2)
 
     const setLog = screen.getByRole('region', { name: 'Set log' })
-    expect(within(setLog).getByText('Set 2')).toBeInTheDocument()
+    expect(
+      within(setLog).getByRole('listitem', { name: 'Set 2' }),
+    ).toBeInTheDocument()
     expect(await within(setLog).findByRole('alert')).toHaveTextContent(
       'Unable to undo set completion. Your set is still in the log. Try again.',
     )
@@ -289,8 +297,10 @@ describe('WorkoutTimer latest-set correction', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo completion' }))
 
     const setLog = await screen.findByRole('region', { name: 'Set log' })
-    expect(within(setLog).queryByText('Set 2')).toBeNull()
-    expect(within(setLog).getByText('Set 1')).toBeInTheDocument()
+    expect(within(setLog).queryByRole('listitem', { name: 'Set 2' })).toBeNull()
+    expect(
+      within(setLog).getByRole('listitem', { name: 'Set 1' }),
+    ).toBeInTheDocument()
     expect(within(setLog).getByText('Rest target')).toBeInTheDocument()
     expect(within(setLog).getByText('00:10')).toBeInTheDocument()
   })

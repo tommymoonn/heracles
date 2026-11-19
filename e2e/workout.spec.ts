@@ -19,19 +19,18 @@ test('workout loop saves exactly one completed session and clears the active wor
   ).toBeVisible()
   await page.clock.fastForward(95_000)
   await expect(
-    page.getByRole('heading', { name: '-00:05', exact: true }),
+    page.getByRole('heading', { name: '+00:05', exact: true }),
   ).toBeVisible()
   const overtimeLog = await openSetLog(page, isMobile)
   await expect(
-    overtimeLog.getByText('Rest target', { exact: true }),
-  ).toBeVisible()
-  await expect(overtimeLog.getByText('01:30', { exact: true })).toBeVisible()
+    overtimeLog.getByRole('listitem', { name: 'Set 1' }),
+  ).toContainText('01:30 target')
   await expect(
     overtimeLog.getByText(/(?:rest|live|paused) interval/i),
   ).toHaveCount(0)
   await returnFromSetLog(page, isMobile)
   await expect(
-    page.getByRole('heading', { name: '-00:05', exact: true }),
+    page.getByRole('heading', { name: '+00:05', exact: true }),
   ).toBeVisible()
   await completeSet(page, 2)
   await page.clock.fastForward(5_000)
@@ -73,7 +72,9 @@ test('workout loop saves exactly one completed session and clears the active wor
   // A new workout is empty, not another copy of the saved session.
   await startWorkout(page)
   const log = await openSetLog(page, isMobile)
-  await expect(log).toContainText('No sets yet')
+  await expect(log).toContainText(
+    isMobile ? 'No sets yet' : 'No completed sets yet',
+  )
   await returnFromSetLog(page, isMobile)
 })
 
@@ -88,25 +89,37 @@ for (const fromRest of [false, true]) {
       .getByRole('button', { name: 'Pause workout', exact: true })
       .click()
     await expect(
-      page.getByRole('heading', { name: 'Paused', exact: true }),
+      page.getByText('Resume when ready', { exact: true }),
     ).toBeVisible()
     await expect(
       page.getByRole('button', { name: /^Complete (next )?set$/ }),
     ).toHaveCount(0)
-    await expect(page.getByText('Workout 00:05', { exact: true })).toBeVisible()
+    await expect(
+      page
+        .getByRole('group', { name: 'Session summary' })
+        .getByText('00:05', { exact: true }),
+    ).toBeVisible()
     await page.clock.fastForward(30_000)
-    await expect(page.getByText('Workout 00:05', { exact: true })).toBeVisible()
+    await expect(
+      page
+        .getByRole('group', { name: 'Session summary' })
+        .getByText('00:05', { exact: true }),
+    ).toBeVisible()
     await page
       .getByRole('button', { name: 'Resume workout', exact: true })
       .click()
     await expect(
       page.getByRole('heading', {
-        name: fromRest ? '01:25' : 'Ready',
+        name: fromRest ? '01:25' : '00:05',
         exact: true,
       }),
     ).toBeVisible()
     await page.clock.fastForward(2_000)
-    await expect(page.getByText('Workout 00:07', { exact: true })).toBeVisible()
+    await expect(
+      page
+        .getByRole('group', { name: 'Session summary' })
+        .getByText('00:07', { exact: true }),
+    ).toBeVisible()
   })
 
   test(`reload ${fromRest ? 'rest' : 'active'} recovers paused and resumes the preserved context`, async ({
@@ -118,7 +131,7 @@ for (const fromRest of [false, true]) {
     // with a periodic snapshot or assumptions about time not yet persisted.
     await page.reload()
     await expect(
-      page.getByRole('heading', { name: 'Paused', exact: true }),
+      page.getByText('Resume when ready', { exact: true }),
     ).toBeVisible()
     await expect(
       page
@@ -136,7 +149,7 @@ for (const fromRest of [false, true]) {
       .click()
     await expect(
       page.getByRole('heading', {
-        name: fromRest ? '01:30' : 'Ready',
+        name: fromRest ? '01:30' : '00:00',
         exact: true,
       }),
     ).toBeVisible()
@@ -163,5 +176,9 @@ test('Finish Continue restores the same rest and set context', async ({
   await expect(
     page.getByRole('heading', { name: '01:23', exact: true }),
   ).toBeVisible()
-  await expect(page.getByText('Workout 00:07', { exact: true })).toBeVisible()
+  await expect(
+    page
+      .getByRole('group', { name: 'Session summary' })
+      .getByText('00:07', { exact: true }),
+  ).toBeVisible()
 })

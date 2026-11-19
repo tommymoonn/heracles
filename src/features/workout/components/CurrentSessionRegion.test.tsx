@@ -35,14 +35,14 @@ describe('CurrentSessionRegion', () => {
 
     render(<CurrentSessionRegion rows={rows} />)
 
+    expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Current session' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getAllByText(/Set [12]/).map((node) => node.textContent),
+      screen
+        .getAllByRole('listitem')
+        .map((row) => row.getAttribute('aria-label')),
     ).toEqual(['Set 2', 'Set 1'])
-    expect(screen.getByText('Completed 00:04')).toBeInTheDocument()
-    expect(screen.getByText('Completed 00:01')).toBeInTheDocument()
+    expect(screen.getByText('00:04')).toBeInTheDocument()
+    expect(screen.getByText('00:01')).toBeInTheDocument()
     expect(screen.getAllByText('Rest target')).toHaveLength(2)
     expect(screen.getAllByText('00:10')).toHaveLength(2)
     expect(screen.queryByText(/(?:rest|live|paused) interval/i)).toBeNull()
@@ -51,10 +51,8 @@ describe('CurrentSessionRegion', () => {
   it('keeps the desktop Current Session region present with a restrained zero-set state', () => {
     render(<CurrentSessionRegion rows={[]} />)
 
-    expect(
-      screen.getByRole('heading', { name: 'Current session' }),
-    ).toBeInTheDocument()
-    expect(screen.getByText('No sets yet')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
+    expect(screen.getByText(/No completed sets yet/)).toBeInTheDocument()
     expect(screen.queryByRole('list')).toBeNull()
   })
 
@@ -73,8 +71,8 @@ describe('CurrentSessionRegion', () => {
 
     render(<CurrentSessionRegion rows={getCurrentSessionLogRows(state)} />)
 
-    expect(screen.getByText('Set 1')).toBeInTheDocument()
-    expect(screen.getByText('Completed 00:01')).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Set 1' })).toBeInTheDocument()
+    expect(screen.getByText('00:01')).toBeInTheDocument()
     expect(screen.getByText('Rest target')).toBeInTheDocument()
     expect(screen.getByText('00:10')).toBeInTheDocument()
   })

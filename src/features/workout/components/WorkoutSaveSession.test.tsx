@@ -205,7 +205,7 @@ describe('WorkoutTimer save session', () => {
     expect(
       screen.getByRole('button', { name: 'Start workout' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Ready' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: '00:00' })).toHaveFocus()
     expect(controller.dispatch).toHaveBeenCalledWith({
       type: 'completionAcknowledged',
     })

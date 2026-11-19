@@ -75,7 +75,11 @@ test('Pages artifact supports navigation, live correction, and saved records', a
   } else {
     await page.getByRole('button', { name: 'Timer', exact: true }).click()
   }
-  await expect(page.getByText('Workout 00:10', { exact: true })).toBeVisible()
+  await expect(
+    page
+      .getByRole('group', { name: 'Session summary' })
+      .getByText('00:10', { exact: true }),
+  ).toBeVisible()
   await page
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
@@ -124,8 +128,9 @@ test('Pages artifact supports navigation, live correction, and saved records', a
   ).toBeChecked()
   await page.reload()
   await expect(
-    page.getByRole('radio', { name: 'Calendar', exact: true }),
+    page.getByRole('radio', { name: 'List', exact: true }),
   ).toBeChecked()
+  await expect(sessions.getByRole('listitem')).toHaveCount(1)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await expect(page).toHaveURL(/\/heracles\/#\/settings$/)
   await page.reload()

@@ -37,13 +37,12 @@ describe('MobileSetLog', () => {
 
     expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Current session' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getAllByText(/Set [12]/).map((node) => node.textContent),
+      screen
+        .getAllByRole('listitem')
+        .map((row) => row.getAttribute('aria-label')),
     ).toEqual(['Set 2', 'Set 1'])
-    expect(screen.getByText('Completed 00:04')).toBeInTheDocument()
-    expect(screen.getByText('Completed 00:01')).toBeInTheDocument()
+    expect(screen.getByText('00:04')).toBeInTheDocument()
+    expect(screen.getByText('00:01')).toBeInTheDocument()
     expect(screen.getAllByText('Rest target')).toHaveLength(2)
     expect(screen.getAllByText('00:10')).toHaveLength(2)
     expect(screen.queryByText(/(?:rest|live|paused) interval/i)).toBeNull()
@@ -55,25 +54,22 @@ describe('MobileSetLog', () => {
     render(<MobileSetLog onClose={() => undefined} rows={[]} />)
 
     expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Current session' }),
-    ).toBeInTheDocument()
     expect(screen.getByText('No sets yet')).toBeInTheDocument()
     expect(screen.queryByRole('list')).toBeNull()
   })
 
-  it('uses one top-level Back affordance as the only return owner', () => {
+  it('uses the shared modal with a Close action and safe initial focus', () => {
     const onClose = vi.fn()
     const rows = getCurrentSessionLogRows(buildTwoSetRestingState())
 
     render(<MobileSetLog onClose={onClose} rows={rows} />)
 
-    const back = screen.getByRole('button', { name: 'Back' })
-    expect(back).toHaveFocus()
-    expect(screen.queryByRole('button', { name: 'Close set log' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Back to workout' })).toBeNull()
+    const dialog = screen.getByRole('dialog', { name: 'Set log' })
+    const close = screen.getByRole('button', { name: /^Close$/ })
+    expect(dialog).toHaveAttribute('open')
+    expect(screen.getByRole('button', { name: 'Close dialog' })).toHaveFocus()
 
-    fireEvent.click(back)
+    fireEvent.click(close)
 
     expect(onClose).toHaveBeenCalledTimes(1)
   })
@@ -94,7 +90,7 @@ describe('MobileSetLog', () => {
       name: 'Undo Set 2 completion',
     })
     expect(undo).toHaveAttribute('title', 'Undo Set 2 completion')
-    expect(undo).toHaveAttribute('data-ui', 'icon-button')
+    expect(undo).toHaveAttribute('data-ui', 'button')
     expect(
       screen.queryByRole('button', { name: 'Undo Set 1 completion' }),
     ).toBeNull()

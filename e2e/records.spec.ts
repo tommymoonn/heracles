@@ -76,7 +76,9 @@ test('Calendar and List retain return context and share session row presentation
   await page.clock.fastForward(5_000)
   await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await expect(page.getByText('Rest · Set 1', { exact: true })).toBeVisible()
-  await expect(page.getByText('Workout 00:05', { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('group', { name: 'Session summary' }).getByText('00:05'),
+  ).toBeVisible()
 })
 
 test('saved-session deletion is keyboard safe and durable under Strict Mode', async ({

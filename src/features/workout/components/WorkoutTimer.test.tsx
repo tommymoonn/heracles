@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -56,10 +62,8 @@ describe('WorkoutTimer', () => {
       await screen.findByRole('button', { name: 'Complete set' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull()
-    expect(
-      screen.getByRole('heading', { name: 'Current session' }),
-    ).toBeInTheDocument()
-    expect(screen.getByText('No sets yet')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
+    expect(screen.getByText(/No completed sets yet/)).toBeInTheDocument()
     expect(controller.dispatch).toHaveBeenCalledWith({
       type: 'workoutStarted',
       atMs: 5_000,
@@ -81,7 +85,11 @@ describe('WorkoutTimer', () => {
     const resume = screen.getByRole('button', { name: 'Resume workout' })
     expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Complete set' })).toBeNull()
-    expect(screen.getByText('Workout 00:30')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
+        '00:30',
+      ),
+    ).toBeInTheDocument()
 
     fireEvent.click(resume)
 
@@ -102,8 +110,12 @@ describe('WorkoutTimer', () => {
     render(<WorkoutTimer now={() => 61_000} runtime={runtime} />)
 
     expect(screen.getByText(/set 1/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Ready' })).toBeInTheDocument()
-    expect(screen.getByText('Workout 01:00')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '01:00' })).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
+        '01:00',
+      ),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Complete set' }),
     ).toBeInTheDocument()
@@ -122,7 +134,11 @@ describe('WorkoutTimer', () => {
       await screen.findByRole('button', { name: 'Resume workout' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Complete set' })).toBeNull()
-    expect(screen.getByText('Workout 00:30')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
+        '00:30',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('wires Complete set through the runtime with stable set identity', async () => {

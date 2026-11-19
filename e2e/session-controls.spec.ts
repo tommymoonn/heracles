@@ -25,7 +25,7 @@ test('workout menu supports Escape and outside dismissal, and Discard Cancel is 
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await expect(menu).toBeFocused()
   await menu.click()
-  await page.getByRole('heading', { name: 'Ready', exact: true }).click()
+  await page.getByText('Set in progress', { exact: true }).click()
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await menu.click()
   await page
@@ -62,7 +62,7 @@ test('workout menu supports Escape and outside dismissal, and Discard Cancel is 
   ).toBeVisible()
 })
 
-test('empty and populated mobile Set Log each have one return control', async ({
+test('empty and populated mobile Set Log use the approved modal close actions', async ({
   page,
   isMobile,
 }) => {
@@ -70,9 +70,11 @@ test('empty and populated mobile Set Log each have one return control', async ({
   await startWorkout(page)
   const empty = await openSetLog(page, true)
   await expect(empty).toContainText('No sets yet')
-  await expect(empty.getByRole('button')).toHaveCount(1)
   await expect(
-    empty.getByRole('button', { name: 'Back', exact: true }),
+    empty.getByRole('button', { name: 'Close', exact: true }),
+  ).toBeVisible()
+  await expect(
+    empty.getByRole('button', { name: 'Close dialog' }),
   ).toBeFocused()
   await expectNoHorizontalOverflow(page)
   await returnFromSetLog(page, true)
@@ -84,8 +86,9 @@ test('empty and populated mobile Set Log each have one return control', async ({
   const log = await openSetLog(page, true)
   await expect(log.getByRole('listitem')).toHaveCount(2)
   await expect(
-    log.getByRole('button', { name: /Back|Return|Close/i }),
-  ).toHaveCount(1)
+    log.getByRole('button', { name: 'Close', exact: true }),
+  ).toBeVisible()
+  await expect(log.getByRole('button', { name: 'Close dialog' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
   await returnFromSetLog(page, true)
   await expect(page.getByText('Rest · Set 2', { exact: true })).toBeVisible()
@@ -105,6 +108,8 @@ test('header workout status advances outside Timer and freezes while paused', as
     page.getByRole('button', { name: 'Records', exact: true }),
     page.getByRole('button', { name: 'Settings', exact: true }),
   ]
+  // Measure the same font metrics before and after the workout starts.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const initialNavigationBounds = await Promise.all(
     navigationButtons.map((button) => button.boundingBox()),
   )
@@ -137,7 +142,7 @@ test('header workout status advances outside Timer and freezes while paused', as
   await indicator.focus()
   await page.keyboard.press('Enter')
   await expect(
-    page.getByRole('heading', { name: 'Paused', exact: true }),
+    page.getByText('Resume when ready', { exact: true }),
   ).toBeVisible()
 })
 
@@ -154,7 +159,7 @@ test('Stop is truthful for repeat overtime, persists through settings sync, and 
   await expect(stop).toHaveCount(0)
   await page.clock.fastForward(2_000)
   await expect(
-    page.getByRole('heading', { name: '-00:01', exact: true }),
+    page.getByRole('heading', { name: '+00:01', exact: true }),
   ).toBeVisible()
   await expect(stop).toHaveCount(0)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
@@ -171,7 +176,7 @@ test('Stop is truthful for repeat overtime, persists through settings sync, and 
   ).toBeFocused()
   await page.clock.fastForward(7_000)
   await expect(
-    page.getByRole('heading', { name: '-00:08', exact: true }),
+    page.getByRole('heading', { name: '+00:08', exact: true }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('switch', { name: 'Rest sound', exact: true }).click()
@@ -213,20 +218,20 @@ test('mobile bottom navigation stays fixed, tracks the route, and keeps workout 
   await expect(navigation).toHaveCSS('bottom', '0px')
   await expect(timer).toHaveAttribute('aria-current', 'page')
   const initialNavigationBounds = await navigation.boundingBox()
-  const initialHeaderBounds = await page.getByRole('banner').boundingBox()
+  const header = page.getByRole('banner')
+  const status = header.getByText('Working', { exact: true })
+  const initialHeaderBounds = await header.boundingBox()
 
   await startWorkout(page)
   await page.clock.fastForward(5_000)
-  await expect(page.getByText('Working', { exact: true })).toBeVisible()
+  await expect(status).toBeVisible()
   expect(await navigation.boundingBox()).toEqual(initialNavigationBounds)
-  expect(await page.getByRole('banner').boundingBox()).toEqual(
-    initialHeaderBounds,
-  )
+  expect(await header.boundingBox()).toEqual(initialHeaderBounds)
 
   await records.click()
   await expect(page.getByRole('heading', { name: 'Records' })).toBeVisible()
   await expect(records).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByText('Working', { exact: true })).toBeVisible()
+  await expect(status).toBeVisible()
 
   await settings.click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()

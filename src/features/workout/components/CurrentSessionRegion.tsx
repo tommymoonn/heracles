@@ -1,10 +1,8 @@
 import type { Ref } from 'react'
 
-import { formatDuration } from '../../../shared/lib/duration'
+import { Button, LucideIcon } from '../../../shared/ui'
 import type { CurrentSessionSetLogRow } from '../model/currentSessionLog'
-import { SetLogUndoButton } from './SetLogUndoButton'
-
-import './CurrentSessionRegion.css'
+import { SessionSetRows } from './SessionSetRows'
 
 export type CurrentSessionRegionProps = Readonly<{
   rows: readonly CurrentSessionSetLogRow[]
@@ -19,64 +17,54 @@ export function CurrentSessionRegion({
   undoDisabled = false,
   onUndoRequested,
 }: CurrentSessionRegionProps) {
+  const latest = rows[0]
+  const canUndo =
+    latest?.undoCompletionAvailable && onUndoRequested !== undefined
+
   return (
     <aside
-      aria-labelledby="current-session-title"
-      className="current-session-region"
+      aria-label="Current session"
+      className="flex h-[548px] min-h-0 min-w-0 flex-col border-l border-line px-[18px] wide-down:px-4 tablet-down:hidden short-desktop:h-[552px]"
+      data-timer-rail
     >
-      <header className="current-session-region__header">
-        <p className="current-session-region__eyebrow">Set log</p>
-        <h2
-          className="current-session-region__title"
-          id="current-session-title"
-        >
-          Current session
+      <header className="flex items-center justify-between gap-2 py-[22px] pb-[17px]">
+        <h2 className="text-[15px] font-semibold tracking-[-0.035em]">
+          Set log
         </h2>
+        <span className="text-xs font-button tabular-nums text-muted">
+          {rows.length} {rows.length === 1 ? 'set' : 'sets'}
+        </span>
       </header>
 
       {rows.length === 0 ? (
-        <p className="current-session-region__empty">No sets yet</p>
+        <p className="min-h-0 flex-1 border-t border-line pt-[18px] text-[13px] leading-[1.65] text-muted">
+          No completed sets yet. Entries appear as you complete sets.
+        </p>
       ) : (
-        <ol className="current-session-region__list">
-          {rows.map((row) => {
-            const canRequestUndo =
-              onUndoRequested !== undefined && row.undoCompletionAvailable
-
-            return (
-              <li className="current-session-row" key={row.setId}>
-                <div className="current-session-row__identity">
-                  <p className="current-session-row__set">
-                    Set {row.setNumber}
-                  </p>
-                  <p className="current-session-row__completed">
-                    Completed {formatDuration(row.completionElapsedMs)}
-                  </p>
-                </div>
-
-                <div className="current-session-row__target">
-                  <span className="current-session-row__target-label">
-                    Rest target
-                  </span>
-                  <strong className="current-session-row__target-value">
-                    {formatDuration(row.restTargetMs)}
-                  </strong>
-                </div>
-
-                {canRequestUndo ? (
-                  <SetLogUndoButton
-                    className="current-session-row__undo"
-                    disabled={undoDisabled}
-                    onUndoRequested={onUndoRequested}
-                    setId={row.setId}
-                    setNumber={row.setNumber}
-                    triggerRef={undoTriggerRef}
-                  />
-                ) : null}
-              </li>
-            )
-          })}
-        </ol>
+        <SessionSetRows rows={rows} />
       )}
+
+      <div className="border-t border-line py-3 pb-[14px]">
+        <Button
+          aria-label={
+            canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
+          }
+          className="h-[35px] min-h-[35px] w-full text-xs"
+          title={
+            canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
+          }
+          disabled={undoDisabled || !canUndo}
+          onClick={() => {
+            if (canUndo) onUndoRequested(latest.setId)
+          }}
+          ref={undoTriggerRef}
+          size="small"
+          variant="quiet"
+        >
+          <LucideIcon name="undo-2" size={15} />
+          Undo last set
+        </Button>
+      </div>
     </aside>
   )
 }

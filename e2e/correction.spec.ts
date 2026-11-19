@@ -22,7 +22,7 @@ for (const paused of [false, true]) {
         .getByRole('button', { name: 'Pause workout', exact: true })
         .click()
       await expect(
-        page.getByRole('heading', { name: 'Paused', exact: true }),
+        page.getByText('Resume when ready', { exact: true }),
       ).toBeVisible()
       await page.clock.fastForward(20_000)
     }
@@ -48,15 +48,17 @@ for (const paused of [false, true]) {
       .getByRole('button', { name: 'Undo completion', exact: true })
       .click()
     await expect(log.getByRole('listitem')).toHaveCount(1)
-    await expect(log.getByText('Set 1', { exact: true })).toBeVisible()
-    await expect(log.getByText('Rest target', { exact: true })).toBeVisible()
+    await expect(log.getByRole('listitem', { name: 'Set 1' })).toBeVisible()
+    await expect(log.getByRole('listitem', { name: 'Set 1' })).toContainText(
+      '01:30 target',
+    )
     await expect(log.getByText(/(?:rest|live|paused) interval/i)).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
     await returnFromSetLog(page, isMobile)
     await expect(page.getByText('Rest · Set 1', { exact: true })).toBeVisible()
     if (paused) {
       await expect(
-        page.getByRole('heading', { name: 'Paused', exact: true }),
+        page.getByText('Resume when ready', { exact: true }),
       ).toBeVisible()
       await expect(
         page.getByRole('button', { name: 'Complete next set', exact: true }),
@@ -68,13 +70,19 @@ for (const paused of [false, true]) {
     await expect(
       page.getByRole('heading', { name: '01:25', exact: true }),
     ).toBeVisible()
-    await expect(page.getByText('Workout 00:05', { exact: true })).toBeVisible()
+    await expect(
+      page
+        .getByRole('group', { name: 'Session summary' })
+        .getByText('00:05', { exact: true }),
+    ).toBeVisible()
     await page.reload()
     await expect(
-      page.getByRole('heading', { name: 'Paused', exact: true }),
+      page.getByText('Resume when ready', { exact: true }),
     ).toBeVisible()
     const restoredLog = await openSetLog(page, isMobile)
     await expect(restoredLog.getByRole('listitem')).toHaveCount(1)
-    await expect(restoredLog.getByText('Set 1', { exact: true })).toBeVisible()
+    await expect(
+      restoredLog.getByRole('listitem', { name: 'Set 1' }),
+    ).toBeVisible()
   })
 }

@@ -2,7 +2,19 @@ import type { SVGProps } from 'react'
 
 // Paths from Lucide Icons. See LUCIDE-LICENSE.txt in this directory.
 export type LucideIconName =
-  'timer' | 'list' | 'settings' | 'ellipsis' | 'arrow-left' | 'x' | 'undo-2'
+  | 'timer'
+  | 'list'
+  | 'settings'
+  | 'ellipsis'
+  | 'arrow-left'
+  | 'arrow-right'
+  | 'x'
+  | 'undo-2'
+  | 'check'
+  | 'play'
+  | 'pause'
+  | 'plus'
+  | 'minus'
 
 export interface LucideIconProps extends Omit<
   SVGProps<SVGSVGElement>,
@@ -28,6 +40,27 @@ export function LucideIcon({ name, size = 20, ...props }: LucideIconProps) {
       viewBox="0 0 24 24"
       width={size}
     >
+      {name === 'arrow-right' ? (
+        <>
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </>
+      ) : null}
+      {name === 'check' ? <path d="m4 12 5 5L20 6" /> : null}
+      {name === 'minus' ? <path d="M5 12h14" /> : null}
+      {name === 'plus' ? (
+        <>
+          <path d="M5 12h14" />
+          <path d="M12 5v14" />
+        </>
+      ) : null}
+      {name === 'pause' ? (
+        <>
+          <path d="M8 5v14" />
+          <path d="M16 5v14" />
+        </>
+      ) : null}
+      {name === 'play' ? <path d="m8 5 11 7-11 7V5Z" /> : null}
       {name === 'settings' ? (
         <>
           <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />

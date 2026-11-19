@@ -131,8 +131,9 @@ describe('WorkoutTimer finish review', () => {
     nowMs = 22_000
     fireEvent.click(continueButton)
 
-    const activeHeading = await screen.findByRole('heading', { name: 'Ready' })
-    expect(activeHeading).toHaveFocus()
+    await waitFor(() => {
+      expect(document.querySelector('[data-timer-clock]')).toHaveFocus()
+    })
   })
 
   it('restores focus to the resting Timer heading after Continue succeeds', async () => {
@@ -152,7 +153,7 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(continueButton)
 
     await waitFor(() => {
-      expect(document.getElementById('timer-rest-title')).toHaveFocus()
+      expect(document.querySelector('[data-timer-clock]')).toHaveFocus()
     })
   })
 
@@ -173,7 +174,7 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(continueButton)
 
     await waitFor(() => {
-      expect(document.getElementById('timer-rest-title')).toHaveFocus()
+      expect(document.querySelector('[data-timer-clock]')).toHaveFocus()
     })
   })
 

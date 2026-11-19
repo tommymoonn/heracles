@@ -55,7 +55,7 @@ export async function openSetLog(page: Page, mobile: boolean) {
     await page
       .getByRole('button', { name: 'Open set log', exact: true })
       .click()
-    return page.getByRole('region', { name: 'Set log', exact: true })
+    return page.getByRole('dialog', { name: 'Set log', exact: true })
   }
   return page.getByRole('complementary', {
     name: 'Current session',
@@ -65,7 +65,7 @@ export async function openSetLog(page: Page, mobile: boolean) {
 
 export async function returnFromSetLog(page: Page, mobile: boolean) {
   if (mobile)
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
 }
 
 export async function expectNoHorizontalOverflow(page: Page) {

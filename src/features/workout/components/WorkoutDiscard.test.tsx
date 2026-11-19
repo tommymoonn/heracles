@@ -109,14 +109,12 @@ describe('WorkoutTimer safe discard', () => {
     const dialog = screen.getByRole('dialog', { name: 'Discard workout?' })
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
     expect(screen.queryByRole('menu', { name: 'Workout actions' })).toBeNull()
-    expect(document.querySelector('#timer-active-title')).not.toBeNull()
+    expect(document.querySelector('[data-timer-clock]')).not.toBeNull()
     expect(runtime.getState()).toBe(initial)
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    expect(
-      await screen.findByRole('heading', { name: 'Ready' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Set in progress')).toBeInTheDocument()
     expect(runtime.getState()).toBe(initial)
     expect(controller.dispatch).not.toHaveBeenCalledWith({
       type: 'workoutDiscarded',
@@ -170,7 +168,7 @@ describe('WorkoutTimer safe discard', () => {
       type: 'workoutDiscarded',
     })
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Ready' })).toHaveFocus()
+      expect(screen.getByRole('heading', { name: '00:00' })).toHaveFocus()
     })
   })
 

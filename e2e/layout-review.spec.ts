@@ -105,20 +105,29 @@ test('full application surfaces retain shell geometry and document scrolling own
       await capture('active')
       await completeSet(page, 1)
       await capture('rest')
-      await page
-        .getByRole('button', { name: 'Pause workout', exact: true })
-        .click()
+      const pause = page.getByRole('button', {
+        name: 'Pause workout',
+        exact: true,
+      })
+      const resume = page.getByRole('button', {
+        name: 'Resume workout',
+        exact: true,
+      })
+      await pause.click()
+      await expect(resume).toBeEnabled()
       await capture('paused')
-      await page
-        .getByRole('button', { name: 'Resume workout', exact: true })
-        .click()
+      await resume.click()
+      await expect(pause).toBeEnabled()
       await page
         .getByRole('button', { name: 'Finish workout', exact: true })
         .click()
+      const finish = page.getByRole('region', {
+        name: 'Finish workout',
+        exact: true,
+      })
+      await expect(finish).toBeVisible()
       await capture('finish')
-      const finishBounds = await page
-        .getByRole('region', { name: 'Finish workout', exact: true })
-        .boundingBox()
+      const finishBounds = await finish.boundingBox()
       await page
         .getByRole('button', { name: 'Save session', exact: true })
         .click()

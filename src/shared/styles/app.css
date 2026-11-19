@@ -169,4 +169,5 @@
 @custom-variant narrow-down (@media (max-width: 420px));
 @custom-variant compact-down (@media (max-width: 360px));
 @custom-variant short-mobile (@media (max-height: 690px) and (max-width: 600px));
+@custom-variant short-desktop (@media (max-height: 690px) and (min-width: 821px));
 @custom-variant short-tablet (@media (max-height: 520px) and (max-width: 820px));

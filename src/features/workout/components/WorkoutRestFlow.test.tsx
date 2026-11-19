@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -91,14 +91,22 @@ describe('WorkoutTimer rest loop', () => {
 
     expect(screen.getByText(/rest · set 1/i)).toBeInTheDocument()
     expect(screen.getByText('01:00')).toBeInTheDocument()
-    expect(screen.getByText(/target 01:30/i)).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
+        '01:30',
+      ),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Complete next set' }),
     ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '−10s' }))
     await flushAsyncWork()
-    expect(screen.getByText(/target 01:20/i)).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
+        '01:20',
+      ),
+    ).toBeInTheDocument()
 
     nowMs = 42_000
     fireEvent.click(screen.getByRole('button', { name: 'Complete next set' }))
@@ -131,8 +139,12 @@ describe('WorkoutTimer rest loop', () => {
     })
     await flushAsyncWork()
 
-    expect(screen.getByText('-00:15')).toBeInTheDocument()
-    expect(screen.getByText(/target 00:30/i)).toBeInTheDocument()
+    expect(screen.getByText('+00:15')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
+        '00:30',
+      ),
+    ).toBeInTheDocument()
     expect(alertService.activate).toHaveBeenCalledWith(
       'set-1',
       expect.objectContaining({ soundEnabled: true, repeatEnabled: false }),
@@ -154,19 +166,27 @@ describe('WorkoutTimer rest loop', () => {
 
     render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
 
-    expect(screen.getByText('-00:05')).toBeInTheDocument()
+    expect(screen.getByText('+00:05')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Pause workout' }))
     await flushAsyncWork()
 
-    expect(screen.getByRole('heading', { name: 'Paused' })).toBeInTheDocument()
+    expect(screen.getByText('Resume when ready')).toBeInTheDocument()
     expect(alertService.stop).toHaveBeenCalled()
-    expect(screen.getByText('Rest target 00:30')).toBeInTheDocument()
-    expect(screen.getByText('Workout 00:36')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
+        '00:30',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
+        '00:36',
+      ),
+    ).toBeInTheDocument()
 
     nowMs = 97_000
     fireEvent.click(screen.getByRole('button', { name: 'Resume workout' }))
     await flushAsyncWork()
-    expect(screen.getByText('-00:05')).toBeInTheDocument()
+    expect(screen.getByText('+00:05')).toBeInTheDocument()
   })
 
   it('Complete next set stops the overtime alert and records the post-set interval immediately', async () => {

@@ -1,11 +1,8 @@
-import { useEffect, useRef, type Ref, type RefObject } from 'react'
+import { useEffect, type Ref, type RefObject } from 'react'
 
-import { formatDuration } from '../../../shared/lib/duration'
-import { Button } from '../../../shared/ui'
+import { Button, Dialog, LucideIcon } from '../../../shared/ui'
 import type { CurrentSessionSetLogRow } from '../model/currentSessionLog'
-import { SetLogUndoButton } from './SetLogUndoButton'
-
-import './MobileSetLog.css'
+import { SessionSetRows } from './SessionSetRows'
 
 export type MobileSetLogProps = Readonly<{
   rows: readonly CurrentSessionSetLogRow[]
@@ -26,77 +23,62 @@ export function MobileSetLog({
   error = null,
   onUndoRequested,
 }: MobileSetLogProps) {
-  const backButtonRef = useRef<HTMLButtonElement>(null)
+  const latest = rows[0]
+  const canUndo =
+    latest?.undoCompletionAvailable && onUndoRequested !== undefined
 
   useEffect(() => {
-    ;(initialFocusRef?.current ?? backButtonRef.current)?.focus()
+    if (initialFocusRef) initialFocusRef.current?.focus()
   }, [initialFocusRef])
 
   return (
-    <section
-      aria-labelledby="mobile-set-log-title"
-      className="mobile-set-log"
-      role="region"
+    <Dialog
+      className="w-[min(520px,calc(100vw-36px))]! p-6!"
+      onClose={onClose}
+      open
+      title="Set log"
     >
-      <header className="mobile-set-log__topline">
-        <h1 className="mobile-set-log__title" id="mobile-set-log-title">
-          Set log
-        </h1>
-        <Button onClick={onClose} ref={backButtonRef}>
-          Back
-        </Button>
-      </header>
-
-      <div className="mobile-set-log__session-heading">
-        <h2 className="mobile-set-log__session-title">Current session</h2>
+      <section
+        aria-label="Set log"
+        className="flex min-h-0 flex-col"
+        role="region"
+      >
         {error ? (
-          <p className="mobile-set-log__error" role="alert">
+          <p className="mb-3 text-sm text-danger" role="alert">
             {error}
           </p>
         ) : null}
-      </div>
-
-      {rows.length === 0 ? (
-        <p className="mobile-set-log__empty">No sets yet</p>
-      ) : (
-        <ol className="mobile-set-log__list">
-          {rows.map((row) => {
-            const canRequestUndo =
-              onUndoRequested !== undefined && row.undoCompletionAvailable
-
-            return (
-              <li className="mobile-set-log-row" key={row.setId}>
-                <div className="mobile-set-log-row__identity">
-                  <p className="mobile-set-log-row__set">Set {row.setNumber}</p>
-                  <p className="mobile-set-log-row__completed">
-                    Completed {formatDuration(row.completionElapsedMs)}
-                  </p>
-                </div>
-
-                <div className="mobile-set-log-row__target">
-                  <strong className="mobile-set-log-row__target-value">
-                    {formatDuration(row.restTargetMs)}
-                  </strong>
-                  <span className="mobile-set-log-row__target-label">
-                    Rest target
-                  </span>
-                </div>
-
-                {canRequestUndo ? (
-                  <SetLogUndoButton
-                    className="mobile-set-log-row__undo"
-                    disabled={undoDisabled}
-                    onUndoRequested={onUndoRequested}
-                    setId={row.setId}
-                    setNumber={row.setNumber}
-                    triggerRef={undoTriggerRef}
-                  />
-                ) : null}
-              </li>
-            )
-          })}
-        </ol>
-      )}
-    </section>
+        {rows.length === 0 ? (
+          <p className="min-h-24 border-t border-line pt-4 text-sm text-muted">
+            No sets yet
+          </p>
+        ) : (
+          <div className="flex max-h-[min(55dvh,430px)] min-h-0 flex-col">
+            <SessionSetRows rows={rows} />
+          </div>
+        )}
+        <div className="mt-[7px] flex items-center justify-between gap-2 border-t border-line pt-3">
+          <Button
+            aria-label={
+              canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
+            }
+            disabled={undoDisabled || !canUndo}
+            onClick={() => {
+              if (canUndo) onUndoRequested(latest.setId)
+            }}
+            ref={undoTriggerRef}
+            size="small"
+            title={
+              canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
+            }
+            variant="quiet"
+          >
+            <LucideIcon name="undo-2" size={15} />
+            Undo last set
+          </Button>
+          <Button onClick={onClose}>Close</Button>
+        </div>
+      </section>
+    </Dialog>
   )
 }

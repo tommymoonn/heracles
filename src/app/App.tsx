@@ -551,6 +551,7 @@ export function App({
     destinationContent = (
       <WorkoutTimer
         lowRiskConfirmationRequired={confirmationRequired}
+        onOpenRestSettings={openSettings}
         now={now}
         runtime={runtime}
         {...(createId ? { createId } : {})}
@@ -561,15 +562,17 @@ export function App({
     destinationContent = (
       <section
         aria-labelledby="timer-loading-title"
-        className="timer-surface timer-surface--loading"
+        className="grid min-h-[548px] place-content-center gap-4 rounded-control border border-line bg-surface px-6 text-center"
       >
-        <p className="timer-surface__eyebrow">Timer</p>
+        <p className="text-xs font-bold uppercase tracking-[0.07em] text-muted">
+          Timer
+        </p>
         <h1 id="timer-loading-title">
           {loadError ? 'Timer unavailable' : 'Loading timer'}
         </h1>
         {loadError ? (
           <>
-            <p className="timer-surface__message" role="alert">
+            <p className="text-sm text-muted" role="alert">
               Unable to load the active workout. Try again.
             </p>
             <Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
@@ -577,9 +580,7 @@ export function App({
             </Button>
           </>
         ) : (
-          <p className="timer-surface__message">
-            Checking for an active workout.
-          </p>
+          <p className="text-sm text-muted">Checking for an active workout.</p>
         )}
       </section>
     )

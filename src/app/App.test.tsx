@@ -641,14 +641,22 @@ describe('App Timer and Sound Settings', () => {
       />,
     )
 
-    expect(await screen.findByText('Rest target 00:30')).toBeInTheDocument()
+    expect(
+      within(
+        await screen.findByRole('group', { name: 'Session summary' }),
+      ).getByText('00:30'),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     const duration = screen.getByLabelText('Default rest duration')
     fireEvent.change(duration, { target: { value: '45' } })
     fireEvent.blur(duration)
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 
-    expect(await screen.findByText('Rest target 00:30')).toBeInTheDocument()
+    expect(
+      within(
+        await screen.findByRole('group', { name: 'Session summary' }),
+      ).getByText('00:30'),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Complete next set' }))
 
     expect(dispatch).toHaveBeenCalledWith({

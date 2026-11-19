@@ -191,7 +191,7 @@ test('reduced-motion completion keeps outer geometry and returns focus once with
   await expect(success.getByRole('button')).toHaveCount(0)
   await page.clock.fastForward(1_400)
   await expect(
-    page.getByRole('heading', { name: 'Ready', exact: true }),
+    page.getByRole('heading', { name: '00:00', exact: true }),
   ).toBeFocused()
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   await page.clock.fastForward(5_000)
@@ -199,7 +199,7 @@ test('reduced-motion completion keeps outer geometry and returns focus once with
     page.getByRole('heading', { name: 'Records', exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: 'Ready', exact: true }),
+    page.getByRole('heading', { name: '00:00', exact: true }),
   ).toHaveCount(0)
   await expectNoHorizontalOverflow(page)
 })
