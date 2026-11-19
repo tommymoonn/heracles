@@ -552,6 +552,15 @@ export function App({
       <WorkoutTimer
         lowRiskConfirmationRequired={confirmationRequired}
         onOpenRestSettings={openSettings}
+        onOpenSavedSession={(sessionId) =>
+          navigate('/records', {
+            state: {
+              kind: 'saved-session',
+              sessionId,
+              recordsOrigin: { representation: 'list' },
+            } satisfies SavedSessionNavigationState,
+          })
+        }
         now={now}
         runtime={runtime}
         {...(createId ? { createId } : {})}

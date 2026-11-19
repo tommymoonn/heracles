@@ -42,9 +42,7 @@ test('Pages artifact supports navigation, live correction, and saved records', a
   await log
     .getByRole('button', { name: 'Undo Set 2 completion', exact: true })
     .click()
-  await page
-    .getByRole('button', { name: 'Undo completion', exact: true })
-    .click()
+  await page.getByRole('button', { name: 'Undo set', exact: true }).click()
   // Assert the corrected log before leaving it. No reload or route workaround.
   await expect(log.getByRole('listitem')).toHaveCount(1)
   await returnFromSetLog(page, isMobile)
@@ -84,7 +82,7 @@ test('Pages artifact supports navigation, live correction, and saved records', a
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
   await page.getByRole('button', { name: 'Save session', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('saved')
+  await expect(page.getByRole('status')).toContainText('Saved locally.')
   await page.clock.fastForward(1_400)
   await expect(
     page.getByRole('button', { name: 'Start workout', exact: true }),

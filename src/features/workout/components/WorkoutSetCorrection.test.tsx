@@ -83,7 +83,7 @@ describe('WorkoutTimer latest-set correction', () => {
     requestLatestSetUndo(2)
 
     const dialog = screen.getByRole('dialog', {
-      name: 'Undo set completion?',
+      name: 'Undo last set?',
     })
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
     expect(runtime.getState()).toBe(initial)
@@ -104,7 +104,7 @@ describe('WorkoutTimer latest-set correction', () => {
 
     render(<WorkoutTimer now={() => 8_000} runtime={runtime} />)
     requestLatestSetUndo(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Undo completion' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo set' }))
 
     await waitFor(() =>
       expect(controller.dispatch).toHaveBeenCalledWith({
@@ -139,9 +139,7 @@ describe('WorkoutTimer latest-set correction', () => {
     )
     requestLatestSetUndo(2)
 
-    expect(
-      screen.queryByRole('heading', { name: 'Undo set completion?' }),
-    ).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Undo last set?' })).toBeNull()
     await waitFor(() =>
       expect(controller.dispatch).toHaveBeenCalledWith({
         type: 'setCompletionUndone',
@@ -235,19 +233,19 @@ describe('WorkoutTimer latest-set correction', () => {
 
     render(<WorkoutTimer now={() => 8_000} runtime={runtime} />)
     requestLatestSetUndo(2)
-    const confirm = screen.getByRole('button', { name: 'Undo completion' })
+    const confirm = screen.getByRole('button', { name: 'Undo set' })
     fireEvent.click(confirm)
 
     expect(
       await within(
-        screen.getByRole('dialog', { name: 'Undo set completion?' }),
+        screen.getByRole('dialog', { name: 'Undo last set?' }),
       ).findByRole('alert'),
     ).toHaveTextContent(
       'Unable to undo set completion. Your set is still in the log. Try again.',
     )
     expect(runtime.getState()).toBe(initial)
     expect(
-      screen.getByRole('heading', { name: 'Undo set completion?' }),
+      screen.getByRole('heading', { name: 'Undo last set?' }),
     ).toBeInTheDocument()
     await waitFor(() => expect(confirm).not.toBeDisabled())
   })
@@ -294,7 +292,7 @@ describe('WorkoutTimer latest-set correction', () => {
     ).toHaveFocus()
 
     requestLatestSetUndo(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Undo completion' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo set' }))
 
     const setLog = await screen.findByRole('region', { name: 'Set log' })
     expect(within(setLog).queryByRole('listitem', { name: 'Set 2' })).toBeNull()

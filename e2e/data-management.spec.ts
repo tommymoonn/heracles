@@ -49,7 +49,7 @@ test('a short workout exports v2 and edited v1 import cannot mutate sessions', a
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
   await page.getByRole('button', { name: 'Save session', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('saved')
+  await expect(page.getByRole('status')).toContainText('Saved locally.')
   await page.clock.fastForward(1_400)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
 

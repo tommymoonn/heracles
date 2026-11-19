@@ -11,8 +11,9 @@ export type CurrentSessionSetLogRow = Readonly<{
 function getCurrentSession(state: WorkoutState): WorkoutSessionTiming | null {
   switch (state.status) {
     case 'idle':
-    case 'completed':
       return null
+    case 'completed':
+      return state.session
     case 'paused':
       return state.previous.session
     case 'active-set':

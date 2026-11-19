@@ -69,7 +69,7 @@ test('empty and populated mobile Set Log use the approved modal close actions', 
   test.skip(!isMobile, 'Mobile secondary surface')
   await startWorkout(page)
   const empty = await openSetLog(page, true)
-  await expect(empty).toContainText('No sets yet')
+  await expect(empty).toContainText('No completed sets yet')
   await expect(
     empty.getByRole('button', { name: 'Close', exact: true }),
   ).toBeVisible()

@@ -129,7 +129,11 @@ describe('mobile Set Log Timer surface', () => {
     fireEvent.click(trigger)
 
     expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
-    expect(screen.getByText('No sets yet')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('dialog', { name: 'Set log' })).getByText(
+        'No completed sets yet. Entries appear as you complete sets.',
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Close dialog' })).toHaveFocus()
   })
 })

@@ -92,7 +92,7 @@ test('set log switches from desktop rail to a secondary surface at the approved 
   if (isMobile) {
     await startWorkout(page)
     const log = await openSetLog(page, true)
-    await expect(log).toContainText('No sets yet')
+    await expect(log).toContainText('No completed sets yet')
     await returnFromSetLog(page, true)
     await expectNoHorizontalOverflow(page)
     return

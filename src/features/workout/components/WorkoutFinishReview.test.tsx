@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -63,18 +69,24 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Finish workout' }),
+      await screen.findByRole('heading', { name: 'Save this workout?' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Workout duration')).toBeInTheDocument()
-    expect(screen.getByText('00:20')).toBeInTheDocument()
-    expect(screen.getByText('Sets')).toBeInTheDocument()
-    expect(screen.getByText('0')).toBeInTheDocument()
+    expect(screen.getByText('SESSION DURATION')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '00:20' })).toBeInTheDocument()
+    expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
+        '0',
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/rest interval/i)).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Save session' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText('Current session')).toBeNull()
+    expect(
+      screen.getByRole('complementary', { name: 'Current session' }),
+    ).toBeInTheDocument()
   })
 
   it('keeps internal post-set timing out of review and Continue restores live rest exactly', async () => {
@@ -87,7 +99,7 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Finish workout' }),
+      await screen.findByRole('heading', { name: 'Save this workout?' }),
     ).toBeInTheDocument()
     expect(screen.queryByText(/rest interval/i)).toBeNull()
     expect(runtime.getState().status).toBe('finishing')
@@ -110,7 +122,7 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     const reviewHeading = await screen.findByRole('heading', {
-      name: 'Finish workout',
+      name: 'Save this workout?',
     })
     expect(reviewHeading).toHaveFocus()
   })
@@ -206,7 +218,7 @@ describe('WorkoutTimer finish review', () => {
       'Unable to update workout. Try again.',
     )
     expect(
-      screen.getByRole('heading', { name: 'Finish workout' }),
+      screen.getByRole('heading', { name: 'Save this workout?' }),
     ).toBeInTheDocument()
     expect(continueButton).toHaveFocus()
     expect(screen.queryByRole('heading', { name: 'Ready' })).toBeNull()
@@ -223,7 +235,7 @@ describe('WorkoutTimer finish review', () => {
     const continueButton = await screen.findByRole('button', {
       name: 'Continue workout',
     })
-    expect(continueButton).toHaveAttribute('data-variant', 'standard')
+    expect(continueButton).toHaveAttribute('data-variant', 'quiet')
     expect(screen.queryByText(/danger|discard/i)).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()

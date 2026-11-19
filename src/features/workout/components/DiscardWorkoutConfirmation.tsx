@@ -16,7 +16,7 @@ export function DiscardWorkoutConfirmation({
   return (
     <BlockingConfirmation
       confirmLabel="Discard workout"
-      description="This permanently removes the active unsaved workout."
+      description="The unfinished workout and its set log will be lost."
       error={error}
       onCancel={onCancel}
       onConfirm={onConfirm}

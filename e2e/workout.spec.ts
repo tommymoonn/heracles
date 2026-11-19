@@ -38,11 +38,11 @@ test('workout loop saves exactly one completed session and clears the active wor
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
   await expect(
-    page.getByRole('heading', { name: 'Finish workout', exact: true }),
+    page.getByRole('heading', { name: 'Save this workout?', exact: true }),
   ).toBeVisible()
   await expect(page.getByText(/rest interval/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Save session', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('saved')
+  await expect(page.getByRole('status')).toContainText('Saved locally.')
   await page.clock.fastForward(1_400)
   await expect(
     page.getByRole('button', { name: 'Start workout', exact: true }),
@@ -73,7 +73,7 @@ test('workout loop saves exactly one completed session and clears the active wor
   await startWorkout(page)
   const log = await openSetLog(page, isMobile)
   await expect(log).toContainText(
-    isMobile ? 'No sets yet' : 'No completed sets yet',
+    isMobile ? 'No completed sets yet' : 'No completed sets yet',
   )
   await returnFromSetLog(page, isMobile)
 })

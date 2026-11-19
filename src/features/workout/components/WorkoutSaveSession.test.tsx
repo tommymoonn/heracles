@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -77,15 +77,17 @@ describe('WorkoutTimer save session', () => {
     expect(save).toHaveAttribute('data-variant', 'primary')
     expect(
       screen.getByRole('button', { name: 'Continue workout' }),
-    ).toHaveAttribute('data-variant', 'standard')
+    ).toHaveAttribute('data-variant', 'quiet')
 
     fireEvent.click(save)
 
     const successStatus = await screen.findByRole('status')
     const successHeading = screen.getByRole('heading', {
-      name: 'Session saved',
+      name: 'Workout recorded',
     })
-    expect(successStatus).toHaveTextContent('Session saved')
+    expect(successStatus).toHaveTextContent(
+      'Saved locally. View it in Records.',
+    )
     expect(successHeading).not.toHaveFocus()
     expect(successHeading).not.toHaveAttribute('tabindex')
     expect(controller.dispatch).toHaveBeenCalledWith({ type: 'sessionSaved' })
@@ -95,7 +97,53 @@ describe('WorkoutTimer save session', () => {
       throw new Error('Expected completed workout')
     }
     expect(completed.session.sets).toHaveLength(0)
-    expect(screen.queryByText(/records/i)).toBeNull()
+    expect(screen.getByText('Saved to Records')).toBeInTheDocument()
+  })
+
+  it('renders the V10 saved stage with a read-only set log and functional navigation', () => {
+    const completed = transitionWorkout(
+      finishingState(restingState(), 32_000),
+      { type: 'sessionSaved' },
+    )
+    const runtime = new WorkoutRuntime(createController(completed))
+    const onOpenSavedSession = vi.fn()
+
+    render(
+      <WorkoutTimer
+        now={() => 32_000}
+        onOpenSavedSession={onOpenSavedSession}
+        runtime={runtime}
+      />,
+    )
+
+    expect(document.querySelector('[data-timer-stage]')).toHaveAttribute(
+      'data-phase',
+      'saved',
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Workout recorded' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Saved locally.')
+    const rail = screen.getByRole('complementary', { name: 'Current session' })
+    expect(rail.querySelectorAll('li')).toHaveLength(1)
+    expect(
+      within(rail).getByRole('button', { name: 'Undo last set' }),
+    ).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
+    const mobileLog = screen.getByRole('dialog', { name: 'Set log' })
+    expect(
+      within(mobileLog).getByRole('listitem', { name: 'Set 1' }),
+    ).toBeInTheDocument()
+    expect(
+      within(mobileLog).getByRole('button', { name: 'Undo last set' }),
+    ).toBeDisabled()
+    fireEvent.click(within(mobileLog).getByRole('button', { name: 'Close' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'View saved session' }))
+    expect(onOpenSavedSession).toHaveBeenCalledExactlyOnceWith(
+      'session-save-ui',
+    )
   })
 
   it('preserves settled rest-interval data in the completed session', async () => {
@@ -105,7 +153,7 @@ describe('WorkoutTimer save session', () => {
     render(<WorkoutTimer now={() => 32_000} runtime={runtime} />)
     fireEvent.click(screen.getByRole('button', { name: 'Save session' }))
 
-    await screen.findByRole('heading', { name: 'Session saved' })
+    await screen.findByRole('heading', { name: 'Workout recorded' })
     const completed = runtime.getState()
     expect(completed.status).toBe('completed')
     if (completed.status !== 'completed') {
@@ -138,9 +186,11 @@ describe('WorkoutTimer save session', () => {
       'Unable to save workout. Your workout is still available.',
     )
     expect(
-      screen.getByRole('heading', { name: 'Finish workout' }),
+      screen.getByRole('heading', { name: 'Save this workout?' }),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Session saved' })).toBeNull()
+    expect(
+      screen.queryByRole('heading', { name: 'Workout recorded' }),
+    ).toBeNull()
     expect(runtime.getState().status).toBe('finishing')
     expect(save).toHaveFocus()
   })
@@ -172,11 +222,13 @@ describe('WorkoutTimer save session', () => {
     expect(
       dispatch.mock.calls.filter(([event]) => event.type === 'sessionSaved'),
     ).toHaveLength(1)
-    expect(screen.queryByRole('heading', { name: 'Session saved' })).toBeNull()
+    expect(
+      screen.queryByRole('heading', { name: 'Workout recorded' }),
+    ).toBeNull()
 
     pendingSave.resolve(state)
     expect(
-      await screen.findByRole('heading', { name: 'Session saved' }),
+      await screen.findByRole('heading', { name: 'Workout recorded' }),
     ).toBeInTheDocument()
   })
 
@@ -192,7 +244,7 @@ describe('WorkoutTimer save session', () => {
       await Promise.resolve()
     })
     expect(
-      screen.getByRole('heading', { name: 'Session saved' }),
+      screen.getByRole('heading', { name: 'Workout recorded' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('status')).toHaveLength(1)
     expect(runtime.getState().status).toBe('completed')

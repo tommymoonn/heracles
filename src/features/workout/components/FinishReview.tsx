@@ -1,30 +1,31 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-import { Button } from '../../../shared/ui'
+import { Button, LucideIcon } from '../../../shared/ui'
 import type { FinishReviewSummary } from '../model/finishReview'
-
-import './FinishReview.css'
+import { TimerStage } from './TimerStage'
 
 export type FinishReviewProps = Readonly<{
   summary: FinishReviewSummary
   formatDuration: (ms: number) => string
+  restTarget: string
+  controls?: ReactNode
   onContinue: () => void
   onSave: () => void
   pending?: boolean
   saving?: boolean
   error?: string | null
-  secondaryActions?: ReactNode
 }>
 
 export function FinishReview({
   summary,
   formatDuration,
+  restTarget,
+  controls,
   onContinue,
   onSave,
   pending = false,
   saving = false,
   error = null,
-  secondaryActions,
 }: FinishReviewProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
 
@@ -33,60 +34,44 @@ export function FinishReview({
   }, [])
 
   return (
-    <section
-      aria-busy={pending}
-      aria-labelledby="finish-review-title"
-      aria-describedby="finish-review-description"
-      className="finish-review"
-    >
-      <div className="finish-review__content">
-        <header className="finish-review__header">
-          <div className="finish-review__topline">
-            <p className="finish-review__eyebrow">Finish review</p>
-            {secondaryActions}
-          </div>
-          <h1 id="finish-review-title" ref={titleRef} tabIndex={-1}>
-            Finish workout
-          </h1>
-          <p
-            className="finish-review__description"
-            id="finish-review-description"
-          >
-            Review this session. You can still continue the workout.
-          </p>
-        </header>
-
-        <dl className="finish-review__summary">
-          <div className="finish-review__summary-row">
-            <dt>Workout duration</dt>
-            <dd>{formatDuration(summary.workoutDurationMs)}</dd>
-          </div>
-          <div className="finish-review__summary-row">
-            <dt>Sets</dt>
-            <dd>{summary.setCount}</dd>
-          </div>
-        </dl>
-
-        <div className="finish-review__actions">
-          <Button
-            disabled={pending}
-            fullWidth
-            onClick={onSave}
-            variant="primary"
-          >
-            {saving ? 'Saving…' : 'Save session'}
-          </Button>
-          <Button disabled={pending} fullWidth onClick={onContinue}>
-            Continue workout
-          </Button>
-        </div>
-
-        {error ? (
-          <p className="finish-review__error" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    </section>
+    <TimerStage
+      phase="finishing"
+      status="Finish review"
+      context="SESSION DURATION"
+      clock={formatDuration(summary.workoutDurationMs)}
+      title="Save this workout?"
+      titleId="finish-review-title"
+      titleAsHeading
+      titleRef={titleRef}
+      caption="You can continue the session instead."
+      completedSets={summary.setCount}
+      elapsed={formatDuration(summary.workoutDurationMs)}
+      restTarget={restTarget}
+      controls={controls}
+      adjustments={
+        <span className="text-xs text-subtle">
+          {summary.setCount} {summary.setCount === 1 ? 'set' : 'sets'} completed
+        </span>
+      }
+      error={error}
+      primaryAction={
+        <Button
+          disabled={pending}
+          fullWidth
+          onClick={onSave}
+          size="large"
+          variant="primary"
+        >
+          {saving ? 'Saving…' : 'Save session'}
+          {!saving && <LucideIcon name="check" size={18} />}
+        </Button>
+      }
+      footerActions={
+        <Button disabled={pending} onClick={onContinue} variant="quiet">
+          <LucideIcon name="arrow-left" size={15} />
+          Continue workout
+        </Button>
+      }
+    />
   )
 }

@@ -37,16 +37,14 @@ for (const paused of [false, true]) {
     })
     await undo.click()
     await expect(
-      page.getByRole('heading', { name: 'Undo set completion?', exact: true }),
+      page.getByRole('heading', { name: 'Undo last set?', exact: true }),
     ).toBeVisible()
     // Opening the correction control must not mutate before confirmation.
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(log.getByRole('listitem')).toHaveCount(2)
     await expect(undo).toBeFocused()
     await undo.click()
-    await page
-      .getByRole('button', { name: 'Undo completion', exact: true })
-      .click()
+    await page.getByRole('button', { name: 'Undo set', exact: true }).click()
     await expect(log.getByRole('listitem')).toHaveCount(1)
     await expect(log.getByRole('listitem', { name: 'Set 1' })).toBeVisible()
     await expect(log.getByRole('listitem', { name: 'Set 1' })).toContainText(

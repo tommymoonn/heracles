@@ -39,6 +39,7 @@ export type WorkoutTimerProps = Readonly<{
   restTargetMs?: number
   lowRiskConfirmationRequired?: boolean
   onOpenRestSettings?: () => void
+  onOpenSavedSession?: (sessionId: string) => void
 }>
 
 type SetCorrectionRequest = Readonly<{
@@ -89,6 +90,7 @@ export function WorkoutTimer({
   restTargetMs = DEFAULT_REST_TARGET_MS,
   lowRiskConfirmationRequired = true,
   onOpenRestSettings,
+  onOpenSavedSession,
 }: WorkoutTimerProps) {
   const mountedRef = useRef(true)
   const pendingRef = useRef(false)
@@ -235,7 +237,7 @@ export function WorkoutTimer({
   const setCount = getSessionSetCount(state)
   const upcomingSetNumber = setCount + 1
   const currentSessionRows = getCurrentSessionLogRows(state)
-  const hasWorkout = hasWorkoutSession(state)
+  const canShowSetLog = state.status !== 'idle'
 
   useEffect(() => {
     if (surface !== 'timer' || !restoreSetLogFocusRef.current) {
@@ -344,24 +346,25 @@ export function WorkoutTimer({
     />
   )
 
-  const setLogTrigger = hasWorkout ? (
-    <button
-      aria-label="Open set log"
-      className="hidden h-[31px] rounded-control border-0 bg-transparent px-[6px] text-xs font-button text-muted hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus tablet-down:inline-flex tablet-down:items-center [@media(hover:none)_and_(pointer:coarse)]:min-h-10"
-      onClick={() => {
-        setSetLogInitialFocus('back')
-        setSurface('set-log')
-      }}
-      ref={setLogTriggerRef}
-      type="button"
-    >
-      Log {setCount}
-    </button>
-  ) : null
+  const setLogTrigger =
+    state.status !== 'idle' ? (
+      <button
+        aria-label="Open set log"
+        className="hidden h-[31px] rounded-control border-0 bg-transparent px-[6px] text-xs font-button text-muted hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus tablet-down:inline-flex tablet-down:items-center [@media(hover:none)_and_(pointer:coarse)]:min-h-10"
+        onClick={() => {
+          setSetLogInitialFocus('back')
+          setSurface('set-log')
+        }}
+        ref={setLogTriggerRef}
+        type="button"
+      >
+        Log {setCount}
+      </button>
+    ) : null
 
   const blockingConfirmation = setCorrectionConfirmation ? (
     <BlockingConfirmation
-      confirmLabel="Undo completion"
+      confirmLabel="Undo set"
       description={`This removes Set ${setCorrectionConfirmation.setNumber} and restores the workout to the state before it was completed.`}
       error={error}
       onCancel={() => {
@@ -376,7 +379,7 @@ export function WorkoutTimer({
       onConfirm={() => void undoLatestSet(setCorrectionConfirmation)}
       pending={pending}
       pendingConfirmLabel="Undoing…"
-      title="Undo set completion?"
+      title="Undo last set?"
     />
   ) : discardConfirmationOpen ? (
     <DiscardWorkoutConfirmation
@@ -413,7 +416,7 @@ export function WorkoutTimer({
           />
         ) : null}
       </div>
-      {surface === 'set-log' && hasWorkout ? (
+      {surface === 'set-log' && canShowSetLog ? (
         <MobileSetLog
           {...(setLogInitialFocus === 'undo'
             ? { initialFocusRef: setUndoTriggerRef }
@@ -472,7 +475,29 @@ export function WorkoutTimer({
   const elapsed = formatDuration(getActiveDurationMs(state, renderNowMs))
 
   if (state.status === 'completed') {
-    return renderFrame(<SaveSuccess />)
+    return renderFrame(
+      <SaveSuccess
+        duration={formatDuration(
+          getActiveDurationMs(state, state.finishedAtMs),
+        )}
+        completedSets={setCount}
+        restTarget={restMetric}
+        controls={setLogTrigger}
+        onStartNewWorkout={() => {
+          restoreIdleFocusRef.current = true
+          void dispatch({ type: 'completionAcknowledged' })
+        }}
+        {...(onOpenSavedSession
+          ? {
+              onViewSavedSession: () => {
+                void dispatch({ type: 'completionAcknowledged' })
+                onOpenSavedSession(state.session.id)
+              },
+            }
+          : {})}
+      />,
+      true,
+    )
   }
 
   if (state.status === 'finishing') {
@@ -500,9 +525,11 @@ export function WorkoutTimer({
         }}
         pending={pending}
         saving={saving}
-        secondaryActions={workoutActions}
+        controls={stageControls}
+        restTarget={restMetric}
         summary={getFinishReviewSummary(state)}
       />,
+      true,
     )
   }
 

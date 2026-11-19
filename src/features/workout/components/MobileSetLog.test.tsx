@@ -54,7 +54,11 @@ describe('MobileSetLog', () => {
     render(<MobileSetLog onClose={() => undefined} rows={[]} />)
 
     expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
-    expect(screen.getByText('No sets yet')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'No completed sets yet. Entries appear as you complete sets.',
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('list')).toBeNull()
   })
 

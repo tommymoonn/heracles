@@ -36,7 +36,17 @@ export function MobileSetLog({
       className="w-[min(520px,calc(100vw-36px))]! p-6!"
       onClose={onClose}
       open
-      title="Set log"
+      title={
+        <>
+          <span className="block">Set log</span>
+          <span
+            aria-hidden="true"
+            className="mt-1 block text-xs font-button tracking-normal text-muted tabular-nums"
+          >
+            {rows.length} {rows.length === 1 ? 'set' : 'sets'}
+          </span>
+        </>
+      }
     >
       <section
         aria-label="Set log"
@@ -50,7 +60,7 @@ export function MobileSetLog({
         ) : null}
         {rows.length === 0 ? (
           <p className="min-h-24 border-t border-line pt-4 text-sm text-muted">
-            No sets yet
+            No completed sets yet. Entries appear as you complete sets.
           </p>
         ) : (
           <div className="flex max-h-[min(55dvh,430px)] min-h-0 flex-col">

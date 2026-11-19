@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react'
 
-export type TimerStagePhase = 'idle' | 'active' | 'rest' | 'overtime' | 'paused'
+export type TimerStagePhase =
+  'idle' | 'active' | 'rest' | 'overtime' | 'paused' | 'finishing' | 'saved'
 
 export type TimerStageProps = Readonly<{
   phase: TimerStagePhase
@@ -19,6 +20,9 @@ export type TimerStageProps = Readonly<{
   footerActions: ReactNode
   error?: string | null
   clockRef?: Ref<HTMLHeadingElement>
+  titleRef?: Ref<HTMLHeadingElement>
+  titleId?: string
+  titleAsHeading?: boolean
   idle?: boolean
 }>
 
@@ -56,6 +60,9 @@ export function TimerStage({
   footerActions,
   error,
   clockRef,
+  titleRef,
+  titleId,
+  titleAsHeading = false,
   idle = false,
 }: TimerStageProps) {
   const warning = phase === 'rest' || phase === 'overtime' || phase === 'paused'
@@ -71,7 +78,7 @@ export function TimerStage({
         <div className="flex min-w-0 items-center gap-[7px] text-xs font-bold uppercase tracking-[0.07em] text-muted mobile-down:max-w-[58%] mobile-down:tracking-[0.025em] compact-down:max-w-[55%] compact-down:tracking-normal">
           <span
             aria-hidden="true"
-            className={`inline-block size-[7px] shrink-0 rounded-full ${warning ? 'bg-warn' : 'bg-text'}`}
+            className={`inline-block size-[7px] shrink-0 rounded-full ${phase === 'saved' ? 'bg-success' : warning ? 'bg-warn' : 'bg-text'}`}
           />
           <span>{status}</span>
           {setContext ? (
@@ -97,12 +104,23 @@ export function TimerStage({
         >
           {clock}
         </h2>
-        <p className="mt-[5px] text-state text-text text-balance mobile-down:text-lg short-mobile:text-base">
-          {title}
-        </p>
+        {titleAsHeading ? (
+          <h2
+            id={titleId}
+            className="mt-[5px] text-state text-text text-balance outline-none mobile-down:text-lg short-mobile:text-base"
+            ref={titleRef}
+            tabIndex={titleRef ? -1 : undefined}
+          >
+            {title}
+          </h2>
+        ) : (
+          <p className="mt-[5px] text-state text-text text-balance mobile-down:text-lg short-mobile:text-base">
+            {title}
+          </p>
+        )}
         <p
           className={`mt-2 min-h-5 max-w-[48ch] text-[14px] leading-[1.55] text-pretty mobile-down:mt-[5px] mobile-down:text-[13px] mobile-down:leading-[1.45] short-mobile:mt-[3px] short-mobile:text-xs ${error ? 'text-danger' : 'text-muted'}`}
-          role={error ? 'alert' : undefined}
+          role={error ? 'alert' : phase === 'saved' ? 'status' : undefined}
         >
           {error ?? caption}
         </p>

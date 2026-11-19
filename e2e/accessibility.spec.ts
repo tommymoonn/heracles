@@ -178,15 +178,14 @@ test('reduced-motion completion keeps outer geometry and returns focus once with
   await page
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
-  const finish = page.getByRole('region', {
-    name: 'Finish workout',
-    exact: true,
-  })
+  const finish = page.locator('[data-timer-stage][data-phase=finishing]')
   const finishBounds = await finish.boundingBox()
   await page.getByRole('button', { name: 'Save session', exact: true }).click()
   const success = page.getByRole('status')
-  await expect(success).toContainText('Session saved')
-  expect(await success.boundingBox()).toEqual(finishBounds)
+  await expect(success).toContainText('Saved locally.')
+  expect(
+    await page.locator('[data-timer-stage][data-phase=saved]').boundingBox(),
+  ).toEqual(finishBounds)
   expect(await main.boundingBox()).toEqual(before)
   await expect(success.getByRole('button')).toHaveCount(0)
   await page.clock.fastForward(1_400)

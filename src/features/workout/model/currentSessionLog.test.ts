@@ -90,7 +90,7 @@ describe('current-session set log', () => {
     expect(rows[1]).not.toHaveProperty('postSetIntervalMs')
   })
 
-  it('does not expose completed history as the current-session log', () => {
+  it('shows completed history read-only during the saved confirmation', () => {
     const finishing = transitionWorkout(buildTwoSetRestingState(), {
       type: 'finishRequested',
       atMs: 6_000,
@@ -98,7 +98,12 @@ describe('current-session set log', () => {
     const completed = transitionWorkout(finishing, { type: 'sessionSaved' })
 
     expect(getCurrentSessionLogRows(initialWorkoutState)).toEqual([])
-    expect(getCurrentSessionLogRows(completed)).toEqual([])
+    expect(getCurrentSessionLogRows(completed)).toHaveLength(2)
+    expect(
+      getCurrentSessionLogRows(completed).every(
+        (row) => !row.undoCompletionAvailable,
+      ),
+    ).toBe(true)
   })
 
   it('uses active-workout completion time rather than wall-clock span', () => {

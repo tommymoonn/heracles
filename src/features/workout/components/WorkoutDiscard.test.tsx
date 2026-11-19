@@ -80,7 +80,7 @@ describe('WorkoutTimer safe discard', () => {
     expect(confirmationHeading).toBeInTheDocument()
     expect(dialog).toHaveAttribute('data-app-blocking-surface')
     expect(
-      screen.getByText('This permanently removes the active unsaved workout.'),
+      screen.getByText('The unfinished workout and its set log will be lost.'),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Saved sessions are not affected/i)).toBeNull()
     expect(screen.queryByText('Destructive action')).toBeNull()
@@ -179,7 +179,7 @@ describe('WorkoutTimer safe discard', () => {
 
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
     expect(
-      screen.getByRole('heading', { name: 'Finish workout' }),
+      screen.getByRole('heading', { name: 'Save this workout?' }),
     ).toBeInTheDocument()
 
     fireEvent.click(
