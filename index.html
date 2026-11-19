@@ -2,6 +2,14 @@
 <html lang="en" data-theme="pending">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" href="./favicon.ico" sizes="32x32" />
+    <link
+      id="heracles-favicon"
+      rel="icon"
+      type="image/svg+xml"
+      sizes="any"
+      href="./favicon-light.svg"
+    />
     <script>
       ;(() => {
         const root = document.documentElement
@@ -68,6 +76,10 @@
               ? 'dark'
               : 'light'
             : preference
+
+        document
+          .getElementById('heracles-favicon')
+          ?.setAttribute('href', `./favicon-${root.dataset.theme}.svg`)
       })()
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

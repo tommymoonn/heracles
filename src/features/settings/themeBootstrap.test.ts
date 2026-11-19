@@ -8,6 +8,7 @@ type BootstrapScenario = Readonly<{
   storedValue?: string | null
   storageError?: Error
   systemPrefersDark: boolean
+  onFaviconChange?: (href: string) => void
 }>
 
 function extractThemeBootstrapScript() {
@@ -30,9 +31,21 @@ function runThemeBootstrap({
   storedValue = null,
   storageError,
   systemPrefersDark,
+  onFaviconChange,
 }: BootstrapScenario) {
   const root = { dataset: { theme: 'pending' } }
-  const fakeDocument = { documentElement: root }
+  const fakeDocument = {
+    documentElement: root,
+    getElementById: vi.fn((id: string) => {
+      expect(id).toBe('heracles-favicon')
+      return {
+        setAttribute: (name: string, value: string) => {
+          expect(name).toBe('href')
+          onFaviconChange?.(value)
+        },
+      }
+    }),
+  }
   const fakeStorage = {
     getItem: vi.fn((key: string) => {
       expect(key).toBe(SETTINGS_STORAGE_KEY)
@@ -74,6 +87,23 @@ function persistedTheme(theme: unknown) {
 }
 
 describe('initial theme bootstrap', () => {
+  it.each([
+    { theme: 'dark', systemPrefersDark: false, expected: 'dark' },
+    { theme: 'light', systemPrefersDark: true, expected: 'light' },
+    { theme: 'system', systemPrefersDark: true, expected: 'dark' },
+  ])(
+    'selects the $expected favicon before application startup',
+    ({ theme, systemPrefersDark, expected }) => {
+      const faviconChanges: string[] = []
+      runThemeBootstrap({
+        storedValue: persistedTheme(theme),
+        systemPrefersDark,
+        onFaviconChange: (href) => faviconChanges.push(href),
+      })
+      expect(faviconChanges).toEqual([`./favicon-${expected}.svg`])
+    },
+  )
+
   it('resolves persisted Dark before normal application startup even when the OS prefers Light', () => {
     expect(
       runThemeBootstrap({

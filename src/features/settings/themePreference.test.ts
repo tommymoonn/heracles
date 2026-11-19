@@ -49,6 +49,36 @@ beforeEach(() => {
 })
 
 describe('ThemePreferenceController', () => {
+  it('updates the tab icon for explicit and system theme changes', () => {
+    const favicon = document.createElement('link')
+    favicon.id = 'heracles-favicon'
+    favicon.rel = 'icon'
+    document.head.append(favicon)
+
+    const mediaQuery = new FakeSystemThemeMediaQuery(false)
+    const controller = new ThemePreferenceController({
+      root: document.documentElement,
+      settingsStorage: new SettingsStorage(localStorage),
+      systemThemeMediaQuery: mediaQuery,
+    })
+
+    controller.applyInitialTheme()
+    expect(favicon.getAttribute('href')).toBe('./favicon-light.svg')
+
+    controller.setPreference('dark')
+    expect(favicon.getAttribute('href')).toBe('./favicon-dark.svg')
+
+    controller.setPreference('system')
+    controller.start()
+    expect(favicon.getAttribute('href')).toBe('./favicon-light.svg')
+
+    mediaQuery.setMatches(true)
+    expect(favicon.getAttribute('href')).toBe('./favicon-dark.svg')
+
+    controller.dispose()
+    favicon.remove()
+  })
+
   it('applies the persisted theme before mounting and preserves other settings when switching themes', () => {
     const storage = new SettingsStorage(localStorage)
     storage.save({ ...savedSettings, theme: 'dark' })

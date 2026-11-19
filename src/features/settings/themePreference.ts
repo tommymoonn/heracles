@@ -156,10 +156,14 @@ export class ThemePreferenceController implements ThemePreferenceControllerContr
   }
 
   private applyCurrentTheme() {
-    this.options.root.dataset.theme = resolveAppTheme(
+    const theme = resolveAppTheme(
       this.settings.theme,
       this.options.systemThemeMediaQuery.matches,
     )
+    this.options.root.dataset.theme = theme
+    this.options.root.ownerDocument
+      .getElementById('heracles-favicon')
+      ?.setAttribute('href', `./favicon-${theme}.svg`)
   }
 }
 
