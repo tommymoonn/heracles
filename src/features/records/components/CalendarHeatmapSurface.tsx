@@ -1,85 +1,55 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
+import {
+  calculateActiveDurationMs,
+  type CompletedWorkoutState,
+} from '../../workout'
 import { formatDuration } from '../../../shared/lib/duration'
-import { Button } from '../../../shared/ui'
-import type { CompletedWorkoutState } from '../../workout'
+import { Button, IconButton, LucideIcon } from '../../../shared/ui'
 import {
   buildCalendarActivityModel,
-  type CalendarActivityDay,
-  type CalendarActivityLevel,
+  getCalendarActivityLevel,
 } from '../model/calendarActivity'
 import { buildRecordsListItems } from '../model/recordsList'
 import { SessionSummaryRow } from './SessionSummaryRow'
 
-import './CalendarHeatmapSurface.css'
-
-const defaultDayFormatter = new Intl.DateTimeFormat(undefined, {
+const dateFormatter = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
   year: 'numeric',
   month: 'long',
   day: 'numeric',
 })
-
-const defaultMonthFormatter = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
+const monthFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'long',
+  year: 'numeric',
 })
-
-const mobileCalendarBreakpointPx = 600
-
-const defaultSessionFormatter = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
+const selectedDayFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+})
+const shortFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+const sessionFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric',
   minute: '2-digit',
 })
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 
-const activityLegend: readonly Readonly<{
-  level: CalendarActivityLevel
-  label: string
-}>[] = [
-  { level: 0, label: 'No activity' },
-  { level: 1, label: 'Under 40 min' },
-  { level: 2, label: '40–59 min' },
-  { level: 3, label: '60–79 min' },
-  { level: 4, label: '80+ min' },
-]
-
-function parseDateKey(dateKey: string) {
-  const [yearPart, monthPart, dayPart] = dateKey.split('-')
-  const year = Number(yearPart)
-  const month = Number(monthPart)
-  const day = Number(dayPart)
-
-  return { year, month, day }
+function dateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-function dateFromKey(dateKey: string) {
-  const { year, month, day } = parseDateKey(dateKey)
-  return new Date(year, month - 1, day, 12)
+function dateFromKey(key: string) {
+  const parts = key.split('-')
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12)
 }
 
-function weekdayFromKey(dateKey: string) {
-  const { year, month, day } = parseDateKey(dateKey)
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
-}
-
-function defaultFormatDate(dateKey: string) {
-  return defaultDayFormatter.format(dateFromKey(dateKey))
-}
-
-function defaultFormatSessionDateTime(timestamp: number) {
-  return defaultSessionFormatter.format(new Date(timestamp))
-}
-
-function activityLabel(day: CalendarActivityDay, formattedDate: string) {
-  return `${formattedDate}, ${formatDuration(day.totalWorkoutDurationMs)} workout, activity level ${day.level} of 4`
-}
-
-function requireCalendarDay(
-  day: CalendarActivityDay | undefined,
-): CalendarActivityDay {
-  if (day === undefined) {
-    throw new Error('Calendar activity model must contain at least one day')
-  }
-  return day
+function monthKey(date: Date) {
+  return date.getFullYear() * 12 + date.getMonth()
 }
 
 export type CalendarHeatmapSurfaceProps = Readonly<{
@@ -96,296 +66,300 @@ export function CalendarHeatmapSurface({
   sessions,
   referenceTimestampMs,
   onOpenSession,
-  formatDate = defaultFormatDate,
-  formatDateTime = defaultFormatSessionDateTime,
+  formatDate = (key) => dateFormatter.format(dateFromKey(key)),
+  formatDateTime = (timestamp) => sessionFormatter.format(timestamp),
   initialSelectedDateKey,
   restoreFocusSessionId,
 }: CalendarHeatmapSurfaceProps) {
   const model = useMemo(
     () => buildCalendarActivityModel(sessions, referenceTimestampMs),
-    [referenceTimestampMs, sessions],
+    [sessions, referenceTimestampMs],
   )
-  const dayByKey = useMemo(
-    () => new Map(model.days.map((day) => [day.dateKey, day])),
-    [model.days],
-  )
-  const initialDateKey =
-    initialSelectedDateKey && dayByKey.has(initialSelectedDateKey)
+  const referenceKey = model.endDateKey
+  const initialKey =
+    initialSelectedDateKey && initialSelectedDateKey <= referenceKey
       ? initialSelectedDateKey
-      : model.endDateKey
-  const [selectedDateKeyState, setSelectedDateKey] = useState(initialDateKey)
-  const [focusedDateKeyState, setFocusedDateKey] = useState(initialDateKey)
-  const dayButtonRefs = useRef(new Map<string, HTMLButtonElement>())
-  const mobileDateInputRef = useRef<HTMLInputElement>(null)
-  const sessionButtonRefs = useRef(new Map<string, HTMLButtonElement>())
+      : referenceKey
+  const [selectedDateKey, setSelectedDateKey] = useState(initialKey)
+  const [focusedDateKey, setFocusedDateKey] = useState(initialKey)
+  const [displayMonth, setDisplayMonth] = useState(
+    () =>
+      dateFromKey(initialKey).getMonth() +
+      12 * dateFromKey(initialKey).getFullYear(),
+  )
+  const dayRefs = useRef(new Map<string, HTMLButtonElement>())
+  const selectedRowRefs = useRef(new Map<string, HTMLButtonElement>())
+  const selectedDayRef = useRef<HTMLElement>(null)
   const focusRestoredRef = useRef(false)
-  const selectedDateKey = dayByKey.has(selectedDateKeyState)
-    ? selectedDateKeyState
-    : model.endDateKey
-  const focusedDateKey = dayByKey.has(focusedDateKeyState)
-    ? focusedDateKeyState
-    : selectedDateKey
 
-  const selectedDay = requireCalendarDay(
-    dayByKey.get(selectedDateKey) ?? model.days.at(-1),
-  )
-  const selectedRows = buildRecordsListItems(selectedDay.sessions)
-  const firstWeekday = weekdayFromKey(model.startDateKey)
-  const weekCount = Math.ceil((firstWeekday + model.days.length) / 7)
-  const calendarRows = Array.from({ length: 7 }, (_, weekday) =>
-    model.days.flatMap((day, index) =>
-      weekdayFromKey(day.dateKey) === weekday
-        ? [{ day, column: Math.floor((firstWeekday + index) / 7) + 1 }]
-        : [],
-    ),
-  )
-
-  const monthMarkers = useMemo(() => {
-    const markers: Array<Readonly<{ label: string; column: number }>> = []
-    let previousMonth = -1
-
-    model.days.forEach((day, index) => {
-      const date = dateFromKey(day.dateKey)
-      const month = date.getMonth()
-      if (month === previousMonth) return
-
-      previousMonth = month
-      markers.push({
-        label: defaultMonthFormatter.format(date),
-        column: Math.floor((firstWeekday + index) / 7) + 1,
+  const dayByKey = useMemo(() => {
+    const days = new Map(model.days.map((day) => [day.dateKey, day]))
+    // The activity model is a rolling year. Older saved sessions must still be
+    // reachable when browsing their month, without changing that data contract.
+    const older = new Map<string, CompletedWorkoutState[]>()
+    for (const session of sessions) {
+      const key = dateKey(new Date(session.session.startedAtMs))
+      if (days.has(key)) continue
+      const group = older.get(key)
+      if (group) group.push(session)
+      else older.set(key, [session])
+    }
+    for (const [key, daySessions] of older) {
+      const totalWorkoutDurationMs = daySessions.reduce(
+        (total, session) =>
+          total +
+          calculateActiveDurationMs(session.session, session.finishedAtMs),
+        0,
+      )
+      days.set(key, {
+        dateKey: key,
+        sessions: daySessions,
+        totalWorkoutDurationMs,
+        level: getCalendarActivityLevel(totalWorkoutDurationMs),
       })
-    })
+    }
+    return days
+  }, [model.days, sessions])
 
-    return markers
-  }, [firstWeekday, model.days])
+  const monthStart = new Date(
+    Math.floor(displayMonth / 12),
+    displayMonth % 12,
+    1,
+    12,
+  )
+  const mondayOffset = (monthStart.getDay() + 6) % 7
+  const cells = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(
+      monthStart.getFullYear(),
+      monthStart.getMonth(),
+      1 + index - mondayOffset,
+      12,
+    )
+    const key = dateKey(date)
+    const day = dayByKey.get(key)
+    return {
+      date,
+      key,
+      day,
+      inMonth: monthKey(date) === displayMonth,
+      isFuture: key > referenceKey,
+    }
+  })
+  const selectedDay = dayByKey.get(selectedDateKey)
+  const selectedRows = buildRecordsListItems(selectedDay?.sessions ?? [])
 
   useEffect(() => {
-    if (
-      restoreFocusSessionId === undefined ||
-      focusRestoredRef.current ||
-      selectedDay.dateKey !== selectedDateKey
-    ) {
-      return
-    }
+    if (focusRestoredRef.current || restoreFocusSessionId === undefined) return
+    const row = selectedRowRefs.current.get(restoreFocusSessionId)
+    if (!row) return
+    row.focus()
+    focusRestoredRef.current = true
+  }, [restoreFocusSessionId, selectedDateKey])
 
-    let active = true
-    queueMicrotask(() => {
-      if (!active || focusRestoredRef.current) return
+  const selectDate = (key: string) => {
+    if (key > referenceKey) return
+    setSelectedDateKey(key)
+    setFocusedDateKey(key)
+    setDisplayMonth(monthKey(dateFromKey(key)))
+  }
 
-      const target =
-        sessionButtonRefs.current.get(restoreFocusSessionId) ??
-        dayButtonRefs.current.get(selectedDateKey)
-      target?.focus()
-      focusRestoredRef.current = true
-    })
-
-    return () => {
-      active = false
-    }
-  }, [restoreFocusSessionId, selectedDateKey, selectedDay.dateKey])
-
-  function moveFocus(fromDateKey: string, offset: number) {
-    const index = model.days.findIndex((day) => day.dateKey === fromDateKey)
-    if (index < 0) return
-
-    const target = model.days[index + offset]
-    if (!target) return
-
-    setFocusedDateKey(target.dateKey)
-    dayButtonRefs.current.get(target.dateKey)?.focus()
+  const moveFocus = (key: string, days: number) => {
+    const date = dateFromKey(key)
+    date.setDate(date.getDate() + days)
+    const next = dateKey(date)
+    if (next > referenceKey) return
+    setFocusedDateKey(next)
+    setDisplayMonth(monthKey(date))
+    // When crossing months, the new day button mounts after the state update.
+    requestAnimationFrame(() => dayRefs.current.get(next)?.focus())
   }
 
   function handleDayKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
-    dateKey: string,
+    key: string,
   ) {
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault()
-      moveFocus(dateKey, -1)
-      return
+    const offsets: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -7,
+      ArrowDown: 7,
     }
-    if (event.key === 'ArrowRight') {
+    const offset = offsets[event.key]
+    if (offset !== undefined) {
       event.preventDefault()
-      moveFocus(dateKey, 1)
-      return
-    }
-    if (event.key === 'ArrowUp') {
+      moveFocus(key, offset)
+    } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      moveFocus(dateKey, -7)
-      return
-    }
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      moveFocus(dateKey, 7)
-      return
-    }
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      setSelectedDateKey(dateKey)
+      selectDate(key)
     }
   }
 
-  function selectDate(dateKey: string) {
-    if (!dayByKey.has(dateKey)) return
-
-    setSelectedDateKey(dateKey)
-    setFocusedDateKey(dateKey)
+  const showSelectedSessions = () => {
+    selectedDayRef.current?.focus({ preventScroll: true })
+    selectedDayRef.current?.scrollIntoView({ block: 'nearest' })
   }
 
-  function selectToday() {
-    selectDate(model.endDateKey)
-
-    if (window.innerWidth <= mobileCalendarBreakpointPx) {
-      mobileDateInputRef.current?.focus()
-      return
-    }
-
-    dayButtonRefs.current.get(model.endDateKey)?.focus()
-  }
+  const changeMonth = (offset: number) =>
+    setDisplayMonth((current) =>
+      Math.min(current + offset, monthKey(dateFromKey(referenceKey))),
+    )
 
   return (
-    <div className="calendar-surface">
+    <div className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(250px,1fr)] overflow-hidden rounded-control border border-line bg-surface wide-down:grid-cols-[minmax(0,1.8fr)_minmax(220px,1fr)] tablet-down:grid-cols-1">
       <section
-        aria-labelledby="calendar-activity-title"
-        className="calendar-surface__activity"
+        aria-label="Calendar activity"
+        className="min-w-0 px-6 pt-[23px] pb-5 tablet-down:px-5 mobile-down:px-3 mobile-down:pt-4"
       >
-        <header className="calendar-surface__activity-header">
-          <h2 id="calendar-activity-title">Activity</h2>
-          <Button onClick={selectToday}>Today</Button>
-        </header>
-
-        <div className="calendar-heatmap__frame">
-          <div
-            aria-hidden="true"
-            className="calendar-heatmap__months"
-            style={{
-              gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))`,
-            }}
-          >
-            {monthMarkers.map((marker, index) => (
-              <span
-                key={`${marker.label}-${marker.column}-${index}`}
-                style={{ gridColumn: marker.column }}
-              >
-                {marker.label}
-              </span>
-            ))}
-          </div>
-
-          <div
-            aria-colcount={weekCount}
-            aria-label="Workout activity, rolling 12 months"
-            aria-rowcount={7}
-            className="calendar-heatmap__grid"
-            role="grid"
-            style={{
-              gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))`,
-            }}
-          >
-            {calendarRows.map((days, rowIndex) => (
-              <div
-                aria-rowindex={rowIndex + 1}
-                className="calendar-heatmap__row"
-                key={rowIndex}
-                role="row"
-              >
-                {days.map(({ day, column }) => {
-                  const formattedDate = formatDate(day.dateKey)
-                  const selected = selectedDateKey === day.dateKey
-
-                  return (
-                    <div
-                      aria-colindex={column}
-                      aria-selected={selected}
-                      className="calendar-heatmap__cell"
-                      key={day.dateKey}
-                      role="gridcell"
-                      style={{ gridColumn: column }}
-                    >
-                      <button
-                        aria-label={activityLabel(day, formattedDate)}
-                        aria-pressed={selected}
-                        className="calendar-heatmap__day"
-                        data-activity-level={day.level}
-                        onClick={() => selectDate(day.dateKey)}
-                        onFocus={() => setFocusedDateKey(day.dateKey)}
-                        onKeyDown={(event) =>
-                          handleDayKeyDown(event, day.dateKey)
-                        }
-                        ref={(node) => {
-                          if (node) {
-                            dayButtonRefs.current.set(day.dateKey, node)
-                          } else {
-                            dayButtonRefs.current.delete(day.dateKey)
-                          }
-                        }}
-                        tabIndex={focusedDateKey === day.dateKey ? 0 : -1}
-                        type="button"
-                      />
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
+        <div className="flex items-center justify-between gap-3 pb-[18px] mobile-down:pb-2.5">
+          <h2 className="text-xl font-semibold tracking-[-0.02em] mobile-down:text-lg">
+            {monthFormatter.format(monthStart)}
+          </h2>
+          <div className="flex items-center gap-[5px]">
+            <Button
+              onClick={() => {
+                selectDate(referenceKey)
+                requestAnimationFrame(() =>
+                  dayRefs.current.get(referenceKey)?.focus(),
+                )
+              }}
+              size="small"
+              variant="quiet"
+            >
+              Today
+            </Button>
+            <IconButton label="Previous month" onClick={() => changeMonth(-1)}>
+              <LucideIcon name="chevron-left" size={17} />
+            </IconButton>
+            <IconButton
+              disabled={displayMonth >= monthKey(dateFromKey(referenceKey))}
+              label="Next month"
+              onClick={() => changeMonth(1)}
+            >
+              <LucideIcon name="chevron-right" size={17} />
+            </IconButton>
           </div>
         </div>
-
-        <label className="calendar-mobile-day-picker">
-          <span>Select date</span>
-          <input
-            aria-label="Select calendar date"
-            max={model.endDateKey}
-            min={model.startDateKey}
-            onChange={(event) => selectDate(event.currentTarget.value)}
-            ref={mobileDateInputRef}
-            type="date"
-            value={selectedDateKey}
-          />
-        </label>
-
-        <ul aria-label="Activity levels" className="calendar-heatmap__legend">
-          {activityLegend.map((item) => (
-            <li key={item.level}>
-              <span
-                aria-hidden="true"
-                className="calendar-heatmap__legend-swatch"
-                data-activity-level={item.level}
+        <div
+          aria-live="polite"
+          className="flex min-h-[52px] items-center justify-between gap-3 border-t border-line py-2 text-[13px] mobile-down:min-h-[46px] mobile-down:py-[7px]"
+        >
+          <span className="min-w-0 flex-1">
+            <strong className="font-semibold mobile-down:block">
+              {shortFormatter.format(dateFromKey(selectedDateKey))}
+            </strong>
+            <span className="ml-2 text-muted mobile-down:ml-0 mobile-down:text-xs">
+              {selectedRows.length
+                ? `${selectedRows.length} saved ${selectedRows.length === 1 ? 'session' : 'sessions'}`
+                : 'No saved sessions'}
+            </span>
+          </span>
+          {selectedRows.length > 0 ? (
+            <Button onClick={showSelectedSessions} size="small" variant="quiet">
+              View {selectedRows.length}{' '}
+              {selectedRows.length === 1 ? 'session' : 'sessions'}
+              <LucideIcon name="arrow-right" size={15} />
+            </Button>
+          ) : null}
+        </div>
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-7 border-b border-line pb-1.5"
+        >
+          {weekdays.map((weekday) => (
+            <span
+              className="text-center text-xs font-semibold leading-[30px] text-muted"
+              key={weekday}
+            >
+              {weekday}
+            </span>
+          ))}
+        </div>
+        <div
+          aria-label={monthFormatter.format(monthStart)}
+          className="grid grid-cols-7"
+          role="grid"
+          data-calendar
+        >
+          {Array.from({ length: 6 }, (_, week) => (
+            <div className="contents" key={week} role="row">
+              {cells
+                .slice(week * 7, (week + 1) * 7)
+                .map(({ date, key, day, inMonth, isFuture }, weekday) => (
+                  <div
+                    aria-colindex={weekday + 1}
+                    aria-selected={selectedDateKey === key}
+                    className="min-w-0"
+                    key={key}
+                    role="gridcell"
+                  >
+                    <button
+                      aria-label={`${formatDate(key)}, ${day?.sessions.length ?? 0} ${(day?.sessions.length ?? 0) === 1 ? 'session' : 'sessions'}, ${formatDuration(day?.totalWorkoutDurationMs ?? 0)} workout, activity level ${day?.level ?? 0} of 4${selectedDateKey === key ? ', selected' : ''}`}
+                      aria-pressed={selectedDateKey === key}
+                      className={`flex h-16 w-full flex-col items-center justify-center gap-[5px] rounded-control border text-sm transition-colors duration-[130ms] mobile-down:h-[58px] compact-down:h-12 compact-down:text-[13px] motion-reduce:transition-none ${selectedDateKey === key ? 'border-text bg-raised font-bold text-text' : 'border-transparent hover:bg-raised'} ${inMonth ? '' : 'font-normal text-muted'} ${isFuture ? 'cursor-not-allowed opacity-50' : ''} focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2`}
+                      data-activity-level={day?.level ?? 0}
+                      disabled={isFuture}
+                      onClick={() => selectDate(key)}
+                      onFocus={() => setFocusedDateKey(key)}
+                      onKeyDown={(event) => handleDayKeyDown(event, key)}
+                      ref={(node) => {
+                        if (node) dayRefs.current.set(key, node)
+                        else dayRefs.current.delete(key)
+                      }}
+                      tabIndex={focusedDateKey === key ? 0 : -1}
+                      type="button"
+                    >
+                      <span>{date.getDate()}</span>
+                      {day?.sessions.length ? (
+                        <span
+                          aria-hidden="true"
+                          className={`size-[5px] rounded-full ${selectedDateKey === key ? 'bg-text' : 'bg-muted'}`}
+                        />
+                      ) : (
+                        <span aria-hidden="true" className="size-[5px]" />
+                      )}
+                    </button>
+                  </div>
+                ))}
+            </div>
+          ))}
+        </div>
+      </section>
+      <section
+        aria-label="Selected day"
+        className="flex h-[574px] min-w-0 flex-col overflow-hidden border-l border-line px-5 py-[25px] tablet-down:h-[220px] tablet-down:border-t tablet-down:border-l-0 mobile-down:px-4 mobile-down:py-5"
+        id="selected-day-results"
+        ref={selectedDayRef}
+        tabIndex={-1}
+      >
+        <span className="text-overline uppercase text-subtle">
+          Selected day
+        </span>
+        <h2 className="mt-2 text-section">
+          {selectedDayFormatter.format(dateFromKey(selectedDateKey))}
+        </h2>
+        <p className="mt-2 mb-[14px] text-[13px] text-muted">
+          {selectedRows.length
+            ? `${selectedRows.length} saved ${selectedRows.length === 1 ? 'session' : 'sessions'}`
+            : 'No saved sessions on this day.'}
+        </p>
+        <ol className="min-h-0 flex-1 list-none overflow-y-auto p-0 overscroll-contain">
+          {selectedRows.map((row) => (
+            <li key={row.id}>
+              <SessionSummaryRow
+                compact
+                formatDateTime={formatDateTime}
+                onOpen={(sessionId) =>
+                  onOpenSession(sessionId, selectedDateKey)
+                }
+                ref={(node) => {
+                  if (node) selectedRowRefs.current.set(row.id, node)
+                  else selectedRowRefs.current.delete(row.id)
+                }}
+                row={row}
               />
-              <span>{item.label}</span>
             </li>
           ))}
-        </ul>
-      </section>
-
-      <section aria-label="Selected day" className="calendar-selected-day">
-        <h2>{formatDate(selectedDay.dateKey)}</h2>
-
-        {selectedRows.length === 0 ? (
-          <p className="calendar-selected-day__empty">
-            No completed sessions on this day.
-          </p>
-        ) : (
-          <ol className="calendar-selected-day__sessions">
-            {selectedRows.map((row) => (
-              <li key={row.id}>
-                <SessionSummaryRow
-                  formatDateTime={formatDateTime}
-                  onOpen={(sessionId) =>
-                    onOpenSession(sessionId, selectedDay.dateKey)
-                  }
-                  ref={(node) => {
-                    if (node) {
-                      sessionButtonRefs.current.set(row.id, node)
-                    } else {
-                      sessionButtonRefs.current.delete(row.id)
-                    }
-                  }}
-                  row={row}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
+        </ol>
       </section>
     </div>
   )

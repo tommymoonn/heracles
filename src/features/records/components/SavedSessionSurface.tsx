@@ -2,16 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { calculateActiveDurationMs } from '../../workout'
 import { formatDuration } from '../../../shared/lib/duration'
-import {
-  BlockingConfirmation,
-  Button,
-  IconButton,
-  LucideIcon,
-  OverflowMenu,
-} from '../../../shared/ui'
+import { BlockingConfirmation, Button, LucideIcon } from '../../../shared/ui'
 import type { SavedSessionDeleter, SavedSessionLoader } from '../recordsData'
-
-import './SavedSessionSurface.css'
 
 type LoadState =
   | Readonly<{ status: 'loading' }>
@@ -22,6 +14,15 @@ type LoadState =
       session: NonNullable<Awaited<ReturnType<SavedSessionLoader>>>
     }>
 
+const fullDate = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
 export type SavedSessionSurfaceProps = Readonly<{
   sessionId: string
   loadSession: SavedSessionLoader
@@ -29,6 +30,7 @@ export type SavedSessionSurfaceProps = Readonly<{
   onBack: () => void
   onDeleted: () => void
   deleteConfirmationRequired?: boolean
+  returnToCalendar?: boolean
 }>
 
 export function SavedSessionSurface({
@@ -38,6 +40,7 @@ export function SavedSessionSurface({
   onBack,
   onDeleted,
   deleteConfirmationRequired = true,
+  returnToCalendar = false,
 }: SavedSessionSurfaceProps) {
   const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' })
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -45,7 +48,7 @@ export function SavedSessionSurface({
   const [deletePending, setDeletePending] = useState(false)
   const [deleteError, setDeleteError] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const actionTriggerRef = useRef<HTMLButtonElement>(null)
+  const deleteButtonRef = useRef<HTMLButtonElement>(null)
   const mountedRef = useRef(true)
 
   useEffect(() => {
@@ -58,20 +61,17 @@ export function SavedSessionSurface({
 
   useEffect(() => {
     let active = true
-
     void loadSession(sessionId).then(
       (session) => {
-        if (active) {
+        if (active)
           setLoadState(
             session ? { status: 'loaded', session } : { status: 'missing' },
           )
-        }
       },
       () => {
         if (active) setLoadState({ status: 'error' })
       },
     )
-
     return () => {
       active = false
     }
@@ -81,7 +81,7 @@ export function SavedSessionSurface({
     if (loadState.status !== 'loaded') return null
     const { session } = loadState
     return {
-      workoutDurationMs: calculateActiveDurationMs(
+      durationMs: calculateActiveDurationMs(
         session.session,
         session.finishedAtMs,
       ),
@@ -104,7 +104,10 @@ export function SavedSessionSurface({
       },
     )
   }
-
+  const requestDelete = () => {
+    if (deleteConfirmationRequired) setConfirmingDelete(true)
+    else performDelete()
+  }
   const deleteErrorMessage = deleteError
     ? 'Unable to delete this saved session. Try again.'
     : null
@@ -113,56 +116,62 @@ export function SavedSessionSurface({
     <>
       <section
         aria-labelledby="saved-session-title"
-        className="saved-session-surface"
+        className="min-w-0"
         data-session-id={sessionId}
       >
-        <header className="saved-session-surface__header">
-          <div className="saved-session-surface__identity">
-            <p className="saved-session-surface__eyebrow">Records</p>
-            <h1 id="saved-session-title" ref={titleRef} tabIndex={-1}>
-              Saved session
-            </h1>
+        <header className="mb-[22px] min-w-0 mobile-down:mb-[13px]">
+          <div className="mb-2 flex min-w-0 items-center justify-between gap-3">
+            <Button
+              aria-label={`Back to ${returnToCalendar ? 'Calendar' : 'Records'}`}
+              className="-ml-[11px]"
+              onClick={onBack}
+              size="small"
+              variant="quiet"
+            >
+              <LucideIcon name="arrow-left" size={16} /> Back to{' '}
+              {returnToCalendar ? 'Calendar' : 'Records'}
+            </Button>
+            {loadState.status === 'loaded' ? (
+              <Button
+                disabled={deletePending}
+                onClick={requestDelete}
+                ref={deleteButtonRef}
+                size="small"
+                variant="danger"
+              >
+                Delete session
+              </Button>
+            ) : null}
           </div>
-          <IconButton
-            className="saved-session-surface__back"
-            label="Back to Records"
-            onClick={onBack}
+          <h1
+            className="text-page mobile-down:text-page-mobile"
+            id="saved-session-title"
+            ref={titleRef}
+            tabIndex={-1}
           >
-            <LucideIcon name="arrow-left" size={18} />
-          </IconButton>
+            Saved session
+          </h1>
           {loadState.status === 'loaded' ? (
-            <OverflowMenu
-              className="saved-session-actions"
-              disabled={deletePending}
-              items={[
-                {
-                  label: 'Delete session',
-                  onSelect: () => {
-                    if (deleteConfirmationRequired) {
-                      setConfirmingDelete(true)
-                    } else {
-                      performDelete()
-                    }
-                  },
-                  variant: 'danger',
-                },
-              ]}
-              menuLabel="Saved session actions"
-              ref={actionTriggerRef}
-              triggerLabel="More session actions"
-            />
+            <p className="mt-[9px] text-[13px] leading-normal text-muted">
+              {fullDate.format(loadState.session.session.startedAtMs)}
+            </p>
           ) : null}
         </header>
-
         {loadState.status === 'loading' ? (
-          <p className="saved-session-surface__status" role="status">
+          <p
+            className="rounded-control border border-line bg-surface px-6 py-12 text-sm text-muted"
+            role="status"
+          >
             Loading saved session.
           </p>
         ) : null}
         {loadState.status === 'error' ? (
-          <div className="saved-session-surface__status">
-            <p role="alert">Unable to load this saved session.</p>
+          <div className="rounded-control border border-line bg-surface px-6 py-12">
+            <p className="text-sm" role="alert">
+              Unable to load this saved session.
+            </p>
             <Button
+              className="mt-4"
               onClick={() => {
                 setLoadState({ status: 'loading' })
                 setLoadAttempt((attempt) => attempt + 1)
@@ -173,45 +182,80 @@ export function SavedSessionSurface({
           </div>
         ) : null}
         {loadState.status === 'missing' ? (
-          <div className="saved-session-surface__status">
-            <p role="alert">This saved session is no longer available.</p>
-          </div>
+          <p
+            className="rounded-control border border-line bg-surface px-6 py-12"
+            role="alert"
+          >
+            This saved session is no longer available.
+          </p>
         ) : null}
-
         {loadState.status === 'loaded' && summary ? (
-          <>
-            <dl className="saved-session-summary">
-              <div>
-                <dt>Workout</dt>
-                <dd>{formatDuration(summary.workoutDurationMs)}</dd>
+          <div>
+            <dl className="flex flex-wrap gap-x-20 gap-y-4 border-t-2 border-text border-b border-line py-[22px] pb-7 mobile-down:gap-x-[34px] compact-down:gap-x-5">
+              <div className="flex flex-col">
+                <dt className="order-2 mt-[5px] text-[13px] text-muted">
+                  Workout duration
+                </dt>
+                <dd className="order-1 text-[36px] leading-[1.12] font-semibold tracking-[-0.04em] tabular-nums compact-down:text-[31px]">
+                  {formatDuration(summary.durationMs)}
+                </dd>
               </div>
-              <div>
-                <dt>Sets</dt>
-                <dd>{summary.setCount}</dd>
+              <div className="flex flex-col">
+                <dt className="order-2 mt-[5px] text-[13px] text-muted">
+                  Completed sets
+                </dt>
+                <dd className="order-1 text-[36px] leading-[1.12] font-semibold tracking-[-0.04em] tabular-nums compact-down:text-[31px]">
+                  {summary.setCount}
+                </dd>
               </div>
             </dl>
-            <ol className="saved-session-sets" aria-label="Saved set timings">
-              {loadState.session.session.sets.map((set) => (
-                <li className="saved-session-set" key={set.id}>
-                  <strong>Set {set.setNumber}</strong>
-                  <dl>
+            <h2 className="mt-8 mb-3 text-section">Set chronology</h2>
+            <div className="overflow-hidden rounded-control border border-line bg-surface">
+              <div
+                aria-hidden="true"
+                className="grid grid-cols-[130px_1fr_1fr] items-center gap-5 border-b border-line bg-raised px-[22px] py-[15px] text-xs font-semibold text-muted tablet-down:grid-cols-[90px_1fr_1fr] mobile-down:hidden"
+              >
+                <span>Set</span>
+                <span>Completed at</span>
+                <span>Rest target</span>
+              </div>
+              <ol aria-label="Saved set timings" className="m-0 list-none p-0">
+                {loadState.session.session.sets.map((set) => (
+                  <li
+                    className="grid min-h-[62px] grid-cols-[130px_1fr_1fr] items-center gap-5 border-b border-line px-[22px] py-[15px] last:border-b-0 tablet-down:grid-cols-[90px_1fr_1fr] mobile-down:grid-cols-[70px_1fr_1fr] mobile-down:gap-2 mobile-down:px-[14px] mobile-down:py-[13px] compact-down:grid-cols-[50px_1fr_1fr]"
+                    key={set.id}
+                  >
+                    <strong className="text-[13px] font-semibold">
+                      Set {set.setNumber}
+                    </strong>
                     <div>
-                      <dt>Completed</dt>
-                      <dd>{formatDuration(set.activeElapsedAtCompletionMs)}</dd>
+                      <span className="mb-[3px] hidden text-[11px] text-muted mobile-down:block">
+                        Completed at
+                      </span>
+                      <span className="block text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
+                        {formatDuration(set.activeElapsedAtCompletionMs)}
+                      </span>
                     </div>
                     <div>
-                      <dt>Rest target</dt>
-                      <dd>{formatDuration(set.restTargetMs)}</dd>
+                      <span className="mb-[3px] hidden text-[11px] text-muted mobile-down:block">
+                        Rest target
+                      </span>
+                      <span className="block text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
+                        {formatDuration(set.restTargetMs)}
+                      </span>
                     </div>
-                  </dl>
-                </li>
-              ))}
-            </ol>
-          </>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <p className="mt-[19px] text-[13px] leading-relaxed text-muted">
+              Times are relative to the start of this workout. Rest targets are
+              planned durations, not measured rest.
+            </p>
+          </div>
         ) : null}
-
         {deleteErrorMessage && !confirmingDelete ? (
-          <p className="saved-session-surface__delete-error" role="alert">
+          <p className="mt-4 text-sm text-danger" role="alert">
             {deleteErrorMessage}
           </p>
         ) : null}
@@ -224,7 +268,7 @@ export function SavedSessionSurface({
           onCancel={() => {
             setDeleteError(false)
             setConfirmingDelete(false)
-            requestAnimationFrame(() => actionTriggerRef.current?.focus())
+            requestAnimationFrame(() => deleteButtonRef.current?.focus())
           }}
           onConfirm={performDelete}
           pending={deletePending}

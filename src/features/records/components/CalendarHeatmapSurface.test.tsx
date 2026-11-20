@@ -62,41 +62,39 @@ function renderCalendar(
 }
 
 describe('CalendarHeatmapSurface', () => {
-  it('maps rolling dates to the correct Sunday-first week cells', () => {
+  it('renders a fixed six-week Monday-first month matching V10 geometry', () => {
     renderCalendar()
-
-    const firstDay = screen.getByRole('button', {
-      name: /2025-09-05.*activity level 0 of 4/i,
-    })
-    const firstCell = firstDay.closest('[role="gridcell"]')
-    const firstSunday = screen.getByRole('button', {
-      name: /2025-09-07.*activity level 0 of 4/i,
-    })
-    const sundayCell = firstSunday.closest('[role="gridcell"]')
-    const lastDay = screen.getByRole('button', {
-      name: /2026-09-04.*activity level 0 of 4/i,
-    })
-    const lastCell = lastDay.closest('[role="gridcell"]')
-
-    expect(firstCell).toHaveAttribute('aria-colindex', '1')
-    expect(firstDay.closest('[role="row"]')).toHaveAttribute(
-      'aria-rowindex',
-      '6',
-    )
-    expect(sundayCell).toHaveAttribute('aria-colindex', '2')
-    expect(firstSunday.closest('[role="row"]')).toHaveAttribute(
-      'aria-rowindex',
+    expect(
+      screen.getByRole('heading', { name: 'September 2026' }),
+    ).toBeInTheDocument()
+    const grid = screen.getByRole('grid', { name: 'September 2026' })
+    expect(within(grid).getAllByRole('row')).toHaveLength(6)
+    expect(within(grid).getAllByRole('gridcell')).toHaveLength(42)
+    const first = within(grid).getByRole('button', { name: /2026-08-31/ })
+    expect(first.closest('[role="gridcell"]')).toHaveAttribute(
+      'aria-colindex',
       '1',
     )
-    expect(lastCell).toHaveAttribute('aria-colindex', '53')
-    expect(lastDay.closest('[role="row"]')).toHaveAttribute(
-      'aria-rowindex',
-      '6',
-    )
-    expect(screen.getAllByRole('row')).toHaveLength(7)
+    expect(
+      within(grid).getByRole('button', { name: /2026-09-04/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('selects a day and exposes only that day completed sessions newest-first', () => {
+  it('moves between months without resizing the grid and prevents navigating into the future', () => {
+    renderCalendar()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+    expect(screen.getByRole('grid', { name: 'August 2026' })).toHaveAttribute(
+      'data-calendar',
+    )
+    expect(within(screen.getByRole('grid')).getAllByRole('row')).toHaveLength(6)
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(
+      screen.getByRole('grid', { name: 'September 2026' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled()
+  })
+
+  it('selects the correct day and opens its newest saved session first', () => {
     const onOpenSession = vi.fn()
     const morning = completedSession({
       id: 'morning',
@@ -108,26 +106,22 @@ describe('CalendarHeatmapSurface', () => {
       startedAtMs: localTimestamp(2026, 8, 3, 18),
       workoutDurationMs: 35 * MINUTE_MS,
     })
-    const otherDay = completedSession({
-      id: 'other-day',
+    const other = completedSession({
+      id: 'other',
       startedAtMs: localTimestamp(2026, 8, 2, 12),
       workoutDurationMs: 20 * MINUTE_MS,
     })
-
-    renderCalendar([morning, otherDay, evening], onOpenSession)
+    renderCalendar([morning, other, evening], onOpenSession)
     fireEvent.click(
       screen.getByRole('button', {
-        name: /2026-09-03.*01:00:00 workout.*activity level 3 of 4/i,
+        name: /2026-09-03.*2 sessions.*01:00:00 workout/i,
       }),
     )
-
     const selectedDay = screen.getByRole('region', { name: 'Selected day' })
     expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
-      '2026-09-03',
+      'Thursday, September 3',
     )
-    const rows = within(selectedDay).getAllByRole('button', {
-      name: /workout/i,
-    })
+    const rows = within(selectedDay).getAllByRole('button', { name: /workout/ })
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveAccessibleName(
       `time-${evening.session.startedAtMs} 35:00 workout · 0 sets`,
@@ -135,183 +129,113 @@ describe('CalendarHeatmapSurface', () => {
     expect(rows[1]).toHaveAccessibleName(
       `time-${morning.session.startedAtMs} 25:00 workout · 0 sets`,
     )
-
-    const newestRow = rows[0]
-    if (newestRow === undefined) {
-      throw new Error('Expected the selected day to render its newest session.')
-    }
-    fireEvent.click(newestRow)
+    const firstRow = rows[0]
+    if (!firstRow) throw new Error('Expected at least one session row')
+    fireEvent.click(firstRow)
     expect(onOpenSession).toHaveBeenCalledWith('evening', '2026-09-03')
-    expect(within(selectedDay).queryByText(/other-day/i)).toBeNull()
   })
 
-  it('restores focus to the originating selected-day session without losing date context', async () => {
-    const onOpenSession = vi.fn()
+  it('restores the selected-day row focus and selected date after returning', async () => {
     const session = completedSession({
       id: 'calendar-focus',
       startedAtMs: localTimestamp(2026, 8, 3, 18),
       workoutDurationMs: 35 * MINUTE_MS,
     })
-
     render(
       <CalendarHeatmapSurface
-        formatDate={(dateKey) => dateKey}
-        formatDateTime={(timestamp) => `time-${timestamp}`}
+        formatDate={(key) => key}
         initialSelectedDateKey="2026-09-03"
-        onOpenSession={onOpenSession}
+        onOpenSession={() => undefined}
         referenceTimestampMs={localTimestamp(2026, 8, 4)}
         restoreFocusSessionId="calendar-focus"
         sessions={[session]}
       />,
     )
-
-    const selectedDay = screen.getByRole('region', { name: 'Selected day' })
-    expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
-      '2026-09-03',
+    const selected = screen.getByRole('region', { name: 'Selected day' })
+    expect(within(selected).getByRole('heading')).toHaveTextContent(
+      'Thursday, September 3',
     )
-    const row = within(selectedDay).getByRole('button', { name: /workout/i })
-    await waitFor(() => expect(row).toHaveFocus())
-
-    fireEvent.click(row)
-    expect(onOpenSession).toHaveBeenCalledWith('calendar-focus', '2026-09-03')
+    await waitFor(() =>
+      expect(
+        within(selected).getByRole('button', { name: /workout/ }),
+      ).toHaveFocus(),
+    )
   })
 
-  it('gives mobile users an explicit large-target date path backed by the same activity day data', () => {
+  it('supports mobile date selection with the same six-week grid as desktop', () => {
     const session = completedSession({
       id: 'mobile-date',
       startedAtMs: localTimestamp(2026, 8, 3),
       workoutDurationMs: 45 * MINUTE_MS,
     })
-    const originalInnerWidth = window.innerWidth
-
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: 390,
-    })
-
-    try {
-      renderCalendar([session])
-
-      const dateSelector = screen.getByLabelText('Select calendar date')
-      expect(dateSelector).toHaveAttribute('min', '2025-09-05')
-      expect(dateSelector).toHaveAttribute('max', '2026-09-04')
-      expect(dateSelector).toHaveValue('2026-09-04')
-
-      fireEvent.change(dateSelector, { target: { value: '2026-09-03' } })
-
-      const selectedDay = screen.getByRole('region', { name: 'Selected day' })
-      expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
-        '2026-09-03',
-      )
-      expect(
-        within(selectedDay).getByRole('button', {
-          name: /45:00 workout · 0 sets/i,
-        }),
-      ).toBeInTheDocument()
-      expect(
-        within(selectedDay).queryByText('Activity level 2 of 4'),
-      ).toBeNull()
-
-      fireEvent.click(screen.getByRole('button', { name: 'Today' }))
-
-      expect(dateSelector).toHaveValue('2026-09-04')
-      expect(dateSelector).toHaveFocus()
-    } finally {
-      Object.defineProperty(window, 'innerWidth', {
-        configurable: true,
-        value: originalInnerWidth,
-      })
-    }
-  })
-
-  it('supports roving arrow-key focus and keyboard day selection', () => {
-    renderCalendar()
-
-    const today = screen.getByRole('button', { name: /2026-09-04/i })
-    const previousDay = screen.getByRole('button', { name: /2026-09-03/i })
-
-    today.focus()
-    expect(today).toHaveFocus()
-    expect(today).toHaveAttribute('aria-pressed', 'true')
-
-    fireEvent.keyDown(today, { key: 'ArrowLeft' })
-    expect(previousDay).toHaveFocus()
-    expect(previousDay).toHaveAttribute('tabindex', '0')
-    expect(today).toHaveAttribute('aria-pressed', 'true')
-
-    fireEvent.keyDown(previousDay, { key: 'Enter' })
-    expect(previousDay).toHaveAttribute('aria-pressed', 'true')
+    renderCalendar([session])
+    expect(screen.queryByLabelText('Select calendar date')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /2026-09-03/ }))
+    const region = screen.getByRole('region', { name: 'Selected day' })
     expect(
-      screen.getByRole('heading', { name: '2026-09-03' }),
+      within(region).getByRole('button', { name: /45:00 workout/ }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'View 1 session' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
+    expect(screen.getByRole('button', { name: /2026-09-04/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
-  it('exposes date, duration, level, fixed-scale text, and selected-day value without relying on cell color alone', () => {
+  it('takes the selected-day action to the actual session list', () => {
+    const session = completedSession({
+      id: 'selected-day-action',
+      startedAtMs: localTimestamp(2026, 8, 3),
+      workoutDurationMs: 30 * MINUTE_MS,
+    })
+    renderCalendar([session])
+    fireEvent.click(screen.getByRole('button', { name: /2026-09-03/ }))
+    const selectedDay = screen.getByRole('region', { name: 'Selected day' })
+    const scrollIntoView = vi.fn()
+    selectedDay.scrollIntoView = scrollIntoView
+
+    fireEvent.click(screen.getByRole('button', { name: 'View 1 session' }))
+    expect(selectedDay).toHaveFocus()
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+  })
+
+  it('supports roving keyboard navigation without activating a date until Enter', async () => {
+    renderCalendar()
+    const today = screen.getByRole('button', { name: /2026-09-04/ })
+    const yesterday = screen.getByRole('button', { name: /2026-09-03/ })
+    today.focus()
+    fireEvent.keyDown(today, { key: 'ArrowLeft' })
+    await waitFor(() => expect(yesterday).toHaveFocus())
+    expect(today).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(yesterday, { key: 'Enter' })
+    expect(yesterday).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('region', { name: 'Selected day' }),
+    ).toHaveTextContent('Thursday, September 3')
+  })
+
+  it('exposes session count and workout duration independently of activity dots', () => {
     const session = completedSession({
       id: 'activity',
       startedAtMs: localTimestamp(2026, 8, 3),
       workoutDurationMs: 45 * MINUTE_MS,
     })
-
     renderCalendar([session])
-
-    expect(
-      screen.getByRole('button', {
-        name: /2026-09-03.*45:00 workout.*activity level 2 of 4/i,
-      }),
-    ).toBeInTheDocument()
-
-    const legend = screen.getByRole('list', { name: 'Activity levels' })
-    expect(within(legend).getByText('No activity')).toBeInTheDocument()
-    expect(within(legend).getByText('Under 40 min')).toBeInTheDocument()
-    expect(within(legend).getByText('40–59 min')).toBeInTheDocument()
-    expect(within(legend).getByText('60–79 min')).toBeInTheDocument()
-    expect(within(legend).getByText('80+ min')).toBeInTheDocument()
-
-    const activityDay = screen.getByRole('button', { name: /2026-09-03/i })
-    fireEvent.click(activityDay)
-    expect(activityDay).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('keeps visible Calendar copy focused on the heatmap, selected date, and sessions', () => {
-    const session = completedSession({
-      id: 'copy-reduction',
-      startedAtMs: localTimestamp(2026, 8, 3),
-      workoutDurationMs: 45 * MINUTE_MS,
+    const button = screen.getByRole('button', {
+      name: /2026-09-03.*1 session.*45:00 workout.*activity level 2 of 4/i,
     })
-
-    renderCalendar([session])
-
-    expect(screen.queryByText(/Rolling 12 months/i)).toBeNull()
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: /2026-09-03.*45:00 workout.*activity level 2 of 4/i,
-      }),
-    )
-
-    const selectedDay = screen.getByRole('region', { name: 'Selected day' })
-    expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
-      '2026-09-03',
-    )
-    expect(within(selectedDay).queryByText('Activity level 2 of 4')).toBeNull()
-    expect(within(selectedDay).queryByText('1 session')).toBeNull()
-    expect(
-      screen.getByRole('button', {
-        name: /2026-09-03.*45:00 workout.*activity level 2 of 4/i,
-      }),
-    ).toBeInTheDocument()
+    expect(button).toHaveAttribute('data-activity-level', '2')
+    expect(button.querySelector('span[aria-hidden="true"]')).not.toBeNull()
   })
 
-  it('keeps a zero-session selected day explicit rather than hiding the detail region', () => {
+  it('keeps zero-session selected days and their message visible', () => {
     renderCalendar()
-
-    const selectedDay = screen.getByRole('region', { name: 'Selected day' })
-    expect(within(selectedDay).getByRole('heading')).toHaveTextContent(
-      '2026-09-04',
-    )
-    expect(
-      within(selectedDay).getByText('No completed sessions on this day.'),
-    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /2026-09-02/ }))
+    const selected = screen.getByRole('region', { name: 'Selected day' })
+    expect(selected).toHaveTextContent('No saved sessions on this day.')
+    expect(within(selected).queryByRole('button')).toBeNull()
   })
 })

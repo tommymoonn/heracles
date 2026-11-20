@@ -66,11 +66,10 @@ export async function importFixture(page: Page, count = 2, sets = 3) {
   await page.getByRole('button', { name: 'Back', exact: true }).click()
 }
 
-export async function selectFixtureDay(page: Page, mobile: boolean) {
-  if (mobile) await page.getByLabel('Select calendar date').fill('2026-01-14')
-  else
-    await page
-      .getByRole('button', { name: /Wednesday, January 14, 2026,/ })
-      .click()
+export async function selectFixtureDay(page: Page) {
+  await page.getByRole('radio', { name: 'Calendar', exact: true }).check()
+  await page
+    .getByRole('button', { name: /Wednesday, January 14, 2026,/ })
+    .click()
   return page.getByRole('region', { name: 'Selected day', exact: true })
 }

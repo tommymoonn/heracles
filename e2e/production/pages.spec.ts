@@ -52,11 +52,9 @@ test('Pages artifact supports navigation, live correction, and saved records', a
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   await expect(page).toHaveURL(/\/heracles\/#\/records$/)
   await expect(
-    page.getByRole('radio', { name: 'Calendar', exact: true }),
+    page.getByRole('radio', { name: 'Recent', exact: true }),
   ).toBeChecked()
-  await expect(
-    page.getByRole('heading', { name: 'Activity', exact: true }),
-  ).toBeVisible()
+  await expect(page.getByText('No completed sessions yet.')).toBeVisible()
   await expectNoHorizontalOverflow(page)
   const indicator = page.getByRole('button', { name: /return to Timer/ })
   if (!isMobile) {
@@ -88,13 +86,10 @@ test('Pages artifact supports navigation, live correction, and saved records', a
     page.getByRole('button', { name: 'Start workout', exact: true }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Records', exact: true }).click()
-  if (isMobile) {
-    await page.getByLabel('Select calendar date').fill('2026-01-15')
-  } else {
-    await page
-      .getByRole('button', { name: /Thursday, January 15, 2026,/ })
-      .click()
-  }
+  await page.getByRole('radio', { name: 'Calendar', exact: true }).check()
+  await page
+    .getByRole('button', { name: /Thursday, January 15, 2026,/ })
+    .click()
   const selectedDay = page.getByRole('region', {
     name: 'Selected day',
     exact: true,
@@ -105,12 +100,12 @@ test('Pages artifact supports navigation, live correction, and saved records', a
     page.getByRole('heading', { name: 'Saved session', exact: true }),
   ).toBeVisible()
   await page
-    .getByRole('button', { name: 'Back to Records', exact: true })
+    .getByRole('button', { name: 'Back to Calendar', exact: true })
     .click()
   await expect(
     page.getByRole('radio', { name: 'Calendar', exact: true }),
   ).toBeChecked()
-  await page.getByRole('radio', { name: 'List', exact: true }).check()
+  await page.getByRole('radio', { name: 'Recent', exact: true }).check()
   const sessions = page.getByRole('list', { name: 'Completed sessions' })
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
   await sessions.getByRole('button').click()
@@ -122,11 +117,11 @@ test('Pages artifact supports navigation, live correction, and saved records', a
     .getByRole('button', { name: 'Back to Records', exact: true })
     .click()
   await expect(
-    page.getByRole('radio', { name: 'List', exact: true }),
+    page.getByRole('radio', { name: 'Recent', exact: true }),
   ).toBeChecked()
   await page.reload()
   await expect(
-    page.getByRole('radio', { name: 'List', exact: true }),
+    page.getByRole('radio', { name: 'Recent', exact: true }),
   ).toBeChecked()
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()

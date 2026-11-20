@@ -48,7 +48,7 @@ test('workout loop saves exactly one completed session and clears the active wor
     page.getByRole('button', { name: 'Start workout', exact: true }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Records', exact: true }).click()
-  await page.getByRole('radio', { name: 'List', exact: true }).check()
+  await page.getByRole('radio', { name: 'Recent', exact: true }).check()
   const sessions = page.getByRole('list', { name: 'Completed sessions' })
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
   await expect(sessions).toContainText('2 sets')
@@ -63,7 +63,7 @@ test('workout loop saves exactly one completed session and clears the active wor
     .getByRole('button', { name: 'Back to Records', exact: true })
     .click()
   await page.reload()
-  await page.getByRole('radio', { name: 'List', exact: true }).check()
+  await page.getByRole('radio', { name: 'Recent', exact: true }).check()
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
   await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await expect(

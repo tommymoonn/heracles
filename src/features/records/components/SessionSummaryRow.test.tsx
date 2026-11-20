@@ -46,7 +46,9 @@ describe('SessionSummaryRow', () => {
       />,
     )
 
-    expect(screen.getByText('01:30 workout · 2 sets')).toBeInTheDocument()
+    expect(screen.getByRole('button')).toHaveAccessibleName(
+      'Sep 4 · 12:00 01:30 workout · 2 sets',
+    )
     ref.current?.focus()
     expect(ref.current).toHaveFocus()
   })

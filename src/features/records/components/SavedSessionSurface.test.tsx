@@ -88,7 +88,7 @@ describe('SavedSessionSurface', () => {
     expect(await screen.findByText('Set 1')).toBeInTheDocument()
     expect(screen.getByText('Set 2')).toBeInTheDocument()
     expect(screen.getByText('00:10')).toBeInTheDocument()
-    expect(screen.getAllByText('Rest target')).toHaveLength(2)
+    expect(screen.getAllByText('Rest target')).toHaveLength(3)
     for (const setRow of screen.getAllByRole('listitem')) {
       const targetLabel = within(setRow).getByText('Rest target')
       const targetField = targetLabel.closest('div')
@@ -114,10 +114,7 @@ describe('SavedSessionSurface', () => {
     )
 
     await screen.findByText('Set 1')
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
 
     const dialog = screen.getByRole('dialog', {
       name: 'Delete saved session?',
@@ -136,7 +133,7 @@ describe('SavedSessionSurface', () => {
     ).toEqual(['Cancel', 'Delete session'])
   })
 
-  it('keeps whole-session Delete behind overflow and Cancel leaves the session untouched', async () => {
+  it('keeps the approved visible Delete action safe behind confirmation and restores focus after Cancel', async () => {
     const deleteSession = vi.fn(async () => undefined)
     render(
       <SavedSessionSurface
@@ -147,35 +144,21 @@ describe('SavedSessionSurface', () => {
         sessionId="session-42"
       />,
     )
-
     await screen.findByText('Set 1')
-    expect(screen.queryByRole('button', { name: 'Delete session' })).toBeNull()
-    const actionTrigger = screen.getByRole('button', {
-      name: 'More session actions',
+    const trigger = screen.getByRole('button', { name: 'Delete session' })
+    fireEvent.click(trigger)
+    const confirmation = screen.getByRole('dialog', {
+      name: 'Delete saved session?',
     })
-    expect(actionTrigger).toHaveAttribute('aria-haspopup', 'menu')
-    expect(actionTrigger).toHaveAttribute('aria-expanded', 'false')
-
-    fireEvent.click(actionTrigger)
-    expect(actionTrigger).toHaveAttribute('aria-expanded', 'true')
     expect(
-      screen.getByRole('menuitem', { name: 'Delete session' }),
+      within(confirmation).getByRole('button', { name: 'Cancel' }),
     ).toHaveFocus()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
-    expect(
-      screen.queryByRole('menu', { name: 'Saved session actions' }),
-    ).toBeNull()
-
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Cancel' }),
+    )
     expect(deleteSession).not.toHaveBeenCalled()
     expect(screen.getByText('Set 1')).toBeInTheDocument()
-    await vi.waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'More session actions' }),
-      ).toHaveFocus(),
-    )
+    await vi.waitFor(() => expect(trigger).toHaveFocus())
   })
 
   it('confirms deletion for only the stable session id and reports completion', async () => {
@@ -192,17 +175,18 @@ describe('SavedSessionSurface', () => {
     )
 
     await screen.findByText('Set 1')
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Delete saved session?' }),
+      ).getByRole('button', { name: 'Delete session' }),
+    )
 
     expect(deleteSession).toHaveBeenCalledWith('target-session')
     await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
   })
 
-  it('can apply a later lower-risk confirmation policy without exposing a primary Delete action', async () => {
+  it('can apply a later lower-risk confirmation policy to the visible Delete action', async () => {
     const deleteSession = vi.fn(async () => undefined)
     const onDeleted = vi.fn()
     render(
@@ -217,10 +201,7 @@ describe('SavedSessionSurface', () => {
     )
 
     await screen.findByText('Set 1')
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
 
     expect(
       screen.queryByRole('heading', { name: 'Delete saved session?' }),
@@ -247,10 +228,7 @@ describe('SavedSessionSurface', () => {
     )
 
     await screen.findByText('Set 1')
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Unable to delete this saved session. Try again.',
@@ -258,10 +236,7 @@ describe('SavedSessionSurface', () => {
     expect(screen.getByText('Set 1')).toBeInTheDocument()
     expect(onDeleted).not.toHaveBeenCalled()
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
 
     await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
     expect(deleteSession).toHaveBeenCalledTimes(2)
@@ -298,11 +273,12 @@ describe('SavedSessionSurface', () => {
     )
 
     await screen.findByText('Set 1')
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Delete saved session?' }),
+      ).getByRole('button', { name: 'Delete session' }),
+    )
 
     expect(deleteSession).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Deleting…' })).toBeDisabled()
@@ -333,11 +309,12 @@ describe('SavedSessionSurface', () => {
     )
 
     await screen.findByText('Set 1')
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Delete saved session?' }),
+      ).getByRole('button', { name: 'Delete session' }),
+    )
 
     unmount()
     await act(async () => {
@@ -365,11 +342,12 @@ describe('SavedSessionSurface', () => {
     )
 
     await screen.findByText('Set 1')
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Delete saved session?' }),
+      ).getByRole('button', { name: 'Delete session' }),
+    )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Unable to delete this saved session. Try again.',
@@ -379,7 +357,11 @@ describe('SavedSessionSurface', () => {
     ).toBeInTheDocument()
     expect(onDeleted).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Delete saved session?' }),
+      ).getByRole('button', { name: 'Delete session' }),
+    )
     await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
   })
 })

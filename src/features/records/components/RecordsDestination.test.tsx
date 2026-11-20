@@ -39,7 +39,7 @@ function completedSession(
 }
 
 describe('RecordsDestination', () => {
-  it('defaults fresh Records to Calendar with Calendar before List', async () => {
+  it('defaults fresh Records to approved Recent view with Calendar second', async () => {
     render(
       <RecordsDestination
         loadSessions={async () => []}
@@ -48,15 +48,15 @@ describe('RecordsDestination', () => {
     )
 
     expect(
-      await screen.findByRole('heading', { name: 'Activity' }),
+      await screen.findByText('No completed sessions yet.'),
     ).toBeInTheDocument()
     const options = screen.getAllByRole('radio')
     expect(options.map((option) => option.getAttribute('value'))).toEqual([
-      'calendar',
       'list',
+      'calendar',
     ])
-    expect(screen.getByLabelText('Calendar')).toBeChecked()
-    expect(screen.getByLabelText('List')).not.toBeChecked()
+    expect(screen.getByLabelText('Recent')).toBeChecked()
+    expect(screen.getByLabelText('Calendar')).not.toBeChecked()
   })
 
   it('keeps List chronological and newest-first when selected', async () => {
@@ -99,6 +99,22 @@ describe('RecordsDestination', () => {
     ).toBeInTheDocument()
   })
 
+  it('routes the approved empty-history action back to Timer', async () => {
+    const onStartWorkout = vi.fn()
+    render(
+      <RecordsDestination
+        loadSessions={async () => []}
+        onOpenSession={() => undefined}
+        onStartWorkout={onStartWorkout}
+      />,
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Start a workout/ }),
+    )
+    expect(onStartWorkout).toHaveBeenCalledOnce()
+  })
+
   it('switches Calendar to List and back without replacing the Records header', async () => {
     render(
       <RecordsDestination
@@ -111,11 +127,9 @@ describe('RecordsDestination', () => {
     const switcher = screen.getByRole('group', {
       name: 'Records representation',
     })
-    expect(
-      screen.getByRole('heading', { name: 'Activity' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Records' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByLabelText('List'))
+    fireEvent.click(screen.getByLabelText('Recent'))
     expect(screen.getByText('No completed sessions yet.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Records' })).toBe(heading)
     expect(screen.getByRole('group', { name: 'Records representation' })).toBe(
@@ -123,9 +137,7 @@ describe('RecordsDestination', () => {
     )
 
     fireEvent.click(screen.getByLabelText('Calendar'))
-    expect(
-      screen.getByRole('heading', { name: 'Activity' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Records' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Records' })).toBe(heading)
     expect(screen.getByRole('group', { name: 'Records representation' })).toBe(
       switcher,
@@ -181,6 +193,7 @@ describe('RecordsDestination', () => {
 
     render(
       <RecordsDestination
+        initialRepresentation="calendar"
         loadSessions={loadSessions}
         onOpenSession={() => undefined}
       />,
@@ -190,10 +203,10 @@ describe('RecordsDestination', () => {
       'Unable to load completed sessions.',
     )
     expect(screen.getByLabelText('Calendar')).toBeChecked()
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Activity' }),
+      await screen.findByText('No completed sessions yet.'),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Calendar')).toBeChecked()
     expect(loadSessions).toHaveBeenCalledTimes(2)

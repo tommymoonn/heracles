@@ -99,7 +99,6 @@ test('primary navigation follows the route and restores keyboard focus after Set
 
 test('primary surfaces have no automated WCAG A or AA violations in either theme', async ({
   page,
-  isMobile,
 }, testInfo) => {
   test.setTimeout(120_000)
   // Axe schedules browser tasks. This non-timing audit must allow them to run.
@@ -126,17 +125,16 @@ test('primary surfaces have no automated WCAG A or AA violations in either theme
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await audit('timer')
     await page.getByRole('button', { name: 'Records', exact: true }).click()
-    const day = await selectFixtureDay(page, isMobile)
+    const day = await selectFixtureDay(page)
     await audit('calendar')
     await day.getByRole('button').first().click()
     await audit('saved-session')
-    await page.getByRole('button', { name: 'More session actions' }).click()
-    await page.getByRole('menuitem', { name: 'Delete session' }).click()
+    await page.getByRole('button', { name: 'Delete session' }).click()
     await audit('confirmation')
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     await page.clock.runFor(20)
-    await page.getByRole('button', { name: 'Back to Records' }).click()
-    await page.getByRole('radio', { name: 'List', exact: true }).check()
+    await page.getByRole('button', { name: 'Back to Calendar' }).click()
+    await page.getByRole('radio', { name: 'Recent', exact: true }).check()
     await audit('list')
     await page.getByRole('button', { name: 'Timer', exact: true }).click()
   }
@@ -144,24 +142,23 @@ test('primary surfaces have no automated WCAG A or AA violations in either theme
 
 test('heatmap exposes activity without color and supports keyboard date selection', async ({
   page,
-  isMobile,
 }) => {
   await importFixture(page)
   await page.getByRole('button', { name: 'Records', exact: true }).click()
-  const day = await selectFixtureDay(page, isMobile)
+  const day = await selectFixtureDay(page)
   const selected = page.getByRole('button', {
-    name: /Wednesday, January 14, 2026, 01:20 workout, activity level 1 of 4/,
+    name: /Wednesday, January 14, 2026, 2 sessions, 01:20 workout, activity level 1 of 4/,
   })
   await expect(selected).toHaveAttribute('aria-pressed', 'true')
   await selected.focus()
   await page.keyboard.press('ArrowLeft')
   const previous = page.getByRole('button', {
-    name: /Tuesday, January 13, 2026, 00:00 workout, activity level 0 of 4/,
+    name: /Tuesday, January 13, 2026, 0 sessions, 00:00 workout, activity level 0 of 4/,
   })
   await expect(previous).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(previous).toHaveAttribute('aria-pressed', 'true')
-  await expect(day).toContainText('No completed sessions on this day.')
+  await expect(day).toContainText('No saved sessions on this day.')
   expect(
     await previous.evaluate((node) => getComputedStyle(node).outlineStyle),
   ).not.toBe('none')

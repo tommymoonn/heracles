@@ -8,6 +8,8 @@ export type LucideIconName =
   | 'ellipsis'
   | 'arrow-left'
   | 'arrow-right'
+  | 'chevron-left'
+  | 'chevron-right'
   | 'x'
   | 'undo-2'
   | 'check'
@@ -46,6 +48,8 @@ export function LucideIcon({ name, size = 20, ...props }: LucideIconProps) {
           <path d="m12 5 7 7-7 7" />
         </>
       ) : null}
+      {name === 'chevron-left' ? <path d="m15 18-6-6 6-6" /> : null}
+      {name === 'chevron-right' ? <path d="m9 18 6-6-6-6" /> : null}
       {name === 'check' ? <path d="m4 12 5 5L20 6" /> : null}
       {name === 'minus' ? <path d="M5 12h14" /> : null}
       {name === 'plus' ? (

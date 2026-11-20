@@ -108,7 +108,7 @@ describe('App', () => {
       'aria-current',
       'page',
     )
-    expect(screen.getByLabelText('Calendar')).toBeChecked()
+    expect(screen.getByLabelText('Recent')).toBeChecked()
     recordsView.unmount()
 
     window.history.replaceState(null, '', '#/settings')
@@ -252,7 +252,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Complete set' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.click(screen.getByLabelText('List'))
+    fireEvent.click(screen.getByLabelText('Recent'))
 
     expect(
       await screen.findByText('No completed sessions yet.'),
@@ -274,7 +274,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.click(screen.getByLabelText('List'))
+    fireEvent.click(screen.getByLabelText('Recent'))
     const originRow = await screen.findByRole('button', { name: /workout/ })
     originRow.focus()
     fireEvent.click(originRow)
@@ -307,7 +307,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.click(screen.getByLabelText('List'))
+    fireEvent.click(screen.getByLabelText('Recent'))
     const rows = await screen.findAllByRole('button', { name: /workout/ })
     expect(rows).toHaveLength(2)
 
@@ -344,7 +344,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.click(screen.getByLabelText('List'))
+    fireEvent.click(screen.getByLabelText('Recent'))
     fireEvent.click(await screen.findByRole('button', { name: /workout/ }))
 
     expect(screen.getByRole('heading', { name: 'Saved session' })).toHaveFocus()
@@ -377,18 +377,19 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.click(screen.getByLabelText('List'))
+    fireEvent.click(screen.getByLabelText('Recent'))
     const rows = await screen.findAllByRole('button', { name: /workout/ })
     const targetRow = rows[1]
     if (!targetRow) throw new Error('Expected target Records row to render.')
     fireEvent.click(targetRow)
-    await screen.findByText('Sets')
+    await screen.findByText('Set chronology')
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More session actions' }),
-    )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Delete saved session?' }),
+      ).getByRole('button', { name: 'Delete session' }),
+    )
 
     await screen.findByRole('heading', { name: 'Records' })
     const remainingRows = await screen.findAllByRole('button', {
@@ -418,7 +419,8 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    expect(await screen.findByLabelText('Calendar')).toBeChecked()
+    fireEvent.click(await screen.findByLabelText('Calendar'))
+    expect(screen.getByLabelText('Calendar')).toBeChecked()
 
     fireEvent.click(
       screen.getByRole('button', { name: /activity level 1 of 4/i }),
@@ -431,7 +433,7 @@ describe('App', () => {
     fireEvent.click(originRow)
 
     expect(screen.getByRole('heading', { name: 'Saved session' })).toHaveFocus()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Records' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Calendar' }))
 
     expect(await screen.findByLabelText('Calendar')).toBeChecked()
     const restoredDay = screen.getByRole('region', { name: 'Selected day' })
@@ -460,20 +462,19 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.change(await screen.findByLabelText('Select calendar date'), {
-      target: { value: '2026-09-03' },
-    })
-    expect(screen.getByLabelText('Select calendar date')).toHaveValue(
-      '2026-09-03',
-    )
+    fireEvent.click(await screen.findByLabelText('Calendar'))
+    fireEvent.click(screen.getByRole('button', { name: /September 3, 2026/ }))
+    expect(
+      screen.getByRole('button', { name: /September 3, 2026/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 
     expect(await screen.findByLabelText('Calendar')).toBeChecked()
-    expect(screen.getByLabelText('Select calendar date')).toHaveValue(
-      '2026-09-03',
-    )
+    expect(
+      screen.getByRole('button', { name: /September 3, 2026/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('preserves the List representation through secondary Settings', async () => {
@@ -488,13 +489,13 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.click(await screen.findByLabelText('List'))
-    expect(screen.getByLabelText('List')).toBeChecked()
+    fireEvent.click(await screen.findByLabelText('Recent'))
+    expect(screen.getByLabelText('Recent')).toBeChecked()
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 
-    expect(await screen.findByLabelText('List')).toBeChecked()
+    expect(await screen.findByLabelText('Recent')).toBeChecked()
   })
 
   it('restores the same Saved Session and its Records origin through secondary Settings', async () => {
@@ -511,7 +512,7 @@ describe('App', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.click(await screen.findByLabelText('List'))
+    fireEvent.click(await screen.findByLabelText('Recent'))
     fireEvent.click(await screen.findByRole('button', { name: /workout/i }))
     expect(screen.getByRole('heading', { name: 'Saved session' })).toBeVisible()
 
@@ -522,7 +523,7 @@ describe('App', () => {
       await screen.findByRole('heading', { name: 'Saved session' }),
     ).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Back to Records' }))
-    expect(await screen.findByLabelText('List')).toBeChecked()
+    expect(await screen.findByLabelText('Recent')).toBeChecked()
   })
 })
 
@@ -786,12 +787,11 @@ describe('App Confirmation and Data Settings', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.click(screen.getByLabelText('List'))
+    fireEvent.click(screen.getByLabelText('Recent'))
     fireEvent.click(await screen.findByRole('button', { name: /workout/ }))
     fireEvent.click(
-      await screen.findByRole('button', { name: 'More session actions' }),
+      await screen.findByRole('button', { name: 'Delete session' }),
     )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
 
     expect(
       screen.queryByRole('heading', { name: 'Delete saved session?' }),
@@ -951,12 +951,11 @@ describe('App Confirmation and Data Settings', () => {
 
     await screen.findByRole('button', { name: 'Start workout' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
-    fireEvent.click(screen.getByLabelText('List'))
+    fireEvent.click(screen.getByLabelText('Recent'))
     fireEvent.click(await screen.findByRole('button', { name: /workout/ }))
     fireEvent.click(
-      await screen.findByRole('button', { name: 'More session actions' }),
+      await screen.findByRole('button', { name: 'Delete session' }),
     )
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete session' }))
     await waitFor(() => expect(savedSessionDeleter).toHaveBeenCalledTimes(1))
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))

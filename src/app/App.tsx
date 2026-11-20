@@ -517,6 +517,9 @@ export function App({
           returnToRecords(savedSession.recordsOrigin, savedSession.sessionId)
         }
         sessionId={savedSession.sessionId}
+        returnToCalendar={
+          savedSession.recordsOrigin.representation === 'calendar'
+        }
       />
     )
   } else if (recordsVisible) {
@@ -536,6 +539,7 @@ export function App({
             }
           : {})}
         loadSessions={recordsLoader}
+        onStartWorkout={() => navigate('/timer')}
         onOpenSession={(sessionId, recordsOrigin) =>
           navigate('/records', {
             state: {
