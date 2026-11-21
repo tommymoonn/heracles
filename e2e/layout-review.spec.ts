@@ -7,7 +7,7 @@ import {
 } from './fixtures'
 import { importFixture, selectFixtureDay } from './support/backupFixture'
 
-test('full application surfaces retain shell geometry and document scrolling owns long content', async ({
+test('full application surfaces retain shell geometry and scroll in their intended containers', async ({
   page,
   isMobile,
 }, testInfo) => {
@@ -26,6 +26,7 @@ test('full application surfaces retain shell geometry and document scrolling own
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
       await page.getByRole('radio', { name: theme, exact: true }).check()
       await page.getByRole('button', { name: 'Back', exact: true }).click()
+      await page.evaluate(() => document.fonts.ready)
       const main = page.getByRole('main')
       const header = page.getByRole('banner')
       const navigation = page.getByRole('navigation', {
@@ -59,10 +60,7 @@ test('full application surfaces retain shell geometry and document scrolling own
         )
       }
       async function mainScrolls(surface: string) {
-        const nav = page.getByRole('navigation', {
-          name: 'Primary navigation',
-        })
-        const navBefore = await nav.boundingBox()
+        const navBefore = await navigation.boundingBox()
         const headerBefore = await header.boundingBox()
         await page.evaluate(() =>
           window.scrollTo(0, document.documentElement.scrollHeight),
@@ -72,8 +70,8 @@ test('full application surfaces retain shell geometry and document scrolling own
           `${surface} document scroll`,
         ).toBeGreaterThan(0)
         if (isMobile) {
-          expect(await nav.boundingBox()).toEqual(navBefore)
-          await expect(nav).toBeInViewport()
+          expect(await navigation.boundingBox()).toEqual(navBefore)
+          await expect(navigation).toBeInViewport()
         } else {
           expect(await header.boundingBox()).not.toEqual(headerBefore)
         }
@@ -82,23 +80,24 @@ test('full application surfaces retain shell geometry and document scrolling own
             () => document.documentElement.scrollHeight > innerHeight,
           ),
         ).toBe(true)
-        const nested = await main.evaluate((node) =>
-          Array.from(node.querySelectorAll('*'))
-            .filter((element) => {
-              const style = getComputedStyle(element)
-              return (
-                /^(auto|scroll)$/.test(style.overflowY) &&
-                element.scrollHeight > element.clientHeight
-              )
-            })
-            .map((element) => element.tagName),
-        )
-        expect(
-          nested,
-          `${surface} has no nested vertical scroll owner`,
-        ).toEqual([])
         await capture(`${surface}-scrolled`, false)
         await page.evaluate(() => window.scrollTo(0, 0))
+      }
+      async function expectScrollOwners(surface: string, owners: string[]) {
+        const nested = await main.evaluate((node) =>
+          Array.from(node.querySelectorAll('*'))
+            .filter(
+              (element) =>
+                /^(auto|scroll)$/.test(getComputedStyle(element).overflowY) &&
+                element.scrollHeight > element.clientHeight,
+            )
+            .map((element) =>
+              element.parentElement?.getAttribute('aria-label'),
+            ),
+        )
+        expect(nested, `${surface} nested vertical scroll owners`).toEqual(
+          owners,
+        )
       }
       await capture('idle')
       await startWorkout(page)
@@ -139,7 +138,20 @@ test('full application surfaces retain shell geometry and document scrolling own
       await page.getByRole('button', { name: 'Records', exact: true }).click()
       const day = await selectFixtureDay(page)
       await capture('calendar')
-      await mainScrolls('calendar')
+      const daySessions = day.getByRole('list')
+      await expect(daySessions.getByRole('listitem')).toHaveCount(28)
+      await expectScrollOwners('calendar', ['Selected day'])
+      if (isMobile || viewport.height <= 700) await mainScrolls('calendar')
+      const scrollY = await page.evaluate(() => window.scrollY)
+      const dayScroll = await daySessions.evaluate((list) => {
+        const before = list.scrollTop
+        list.scrollTop = list.scrollHeight
+        const after = list.scrollTop
+        list.scrollTop = before
+        return after - before
+      })
+      expect(dayScroll).toBeGreaterThan(0)
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollY)
       await day.getByRole('button').first().click()
       await expect(
         page
@@ -147,15 +159,20 @@ test('full application surfaces retain shell geometry and document scrolling own
           .getByRole('listitem'),
       ).toHaveCount(30)
       await capture('saved-session')
+      await expectScrollOwners('saved-session', [])
       await mainScrolls('saved-session')
       await page.getByRole('button', { name: 'Back to Calendar' }).click()
       await page.getByRole('radio', { name: 'Recent', exact: true }).check()
       await capture('list')
+      await expectScrollOwners('list', [])
       await mainScrolls('list')
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
       await capture('settings')
       // Settings is naturally longer than these constrained content viewports.
-      if (viewport.height <= 844) await mainScrolls('settings')
+      if (viewport.height <= 844) {
+        await expectScrollOwners('settings', [])
+        await mainScrolls('settings')
+      }
       await page.getByRole('button', { name: 'Back', exact: true }).click()
       await page.getByRole('button', { name: 'Timer', exact: true }).click()
     }

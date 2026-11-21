@@ -35,9 +35,11 @@ test('backup download and import distinguish duplicates, conflicts and new sessi
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   await page.getByRole('radio', { name: 'Recent', exact: true }).check()
-  const list = page.getByRole('list', { name: 'Completed sessions' })
+  const list = page.getByRole('region', { name: 'Completed sessions' })
   await expect(list.getByRole('listitem')).toHaveCount(2)
-  await expect(list.getByRole('button').last()).toContainText('00:40 workout')
+  await expect(list.getByRole('button').last()).toHaveAccessibleName(
+    /00:40 workout/,
+  )
 })
 
 test('a short workout exports v2 and edited v1 import cannot mutate sessions', async ({
@@ -82,7 +84,7 @@ test('a short workout exports v2 and edited v1 import cannot mutate sessions', a
   await page.getByRole('radio', { name: 'Recent', exact: true }).check()
   await expect(
     page
-      .getByRole('list', { name: 'Completed sessions' })
+      .getByRole('region', { name: 'Completed sessions' })
       .getByRole('listitem'),
   ).toHaveCount(1)
 })
@@ -135,7 +137,7 @@ test('destructive restore always confirms, Cancel is safe and accepted backup re
   await page.getByRole('radio', { name: 'Recent', exact: true }).check()
   await expect(
     page
-      .getByRole('list', { name: 'Completed sessions' })
+      .getByRole('region', { name: 'Completed sessions' })
       .getByRole('listitem'),
   ).toHaveCount(2)
 })

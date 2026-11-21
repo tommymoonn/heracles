@@ -106,7 +106,7 @@ test('Pages artifact supports navigation, live correction, and saved records', a
     page.getByRole('radio', { name: 'Calendar', exact: true }),
   ).toBeChecked()
   await page.getByRole('radio', { name: 'Recent', exact: true }).check()
-  const sessions = page.getByRole('list', { name: 'Completed sessions' })
+  const sessions = page.getByRole('region', { name: 'Completed sessions' })
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
   await sessions.getByRole('button').click()
   await expect(

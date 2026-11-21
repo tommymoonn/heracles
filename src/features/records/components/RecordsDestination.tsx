@@ -153,7 +153,7 @@ export function RecordsDestination({
             <p className="px-[22px] pt-[18px] pb-2 text-[13px] text-muted">
               Loading local records…
             </p>
-            <div className="border-b border-line bg-raised px-[22px] py-[15px] text-overline uppercase text-subtle">
+            <div className="border-b border-line bg-raised px-[22px] py-[15px] text-overline uppercase text-muted">
               Sessions
             </div>
             {Array.from({ length: 5 }, (_, index) => (
@@ -241,7 +241,10 @@ export function RecordsDestination({
         {loadState.status === 'loaded' &&
         rows.length > 0 &&
         representation === 'list' ? (
-          <div className="overflow-hidden rounded-control border border-line bg-surface">
+          <section
+            aria-label="Completed sessions"
+            className="overflow-hidden rounded-control border border-line bg-surface"
+          >
             <div
               aria-hidden="true"
               className="grid grid-cols-[minmax(0,1fr)_140px_100px_22px] gap-[14px] border-b border-line px-[22px] py-[13px] text-xs font-semibold text-muted mobile-down:hidden"
@@ -251,36 +254,36 @@ export function RecordsDestination({
               <span>Sets</span>
               <span />
             </div>
-            <ol aria-label="Completed sessions" className="m-0 list-none p-0">
-              {groups.flatMap(([month, monthRows], groupIndex) => [
-                <li key={`month-${month}`} role="presentation">
-                  <h2
-                    className={`border-t border-line bg-raised px-[22px] py-[15px] text-overline uppercase text-subtle mobile-down:px-[14px] mobile-down:py-[13px] ${groupIndex === 0 ? 'border-t-0' : ''}`}
-                  >
-                    {month}
-                  </h2>
-                </li>,
-                ...monthRows.map((row) => (
-                  <li
-                    className="m-0 list-none p-0 last:[&>button]:border-b-0"
-                    key={row.id}
-                  >
-                    <SessionSummaryRow
-                      formatDateTime={formatDateTime}
-                      onOpen={(sessionId) =>
-                        onOpenSession(sessionId, { representation: 'list' })
-                      }
-                      ref={(node) => {
-                        if (node) rowRefs.current.set(row.id, node)
-                        else rowRefs.current.delete(row.id)
-                      }}
-                      row={row}
-                    />
-                  </li>
-                )),
-              ])}
-            </ol>
-          </div>
+            {groups.map(([month, monthRows], groupIndex) => (
+              <div
+                className="last:[&_li:last-child>button]:border-b-0"
+                key={month}
+              >
+                <h2
+                  className={`border-t border-line bg-raised px-[22px] py-[15px] text-overline uppercase text-muted mobile-down:px-[14px] mobile-down:py-[13px] ${groupIndex === 0 ? 'border-t-0' : ''}`}
+                >
+                  {month}
+                </h2>
+                <ol aria-label={month} className="m-0 list-none p-0">
+                  {monthRows.map((row) => (
+                    <li key={row.id}>
+                      <SessionSummaryRow
+                        formatDateTime={formatDateTime}
+                        onOpen={(sessionId) =>
+                          onOpenSession(sessionId, { representation: 'list' })
+                        }
+                        ref={(node) => {
+                          if (node) rowRefs.current.set(row.id, node)
+                          else rowRefs.current.delete(row.id)
+                        }}
+                        row={row}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </section>
         ) : null}
       </section>
     </section>

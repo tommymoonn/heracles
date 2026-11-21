@@ -152,6 +152,8 @@ test('heatmap exposes activity without color and supports keyboard date selectio
   await expect(selected).toHaveAttribute('aria-pressed', 'true')
   await selected.focus()
   await page.keyboard.press('ArrowLeft')
+  // The calendar transfers focus on the next animation frame.
+  await page.clock.runFor(20)
   const previous = page.getByRole('button', {
     name: /Tuesday, January 13, 2026, 0 sessions, 00:00 workout, activity level 0 of 4/,
   })

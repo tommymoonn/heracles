@@ -35,7 +35,7 @@ test('Recent and Calendar retain origin, selected day, focus, and real session i
   await expect(day).toContainText('Wednesday, January 14')
   await expect(row).toBeFocused()
   await page.getByRole('radio', { name: 'Recent', exact: true }).check()
-  const list = page.getByRole('list', { name: 'Completed sessions' })
+  const list = page.getByRole('region', { name: 'Completed sessions' })
   const listRow = list.getByRole('button').first()
   expect(accessibleName).not.toBeNull()
   await expect(listRow).toHaveAttribute('aria-label', accessibleName ?? '')
@@ -64,7 +64,7 @@ test('saved-session deletion is keyboard safe and durable under Strict Mode', as
 }) => {
   await importFixture(page, 1)
   await page.getByRole('button', { name: 'Records', exact: true }).click()
-  const list = page.getByRole('list', { name: 'Completed sessions' })
+  const list = page.getByRole('region', { name: 'Completed sessions' })
   await list.getByRole('button').click()
   const deleteAction = page.getByRole('button', {
     name: 'Delete session',
