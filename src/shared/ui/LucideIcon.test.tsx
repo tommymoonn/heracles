@@ -11,6 +11,8 @@ const names: readonly LucideIconName[] = [
   'arrow-left',
   'x',
   'undo-2',
+  'download',
+  'upload',
 ]
 
 describe('LucideIcon', () => {

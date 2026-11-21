@@ -1,10 +1,11 @@
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode, Ref } from 'react'
 
 export interface FieldProps {
   id: string
   label: ReactNode
   description?: ReactNode
   error?: ReactNode
+  inputRef?: Ref<HTMLInputElement>
   inputProps?: Omit<
     InputHTMLAttributes<HTMLInputElement>,
     'id' | 'aria-describedby' | 'aria-invalid'
@@ -16,6 +17,7 @@ export function Field({
   label,
   description,
   error,
+  inputRef,
   inputProps,
 }: FieldProps) {
   const descriptionId = description ? `${id}-description` : undefined
@@ -28,7 +30,7 @@ export function Field({
   return (
     <div className="ui-field grid min-w-0 gap-[7px]" data-ui="field">
       <label
-        className="block text-[13px] font-semibold leading-[1.4] text-muted"
+        className="block text-compact font-semibold leading-[1.4] text-muted"
         htmlFor={id}
       >
         {label}
@@ -43,6 +45,7 @@ export function Field({
       ) : null}
       <input
         {...nativeInputProps}
+        ref={inputRef}
         aria-describedby={describedBy}
         aria-invalid={error ? true : undefined}
         className={[

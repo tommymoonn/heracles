@@ -40,15 +40,18 @@ test('theme preferences persist, System tracks device changes, and Repeat depend
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  const sound = page.getByRole('switch', { name: 'Rest sound', exact: true })
+  const sound = page.getByRole('switch', {
+    name: 'Rest-end alert',
+    exact: true,
+  })
   const repeat = page.getByRole('switch', {
-    name: 'Repeat rest alert',
+    name: 'Repeat alert',
     exact: true,
   })
   await sound.focus()
   await page.keyboard.press('Space')
   await expect(repeat).toBeDisabled()
-  await expect(repeat).toHaveAccessibleDescription(/Turn on Rest sound/i)
+  await expect(repeat).toHaveAccessibleDescription(/Turn on Rest-end alert/i)
   await page.keyboard.press('Space')
   await page.keyboard.press('Tab')
   await expect(repeat).toBeFocused()
@@ -90,10 +93,10 @@ test('primary navigation follows the route and restores keyboard focus after Set
   await settings.click()
   await expect(settings).toHaveAttribute('aria-current', 'page')
   await expect(page).toHaveURL(/#\/settings$/)
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await records.click()
 
   await expect(records).toHaveAttribute('aria-current', 'page')
-  await expect(settings).toBeFocused()
+  await expect(records).toBeFocused()
   await expect(page).toHaveURL(/#\/records$/)
 })
 
@@ -119,10 +122,10 @@ test('primary surfaces have no automated WCAG A or AA violations in either theme
     }
     await audit('settings')
     await page
-      .getByRole('button', { name: 'Restore backup', exact: true })
+      .getByRole('button', { name: 'Restore', exact: true })
       .scrollIntoViewIfNeeded()
     await audit('settings-data')
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await page.getByRole('button', { name: 'Timer', exact: true }).click()
     await audit('timer')
     await page.getByRole('button', { name: 'Records', exact: true }).click()
     const day = await selectFixtureDay(page)

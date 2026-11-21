@@ -124,7 +124,7 @@ describe('App', () => {
       'aria-current',
       'page',
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Timer' }))
     expect(
       await screen.findByRole('button', { name: 'Start workout' }),
     ).toBeInTheDocument()
@@ -469,7 +469,7 @@ describe('App', () => {
     ).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
 
     expect(await screen.findByLabelText('Calendar')).toBeChecked()
     expect(
@@ -493,12 +493,12 @@ describe('App', () => {
     expect(screen.getByLabelText('Recent')).toBeChecked()
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
 
     expect(await screen.findByLabelText('Recent')).toBeChecked()
   })
 
-  it('restores the same Saved Session and its Records origin through secondary Settings', async () => {
+  it('returns from secondary Settings to the originating saved-session row', async () => {
     const runtime = runtimeWithState()
     const session = completedSession('settings-saved-session')
 
@@ -517,18 +517,18 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Saved session' })).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
 
-    expect(
-      await screen.findByRole('heading', { name: 'Saved session' }),
-    ).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Records' }))
     expect(await screen.findByLabelText('Recent')).toBeChecked()
+    const originRow = await screen.findByRole('button', { name: /workout/i })
+    await waitFor(() => expect(originRow).toHaveFocus())
+    fireEvent.click(originRow)
+    expect(screen.getByRole('heading', { name: 'Saved session' })).toBeVisible()
   })
 })
 
 describe('App theme Settings', () => {
-  it('opens Settings as secondary access without disposing the Timer runtime and restores focus on Back', async () => {
+  it('opens Settings as secondary access without disposing the Timer runtime and returns through primary navigation', async () => {
     const runtime = runtimeWithState()
     const dispose = vi.spyOn(runtime, 'dispose')
     let preference: 'system' | 'light' | 'dark' = 'system'
@@ -580,12 +580,14 @@ describe('App theme Settings', () => {
     expect(timerSurface.closest('.hidden')).not.toBeNull()
     expect(dispose).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    const timerNavigation = screen.getByRole('button', { name: 'Timer' })
+    timerNavigation.focus()
+    fireEvent.click(timerNavigation)
 
     expect(
       await screen.findByRole('button', { name: 'Start workout' }),
     ).toBeInTheDocument()
-    expect(settingsButton).toHaveFocus()
+    expect(timerNavigation).toHaveFocus()
     expect(dispose).not.toHaveBeenCalled()
   })
 })
@@ -648,10 +650,14 @@ describe('App Timer and Sound Settings', () => {
       ).getByText('00:30'),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    const duration = screen.getByLabelText('Default rest duration')
-    fireEvent.change(duration, { target: { value: '45' } })
-    fireEvent.blur(duration)
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.change(screen.getByLabelText('Minutes'), {
+      target: { value: '0' },
+    })
+    fireEvent.change(screen.getByLabelText('Seconds'), {
+      target: { value: '45' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Timer' }))
 
     expect(
       within(
@@ -688,7 +694,7 @@ describe('App Timer and Sound Settings', () => {
     await screen.findByRole('button', { name: 'Start workout' })
     updateRestAlertSettings.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByLabelText('Rest sound'))
+    fireEvent.click(screen.getByRole('switch', { name: 'Rest-end alert' }))
 
     await waitFor(() =>
       expect(updateRestAlertSettings).toHaveBeenLastCalledWith({
@@ -747,9 +753,9 @@ describe('App Confirmation and Data Settings', () => {
     await screen.findByRole('button', { name: 'Complete set' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(
-      screen.getByLabelText('Confirm lower-risk destructive actions'),
+      screen.getByRole('switch', { name: 'Confirm destructive actions' }),
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Timer' }))
 
     expect(runtimeFactory).toHaveBeenCalledTimes(1)
     expect(dispose).not.toHaveBeenCalled()
@@ -844,7 +850,7 @@ describe('App Confirmation and Data Settings', () => {
     await screen.findByRole('button', { name: 'Complete set' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Backup' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }))
     await waitFor(() => expect(backup).toHaveBeenCalledTimes(1))
     expect(runtimeFactory).toHaveBeenCalledTimes(1)
     expect(runtime.getState()).toBe(active)
@@ -854,7 +860,7 @@ describe('App Confirmation and Data Settings', () => {
     expect(runtimeFactory).toHaveBeenCalledTimes(1)
     expect(runtime.getState()).toBe(active)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
     expect(dispose).toHaveBeenCalledTimes(1)
     expect(reloadApplication).toHaveBeenCalledTimes(1)
@@ -900,9 +906,9 @@ describe('App Confirmation and Data Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import' }))
     await waitFor(() => expect(importBackup).toHaveBeenCalledTimes(1))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Timer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
 
     await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
     expect(replacementStarted).toBe(false)
@@ -959,7 +965,7 @@ describe('App Confirmation and Data Settings', () => {
     await waitFor(() => expect(savedSessionDeleter).toHaveBeenCalledTimes(1))
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
 
     await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
     expect(replacementStarted).toBe(false)
@@ -972,7 +978,7 @@ describe('App Confirmation and Data Settings', () => {
     expect([...installedSessionIds]).toEqual(['restored-session'])
   })
 
-  it('keeps Restore replacement behind runtime quiescence and locks Back and primary navigation until reload', async () => {
+  it('keeps Restore replacement behind runtime quiescence and locks Settings controls and primary navigation until reload', async () => {
     const active = transitionWorkout(initialWorkoutState, {
       type: 'workoutStarted',
       atMs: 1_000,
@@ -1006,12 +1012,12 @@ describe('App Confirmation and Data Settings', () => {
 
     await screen.findByRole('button', { name: 'Complete set' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
 
     await waitFor(() => expect(dispose).toHaveBeenCalledTimes(1))
     expect(replacementStarted).toBe(false)
     expect(reloadApplication).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByLabelText('Minutes')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Timer' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Records' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Settings' })).toBeDisabled()
@@ -1046,14 +1052,14 @@ describe('App Confirmation and Data Settings', () => {
 
     await screen.findByRole('button', { name: 'Complete set' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
 
     expect(dispose).not.toHaveBeenCalled()
     expect(reloadApplication).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Restore' })).toBeEnabled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Timer' }))
     expect(
       screen.getByRole('button', { name: 'Complete set' }),
     ).toBeInTheDocument()
@@ -1087,11 +1093,11 @@ describe('App Confirmation and Data Settings', () => {
 
     await screen.findByRole('button', { name: 'Complete set' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
 
     await waitFor(() => expect(reloadApplication).toHaveBeenCalledTimes(1))
     expect(dispose).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByLabelText('Minutes')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Timer' })).toBeDisabled()
   })
 })

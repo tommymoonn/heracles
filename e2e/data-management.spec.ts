@@ -12,17 +12,21 @@ test('backup download and import distinguish duplicates, conflicts and new sessi
   await importFixture(page, 1)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Backup', exact: true }).click()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   const path = await (await download).path()
   if (!path) throw new Error('Backup download missing')
   const document = await readFile(path, 'utf8')
   await chooseBackup(page, 'Import', document)
-  await expect(page.getByRole('status')).toContainText('1 duplicates skipped')
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Backup result' }),
+  ).toContainText('1 duplicates skipped')
   await chooseBackup(page, 'Import', backupFixture(2, 3, 1_000))
-  await expect(page.getByRole('status')).toContainText('1 sessions added')
-  await expect(page.getByRole('status')).toContainText(
-    '1 conflicts left unchanged',
-  )
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Backup result' }),
+  ).toContainText('1 sessions added')
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Backup result' }),
+  ).toContainText('1 conflicts left unchanged')
   await expect(
     page.getByRole('radio', { name: 'System', exact: true }),
   ).toBeChecked()
@@ -31,8 +35,9 @@ test('backup download and import distinguish duplicates, conflicts and new sessi
     'Unable to import backup. Try again.',
   )
   await chooseBackup(page, 'Import', document)
-  await expect(page.getByRole('status')).toContainText('1 duplicates skipped')
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Backup result' }),
+  ).toContainText('1 duplicates skipped')
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   await page.getByRole('radio', { name: 'Recent', exact: true }).check()
   const list = page.getByRole('region', { name: 'Completed sessions' })
@@ -56,7 +61,7 @@ test('a short workout exports v2 and edited v1 import cannot mutate sessions', a
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
 
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Backup', exact: true }).click()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   const path = await (await download).path()
   if (!path) throw new Error('Backup download missing')
   const document = await readFile(path, 'utf8')
@@ -79,7 +84,6 @@ test('a short workout exports v2 and edited v1 import cannot mutate sessions', a
   await expect(page.getByRole('alert')).toContainText(
     'Unable to import backup. Try again.',
   )
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   await page.getByRole('radio', { name: 'Recent', exact: true }).check()
   await expect(
@@ -97,7 +101,7 @@ test('destructive restore always confirms, Cancel is safe and accepted backup re
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page
     .getByRole('switch', {
-      name: 'Confirm lower-risk destructive actions',
+      name: 'Confirm destructive actions',
       exact: true,
     })
     .click()
@@ -107,11 +111,11 @@ test('destructive restore always confirms, Cancel is safe and accepted backup re
     expect(dialog.message()).toContain('discards any unfinished workout')
     await dialog.dismiss()
   })
-  await chooseBackup(page, 'Restore backup', original)
+  await chooseBackup(page, 'Restore', original)
   await expect(
-    page.getByRole('button', { name: 'Restore backup', exact: true }),
+    page.getByRole('button', { name: 'Restore', exact: true }),
   ).toBeEnabled()
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await expect(
     page.getByRole('button', { name: 'Complete set', exact: true }),
   ).toBeVisible()
@@ -119,17 +123,17 @@ test('destructive restore always confirms, Cancel is safe and accepted backup re
   page.once('dialog', async (dialog) => {
     await dialog.accept()
   })
-  await chooseBackup(page, 'Restore backup', original)
+  await chooseBackup(page, 'Restore', original)
   await expect(
     page.getByRole('radio', { name: 'Dark', exact: true }),
   ).toBeChecked()
   await expect(
     page.getByRole('switch', {
-      name: 'Confirm lower-risk destructive actions',
+      name: 'Confirm destructive actions',
       exact: true,
     }),
   ).toBeChecked()
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await expect(
     page.getByRole('button', { name: 'Start workout', exact: true }),
   ).toBeVisible()

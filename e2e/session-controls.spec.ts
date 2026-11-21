@@ -150,8 +150,9 @@ test('Stop is truthful for repeat overtime, persists through settings sync, and 
   page,
 }) => {
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByLabel('Default rest duration', { exact: true }).fill('1')
-  await page.getByLabel('Default rest duration', { exact: true }).press('Tab')
+  await page.getByLabel('Minutes', { exact: true }).fill('0')
+  await page.getByLabel('Seconds', { exact: true }).fill('1')
+  await page.getByRole('button', { name: 'Save target', exact: true }).click()
   await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await startWorkout(page)
   await completeSet(page, 1)
@@ -163,9 +164,7 @@ test('Stop is truthful for repeat overtime, persists through settings sync, and 
   ).toBeVisible()
   await expect(stop).toHaveCount(0)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page
-    .getByRole('switch', { name: 'Repeat rest alert', exact: true })
-    .click()
+  await page.getByRole('switch', { name: 'Repeat alert', exact: true }).click()
   await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await expect(stop).toBeVisible()
   await stop.focus()
@@ -179,14 +178,14 @@ test('Stop is truthful for repeat overtime, persists through settings sync, and 
     page.getByRole('heading', { name: '+00:08', exact: true }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('switch', { name: 'Rest sound', exact: true }).click()
-  await page.getByRole('switch', { name: 'Rest sound', exact: true }).click()
   await page
-    .getByRole('switch', { name: 'Repeat rest alert', exact: true })
+    .getByRole('switch', { name: 'Rest-end alert', exact: true })
     .click()
   await page
-    .getByRole('switch', { name: 'Repeat rest alert', exact: true })
+    .getByRole('switch', { name: 'Rest-end alert', exact: true })
     .click()
+  await page.getByRole('switch', { name: 'Repeat alert', exact: true }).click()
+  await page.getByRole('switch', { name: 'Repeat alert', exact: true }).click()
   await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await expect(stop).toHaveCount(0)
   await completeSet(page, 2)
@@ -236,9 +235,9 @@ test('mobile bottom navigation stays fixed, tracks the route, and keeps workout 
   await settings.click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expect(settings).toHaveAttribute('aria-current', 'page')
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await records.click()
   await expect(records).toHaveAttribute('aria-current', 'page')
-  await expect(settings).toBeFocused()
+  await expect(records).toBeFocused()
 
   await timer.click()
   await expect(timer).toHaveAttribute('aria-current', 'page')

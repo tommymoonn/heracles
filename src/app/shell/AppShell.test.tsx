@@ -235,7 +235,7 @@ describe('AppShell', () => {
     ).toBeNull()
   })
 
-  it('restores focus to the Settings navigation control after returning from Settings', () => {
+  it('keeps focus on the primary navigation control when leaving Settings', () => {
     function NavigationHarness() {
       const [destination, setDestination] =
         useState<AppShellDestination>('records')
@@ -247,9 +247,7 @@ describe('AppShell', () => {
           onOpenSettings={() => setDestination('settings')}
         >
           {destination === 'settings' ? (
-            <button onClick={() => setDestination('records')} type="button">
-              Back
-            </button>
+            <p>Settings destination</p>
           ) : (
             <p>Records destination</p>
           )}
@@ -262,11 +260,13 @@ describe('AppShell', () => {
     const settings = screen.getByRole('button', {
       name: /^Settings$/,
     })
+    const records = screen.getByRole('button', { name: 'Records' })
     fireEvent.click(settings)
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+    expect(screen.getByText('Settings destination')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(settings).toHaveFocus()
+    records.focus()
+    fireEvent.click(records)
+    expect(records).toHaveFocus()
   })
 
   it('keeps the skip link, primary navigation, and main content landmarks available', () => {

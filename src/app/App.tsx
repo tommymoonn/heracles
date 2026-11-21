@@ -478,18 +478,6 @@ export function App({
     })
   }
 
-  const closeSettings = () => {
-    if (restoreExclusiveRef.current) {
-      return
-    }
-
-    if (settingsNavigation) {
-      navigate(-1)
-    } else {
-      navigate('/timer', { replace: true })
-    }
-  }
-
   const returnToRecords = (
     recordsOrigin: RecordsOpenSessionContext,
     sessionId: string,
@@ -603,7 +591,6 @@ export function App({
     <SettingsSurface
       backup={backup}
       importBackup={coordinatedImportBackup}
-      onBack={closeSettings}
       onConfirmationPreferenceChange={setConfirmationRequired}
       onRestoreCompleted={reloadApplication}
       onRestoreMutationStarting={beginRestoreMutation}

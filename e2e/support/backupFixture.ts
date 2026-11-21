@@ -43,7 +43,7 @@ export function backupFixture(count = 2, sets = 3, durationOffset = 0) {
 
 export async function chooseBackup(
   page: Page,
-  action: 'Import' | 'Restore backup',
+  action: 'Import' | 'Restore',
   text: string,
 ) {
   const chooser = page.waitForEvent('filechooser')
@@ -60,10 +60,10 @@ export async function chooseBackup(
 export async function importFixture(page: Page, count = 2, sets = 3) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await chooseBackup(page, 'Import', backupFixture(count, sets))
-  await expect(page.getByRole('status')).toContainText(
-    `${count} sessions added`,
-  )
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Backup result' }),
+  ).toContainText(`${count} sessions added`)
+  await page.getByRole('button', { name: 'Timer', exact: true }).click()
 }
 
 export async function selectFixtureDay(page: Page) {

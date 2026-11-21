@@ -120,7 +120,7 @@ describe('UI primitives', () => {
     expect(onChange).toHaveBeenCalledWith('calendar')
   })
 
-  it('keeps native radio inputs on top of their visual labels for pointer input', () => {
+  it('contains native radio hit targets within the segmented control', () => {
     render(
       <SegmentedControl
         label="Theme"
@@ -136,6 +136,7 @@ describe('UI primitives', () => {
 
     const radio = screen.getByRole('radio', { name: 'Dark' })
     expect(radio).toHaveClass('absolute', 'inset-0', 'z-10', 'opacity-0')
+    expect(radio.closest('fieldset')).toHaveClass('isolate')
     expect(radio.nextElementSibling).toHaveClass('pointer-events-none')
   })
 

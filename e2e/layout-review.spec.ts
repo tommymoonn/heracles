@@ -25,7 +25,7 @@ test('full application surfaces retain shell geometry and scroll in their intend
     for (const theme of ['Light', 'Dark'] as const) {
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
       await page.getByRole('radio', { name: theme, exact: true }).check()
-      await page.getByRole('button', { name: 'Back', exact: true }).click()
+      await page.getByRole('button', { name: 'Timer', exact: true }).click()
       await page.evaluate(() => document.fonts.ready)
       const main = page.getByRole('main')
       const header = page.getByRole('banner')
@@ -173,7 +173,6 @@ test('full application surfaces retain shell geometry and scroll in their intend
         await expectScrollOwners('settings', [])
         await mainScrolls('settings')
       }
-      await page.getByRole('button', { name: 'Back', exact: true }).click()
       await page.getByRole('button', { name: 'Timer', exact: true }).click()
     }
   }

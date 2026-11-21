@@ -41,7 +41,356 @@ beforeEach(() => {
 })
 
 describe('SettingsSurface', () => {
-  it('locks all settings during confirmed replacement under Strict Mode', async () => {
+  it('renders the approved open-column hierarchy and focuses the Settings heading', () => {
+    const themeController = controller('system')
+    const { container } = render(
+      <SettingsSurface themePreferenceController={themeController} />,
+    )
+
+    expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus()
+    expect(
+      screen.getByText('Timer preferences and local data.'),
+    ).toBeInTheDocument()
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'Timer',
+      'Alerts',
+      'Appearance',
+      'Data and backup',
+      'Safety and restore',
+    ])
+
+    const columns = container.querySelector('fieldset > div.grid')
+    expect(columns).toHaveClass(
+      'grid-cols-2',
+      'gap-[54px]',
+      'wide-down:gap-[38px]',
+      'tablet-down:grid-cols-1',
+    )
+    expect(
+      screen.getAllByRole('radio').map((radio) => radio.getAttribute('value')),
+    ).toEqual(['system', 'dark', 'light'])
+    expect(screen.getByLabelText('System')).toBeChecked()
+    expect(screen.getByLabelText('Dark')).not.toBeChecked()
+    expect(screen.getByLabelText('Light')).not.toBeChecked()
+    expect(screen.getByLabelText('Minutes')).toHaveValue(1)
+    expect(screen.getByLabelText('Seconds')).toHaveValue(30)
+
+    for (const name of ['Export', 'Import', 'Restore']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+  })
+
+  it('persists the theme preference and keeps the selected option when storage fails', () => {
+    const themeController = controller('light')
+    render(<SettingsSurface themePreferenceController={themeController} />)
+
+    fireEvent.click(screen.getByLabelText('Dark'))
+    expect(themeController.setPreference).toHaveBeenCalledWith('dark')
+    expect(screen.getByLabelText('Dark')).toBeChecked()
+
+    vi.mocked(themeController.setPreference).mockImplementation(() => {
+      throw new Error('write failed')
+    })
+    fireEvent.click(screen.getByLabelText('System'))
+
+    expect(screen.getByLabelText('Dark')).toBeChecked()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Unable to save theme preference. Try again.',
+    )
+  })
+
+  it('saves the split rest target and preserves millisecond precision until the draft changes', () => {
+    const themeController = controller('system')
+    vi.mocked(themeController.getSettings).mockReturnValue({
+      ...DEFAULT_APP_SETTINGS,
+      defaultRestDurationMs: 90_500.5,
+    })
+    render(<SettingsSurface themePreferenceController={themeController} />)
+
+    expect(screen.getByLabelText('Minutes')).toHaveValue(1)
+    expect(screen.getByLabelText('Seconds')).toHaveValue(30)
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }))
+
+    expect(themeController.setWorkoutPreferences).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Minutes'), {
+      target: { value: '2' },
+    })
+    fireEvent.change(screen.getByLabelText('Seconds'), {
+      target: { value: '15' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }))
+
+    expect(themeController.setWorkoutPreferences).toHaveBeenCalledWith({
+      defaultRestDurationMs: 135_000,
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: false,
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Saved. Applies to new rest periods.',
+    )
+  })
+
+  it('validates minutes and seconds independently and focuses the first invalid field', () => {
+    const themeController = controller()
+    render(<SettingsSurface themePreferenceController={themeController} />)
+
+    const minutes = screen.getByLabelText('Minutes')
+    const seconds = screen.getByLabelText('Seconds')
+    fireEvent.change(minutes, { target: { value: '1000' } })
+    fireEvent.change(seconds, { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }))
+
+    expect(minutes).toHaveAttribute('aria-invalid', 'true')
+    expect(seconds).toHaveAttribute('aria-invalid', 'true')
+    expect(minutes).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('rest-minutes-error'),
+    )
+    expect(seconds).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('rest-seconds-error'),
+    )
+    expect(minutes).toHaveFocus()
+    expect(
+      screen.getByText('Use a whole number from 0 to 999.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Use a whole number from 0 to 59.'),
+    ).toBeInTheDocument()
+    expect(themeController.setWorkoutPreferences).not.toHaveBeenCalled()
+
+    fireEvent.change(minutes, { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }))
+    expect(seconds).toHaveFocus()
+    expect(themeController.setWorkoutPreferences).not.toHaveBeenCalled()
+  })
+
+  it('applies presets immediately and marks the persisted target as selected', () => {
+    const themeController = controller()
+    render(<SettingsSurface themePreferenceController={themeController} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '02:00' }))
+
+    expect(themeController.setWorkoutPreferences).toHaveBeenCalledWith({
+      defaultRestDurationMs: 120_000,
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: false,
+    })
+    expect(screen.getByLabelText('Minutes')).toHaveValue(2)
+    expect(screen.getByLabelText('Seconds')).toHaveValue(0)
+    expect(screen.getByRole('button', { name: '02:00' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('keeps an unsaved rest draft when another preference changes', () => {
+    const themeController = controller()
+    render(<SettingsSurface themePreferenceController={themeController} />)
+
+    fireEvent.change(screen.getByLabelText('Minutes'), {
+      target: { value: '2' },
+    })
+    fireEvent.change(screen.getByLabelText('Seconds'), {
+      target: { value: '15' },
+    })
+    fireEvent.click(screen.getByRole('switch', { name: 'Rest-end alert' }))
+
+    expect(screen.getByLabelText('Minutes')).toHaveValue(2)
+    expect(screen.getByLabelText('Seconds')).toHaveValue(15)
+    expect(themeController.setWorkoutPreferences).toHaveBeenLastCalledWith({
+      defaultRestDurationMs: 90_000,
+      restSoundEnabled: false,
+      repeatRestAlertEnabled: false,
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save target' }))
+    expect(themeController.setWorkoutPreferences).toHaveBeenLastCalledWith({
+      defaultRestDurationMs: 135_000,
+      restSoundEnabled: false,
+      repeatRestAlertEnabled: false,
+    })
+  })
+
+  it('preserves the Repeat alert preference while Rest-end alert is off', () => {
+    const themeController = controller()
+    themeController.setWorkoutPreferences({
+      defaultRestDurationMs: 90_000,
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: true,
+    })
+    vi.mocked(themeController.setWorkoutPreferences).mockClear()
+
+    render(<SettingsSurface themePreferenceController={themeController} />)
+
+    const restSound = screen.getByRole('switch', { name: 'Rest-end alert' })
+    const repeatAlert = screen.getByRole('switch', { name: 'Repeat alert' })
+    expect(repeatAlert).toBeEnabled()
+    expect(repeatAlert).toBeChecked()
+
+    fireEvent.click(restSound)
+
+    expect(repeatAlert).toBeDisabled()
+    expect(repeatAlert).toHaveAccessibleDescription(
+      'Turn on Rest-end alert to enable repeating alerts.',
+    )
+    expect(repeatAlert).toBeChecked()
+    expect(themeController.setWorkoutPreferences).toHaveBeenCalledOnce()
+    expect(themeController.setWorkoutPreferences).toHaveBeenLastCalledWith({
+      defaultRestDurationMs: 90_000,
+      restSoundEnabled: false,
+      repeatRestAlertEnabled: true,
+    })
+
+    fireEvent.click(repeatAlert)
+    expect(themeController.setWorkoutPreferences).toHaveBeenCalledOnce()
+
+    fireEvent.click(restSound)
+    expect(repeatAlert).toBeEnabled()
+    expect(repeatAlert).toBeChecked()
+    expect(themeController.setWorkoutPreferences).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the previous workout preference and exposes a retryable error when persistence fails', () => {
+    const themeController = controller()
+    vi.mocked(themeController.setWorkoutPreferences).mockImplementation(() => {
+      throw new Error('write failed')
+    })
+    render(<SettingsSurface themePreferenceController={themeController} />)
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Rest-end alert' }))
+
+    expect(screen.getByRole('switch', { name: 'Rest-end alert' })).toBeChecked()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Unable to save workout settings. Try again.',
+    )
+  })
+
+  it('persists the destructive confirmation preference without changing other settings', () => {
+    const themeController = controller('dark')
+    const onConfirmationPreferenceChange = vi.fn()
+    render(
+      <SettingsSurface
+        onConfirmationPreferenceChange={onConfirmationPreferenceChange}
+        themePreferenceController={themeController}
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Confirm destructive actions' }),
+    )
+
+    expect(themeController.setConfirmationPreference).toHaveBeenCalledWith(
+      false,
+    )
+    expect(onConfirmationPreferenceChange).toHaveBeenCalledWith(false)
+    expect(
+      screen.getByRole('switch', { name: 'Confirm destructive actions' }),
+    ).not.toBeChecked()
+    expect(screen.getByLabelText('Dark')).toBeChecked()
+  })
+
+  it('routes Export, Import, and Restore through the supplied actions and reports their results', async () => {
+    const backup = vi.fn(async () => ({
+      filename: 'heracles-backup-20260906T050000Z.json',
+      sessionCount: 4,
+    }))
+    const importBackup = vi.fn(async () => ({
+      sessionsAdded: 2,
+      duplicatesSkipped: 1,
+      conflictsLeftUnchanged: 1,
+      conflictSessionIds: ['conflict-session'],
+    }))
+    const restore = vi.fn(async () => ({ sessionCount: 3 }))
+    const onRestoreCompleted = vi.fn()
+
+    render(
+      <SettingsSurface
+        backup={backup}
+        importBackup={importBackup}
+        onRestoreCompleted={onRestoreCompleted}
+        restore={restore}
+        themePreferenceController={controller()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+    const backupStatus = await screen.findByText('Backup result')
+    const backupFeedback = backupStatus.closest('[role="status"]')
+    expect(backupFeedback).toHaveTextContent('Backup result')
+    expect(backupFeedback).toHaveTextContent(
+      'Backup created: heracles-backup-20260906T050000Z.json · 4 sessions',
+    )
+    expect(backup).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByText('Backup result')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    const importStatus = await screen.findByText('Backup result')
+    const importFeedback = importStatus.closest('[role="status"]')
+    expect(importFeedback).toHaveTextContent('2 sessions added')
+    expect(importFeedback).toHaveTextContent('1 duplicates skipped')
+    expect(importFeedback).toHaveTextContent('1 conflicts left unchanged')
+    expect(importBackup).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
+    expect(onRestoreCompleted).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a cancelled import quiet and leaves the Import action available', async () => {
+    const importBackup = vi.fn(async () => null)
+    render(
+      <SettingsSurface
+        importBackup={importBackup}
+        themePreferenceController={controller()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    await waitFor(() => expect(importBackup).toHaveBeenCalledOnce())
+
+    expect(screen.queryByText('Backup result')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled()
+  })
+
+  it('reports backup and import failures without showing a success result', async () => {
+    const backup = vi.fn(async () => {
+      throw new Error('backup failed')
+    })
+    const importBackup = vi.fn(async () => {
+      throw new Error('invalid backup')
+    })
+    render(
+      <SettingsSurface
+        backup={backup}
+        importBackup={importBackup}
+        themePreferenceController={controller()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to create backup. Try again.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to import backup. Try again.',
+    )
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled()
+  })
+
+  it('locks Settings during confirmed replacement under Strict Mode', async () => {
     let release!: () => void
     const pending = new Promise<void>((resolve) => {
       release = resolve
@@ -51,7 +400,6 @@ describe('SettingsSurface', () => {
     render(
       <StrictMode>
         <SettingsSurface
-          onBack={vi.fn()}
           onRestoreMutationStarting={onRestoreMutationStarting}
           onRestoreCompleted={onRestoreCompleted}
           restore={async (lifecycle) => {
@@ -62,21 +410,26 @@ describe('SettingsSurface', () => {
         />
       </StrictMode>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     expect(onRestoreMutationStarting).toHaveBeenCalledOnce()
-    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByLabelText('Minutes')).toBeDisabled()
     expect(screen.getByLabelText('Dark')).toBeDisabled()
-    expect(screen.getByLabelText('Rest sound')).toBeDisabled()
+    expect(
+      screen.getByRole('switch', { name: 'Rest-end alert' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
     expect(onRestoreCompleted).not.toHaveBeenCalled()
+
     await act(async () => {
       release()
       await pending
     })
     expect(onRestoreCompleted).toHaveBeenCalledOnce()
-    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+    expect(screen.getByLabelText('Minutes')).toBeDisabled()
   })
 
-  it('rejects a pending file selection after its Settings surface has unmounted', async () => {
+  it('requires the mounted Settings surface before a pending restore can mutate data', async () => {
     let release!: () => void
     const selection = new Promise<void>((resolve) => {
       release = resolve
@@ -95,7 +448,6 @@ describe('SettingsSurface', () => {
     )
     const view = render(
       <SettingsSurface
-        onBack={vi.fn()}
         onRestoreMutationStarting={onRestoreMutationStarting}
         onRestoreCompleted={onRestoreCompleted}
         onRestoreRecoveryRequired={onRestoreRecoveryRequired}
@@ -103,7 +455,8 @@ describe('SettingsSurface', () => {
         themePreferenceController={controller()}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     view.unmount()
     await act(async () => {
       release()
@@ -111,359 +464,42 @@ describe('SettingsSurface', () => {
         'no longer active',
       )
     })
+
     expect(replace).not.toHaveBeenCalled()
     expect(onRestoreMutationStarting).not.toHaveBeenCalled()
     expect(onRestoreCompleted).not.toHaveBeenCalled()
     expect(onRestoreRecoveryRequired).not.toHaveBeenCalled()
   })
 
-  it('exposes the approved 0.1.0 settings scope and moves focus into the surface', () => {
-    const themeController = controller('system')
+  it('keeps the Settings lock and exposes a recovery error after replacement has started', async () => {
+    const onRestoreMutationStarting = vi.fn()
+    const onRestoreRecoveryRequired = vi.fn()
+    const restore = vi.fn(
+      async (lifecycle?: BackupRestoreMutationLifecycle) => {
+        await lifecycle?.beforeMutation?.()
+        throw new Error('restore failed')
+      },
+    )
     render(
       <SettingsSurface
-        onBack={vi.fn()}
-        themePreferenceController={themeController}
-      />,
-    )
-
-    expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus()
-    expect(screen.getByLabelText('System')).toBeChecked()
-    expect(screen.getByLabelText('Light')).not.toBeChecked()
-    expect(screen.getByLabelText('Dark')).not.toBeChecked()
-    expect(screen.getByLabelText('Default rest duration')).toHaveValue(90)
-    expect(screen.getByLabelText('Rest sound')).toBeChecked()
-    expect(screen.getByLabelText('Repeat rest alert')).not.toBeChecked()
-    expect(
-      screen.getByLabelText('Confirm lower-risk destructive actions'),
-    ).toBeChecked()
-    expect(screen.getByText(/Undo latest set completion/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Backup' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Restore backup' }),
-    ).toBeInTheDocument()
-
-    fireEvent.click(screen.getByLabelText('Dark'))
-    expect(themeController.setPreference).toHaveBeenCalledWith('dark')
-    expect(screen.getByLabelText('Dark')).toBeChecked()
-  })
-
-  it('keeps the settings hierarchy accessible without redundant section subtitles', () => {
-    render(
-      <SettingsSurface
-        onBack={vi.fn()}
-        themePreferenceController={controller()}
-      />,
-    )
-
-    expect(
-      screen
-        .getAllByRole('heading', { level: 2 })
-        .map((heading) => heading.textContent),
-    ).toEqual([
-      'Appearance',
-      'Timer',
-      'Sound',
-      'Confirmations',
-      'Data management',
-    ])
-
-    for (const description of [
-      'System follows your device appearance as it changes.',
-      'Seconds used for each new rest target.',
-      'Play a sound when a rest reaches its target.',
-      'Repeat the sound while the overtime alert remains active.',
-      'Applies to Discard workout, Undo latest set completion, and Delete saved session. Restore backup always asks for confirmation.',
-      'Download completed sessions and settings.',
-      'Add new sessions without replacing local history.',
-      'Replace sessions and settings and discard any unfinished workout. Always requires confirmation.',
-    ]) {
-      expect(screen.getByText(description)).toBeInTheDocument()
-    }
-
-    for (const subtitle of [
-      'Use your system appearance or choose a fixed Heracles theme.',
-      'Changes to the default apply when the next rest starts.',
-      'Sound changes apply to the current rest alert and future rests.',
-      'Choose whether lower-risk destructive actions ask first.',
-      'Move or replace local Heracles data with versioned JSON backups.',
-    ]) {
-      expect(screen.queryByText(subtitle)).not.toBeInTheDocument()
-    }
-  })
-
-  it('preserves the Repeat rest alert preference while Rest sound is off', () => {
-    const themeController = controller()
-    themeController.setWorkoutPreferences({
-      defaultRestDurationMs: 90_000,
-      restSoundEnabled: true,
-      repeatRestAlertEnabled: true,
-    })
-    vi.mocked(themeController.setWorkoutPreferences).mockClear()
-
-    render(
-      <SettingsSurface
-        onBack={vi.fn()}
-        themePreferenceController={themeController}
-      />,
-    )
-
-    const restSound = screen.getByLabelText('Rest sound')
-    const repeatRestAlert = screen.getByLabelText('Repeat rest alert')
-    expect(repeatRestAlert).toBeEnabled()
-    expect(repeatRestAlert).toBeChecked()
-
-    fireEvent.click(restSound)
-
-    expect(repeatRestAlert).toBeDisabled()
-    expect(repeatRestAlert).toHaveAccessibleDescription(
-      'Turn on Rest sound to enable repeating alerts.',
-    )
-    expect(repeatRestAlert).toBeChecked()
-    expect(themeController.setWorkoutPreferences).toHaveBeenCalledOnce()
-    expect(themeController.setWorkoutPreferences).toHaveBeenLastCalledWith({
-      defaultRestDurationMs: 90_000,
-      restSoundEnabled: false,
-      repeatRestAlertEnabled: true,
-    })
-
-    fireEvent.click(repeatRestAlert)
-    expect(themeController.setWorkoutPreferences).toHaveBeenCalledOnce()
-
-    fireEvent.click(restSound)
-
-    expect(repeatRestAlert).toBeEnabled()
-    expect(repeatRestAlert).toBeChecked()
-    expect(themeController.setWorkoutPreferences).toHaveBeenCalledTimes(2)
-    expect(themeController.setWorkoutPreferences).toHaveBeenLastCalledWith({
-      defaultRestDurationMs: 90_000,
-      restSoundEnabled: true,
-      repeatRestAlertEnabled: true,
-    })
-  })
-
-  it('keeps the previous selection and exposes a retryable error when persistence fails', () => {
-    const themeController = controller('light')
-    vi.mocked(themeController.setPreference).mockImplementation(() => {
-      throw new Error('write failed')
-    })
-    render(
-      <SettingsSurface
-        onBack={vi.fn()}
-        themePreferenceController={themeController}
-      />,
-    )
-
-    fireEvent.click(screen.getByLabelText('Dark'))
-
-    expect(screen.getByLabelText('Light')).toBeChecked()
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Unable to save theme preference. Try again.',
-    )
-  })
-
-  it('persists timer and sound settings through the existing settings owner', () => {
-    const themeController = controller('system')
-    const onWorkoutSettingsChange = vi.fn()
-    render(
-      <SettingsSurface
-        onBack={vi.fn()}
-        onWorkoutSettingsChange={onWorkoutSettingsChange}
-        themePreferenceController={themeController}
-      />,
-    )
-
-    const duration = screen.getByLabelText('Default rest duration')
-    fireEvent.change(duration, { target: { value: '120' } })
-    fireEvent.blur(duration)
-    fireEvent.click(screen.getByLabelText('Repeat rest alert'))
-    fireEvent.click(screen.getByLabelText('Rest sound'))
-
-    expect(themeController.setWorkoutPreferences).toHaveBeenNthCalledWith(1, {
-      defaultRestDurationMs: 120_000,
-      restSoundEnabled: true,
-      repeatRestAlertEnabled: false,
-    })
-    expect(themeController.setWorkoutPreferences).toHaveBeenNthCalledWith(2, {
-      defaultRestDurationMs: 120_000,
-      restSoundEnabled: true,
-      repeatRestAlertEnabled: true,
-    })
-    expect(themeController.setWorkoutPreferences).toHaveBeenNthCalledWith(3, {
-      defaultRestDurationMs: 120_000,
-      restSoundEnabled: false,
-      repeatRestAlertEnabled: true,
-    })
-    expect(onWorkoutSettingsChange).toHaveBeenLastCalledWith({
-      defaultRestDurationMs: 120_000,
-      restSoundEnabled: false,
-      repeatRestAlertEnabled: true,
-    })
-  })
-
-  it('preserves millisecond-precision restored defaults through the seconds input', () => {
-    const themeController = controller('system')
-    vi.mocked(themeController.getSettings).mockReturnValue({
-      ...DEFAULT_APP_SETTINGS,
-      defaultRestDurationMs: 90_500.5,
-    })
-    render(
-      <SettingsSurface
-        onBack={vi.fn()}
-        themePreferenceController={themeController}
-      />,
-    )
-
-    const duration = screen.getByLabelText('Default rest duration')
-    expect(duration).toHaveValue(90.5005)
-    fireEvent.blur(duration)
-
-    expect(themeController.setWorkoutPreferences).toHaveBeenCalledWith({
-      defaultRestDurationMs: 90_500.5,
-      restSoundEnabled: true,
-      repeatRestAlertEnabled: false,
-    })
-  })
-
-  it('rejects an invalid rest-duration draft without overwriting the persisted value', () => {
-    const themeController = controller('system')
-    render(
-      <SettingsSurface
-        onBack={vi.fn()}
-        themePreferenceController={themeController}
-      />,
-    )
-
-    const duration = screen.getByLabelText('Default rest duration')
-    fireEvent.change(duration, { target: { value: '-1' } })
-    fireEvent.blur(duration)
-
-    expect(themeController.setWorkoutPreferences).not.toHaveBeenCalled()
-    expect(duration).toHaveValue(-1)
-    expect(
-      screen.getByText('Enter a duration of 0 seconds or more.'),
-    ).toBeInTheDocument()
-  })
-
-  it('keeps previous workout settings and exposes an error when persistence fails', () => {
-    const themeController = controller('system')
-    vi.mocked(themeController.setWorkoutPreferences).mockImplementation(() => {
-      throw new Error('write failed')
-    })
-    render(
-      <SettingsSurface
-        onBack={vi.fn()}
-        themePreferenceController={themeController}
-      />,
-    )
-
-    fireEvent.click(screen.getByLabelText('Rest sound'))
-
-    expect(screen.getByLabelText('Rest sound')).toBeChecked()
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Unable to save workout settings. Try again.',
-    )
-  })
-
-  it('persists the lower-risk destructive confirmation preference without changing other settings', () => {
-    const themeController = controller('dark')
-    const onConfirmationPreferenceChange = vi.fn()
-    render(
-      <SettingsSurface
-        onBack={vi.fn()}
-        onConfirmationPreferenceChange={onConfirmationPreferenceChange}
-        themePreferenceController={themeController}
-      />,
-    )
-
-    fireEvent.click(
-      screen.getByLabelText('Confirm lower-risk destructive actions'),
-    )
-
-    expect(themeController.setConfirmationPreference).toHaveBeenCalledWith(
-      false,
-    )
-    expect(onConfirmationPreferenceChange).toHaveBeenCalledWith(false)
-    expect(
-      screen.getByLabelText('Confirm lower-risk destructive actions'),
-    ).not.toBeChecked()
-    expect(screen.getByLabelText('Dark')).toBeChecked()
-  })
-
-  it('routes Backup, Import, and Restore through the supplied data actions and reports results', async () => {
-    const backup = vi.fn(async () => ({
-      filename: 'heracles-backup-20260906T050000Z.json',
-      sessionCount: 4,
-    }))
-    const importBackup = vi.fn(async () => ({
-      sessionsAdded: 2,
-      duplicatesSkipped: 1,
-      conflictsLeftUnchanged: 1,
-      conflictSessionIds: ['conflict-session'],
-    }))
-    const restore = vi.fn(async () => ({ sessionCount: 3 }))
-    const onRestoreCompleted = vi.fn()
-
-    render(
-      <SettingsSurface
-        backup={backup}
-        importBackup={importBackup}
-        onBack={vi.fn()}
-        onRestoreCompleted={onRestoreCompleted}
+        onRestoreMutationStarting={onRestoreMutationStarting}
+        onRestoreRecoveryRequired={onRestoreRecoveryRequired}
         restore={restore}
         themePreferenceController={controller()}
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Backup' }))
-    expect(
-      await screen.findByText(
-        'Backup created: heracles-backup-20260906T050000Z.json · 4 sessions',
-      ),
-    ).toBeInTheDocument()
-    expect(backup).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
-    const importStatus = await screen.findByRole('status')
-    expect(importStatus).toHaveTextContent('Import complete')
-    expect(importStatus).toHaveTextContent('2 sessions added')
-    expect(importStatus).toHaveTextContent('1 duplicates skipped')
-    expect(importStatus).toHaveTextContent('1 conflicts left unchanged')
-    expect(importBackup).toHaveBeenCalledTimes(1)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
-    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
-    expect(onRestoreCompleted).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps Restore available when lower-risk confirmations are disabled and exposes action failures without inventing partial success', async () => {
-    const themeController = controller()
-    themeController.setConfirmationPreference(false)
-    const importBackup = vi.fn(async () => {
-      throw new Error('invalid backup')
-    })
-    const restore = vi.fn(async () => null)
-
-    render(
-      <SettingsSurface
-        importBackup={importBackup}
-        onBack={vi.fn()}
-        restore={restore}
-        themePreferenceController={themeController}
-      />,
-    )
-
-    expect(
-      screen.getByLabelText('Confirm lower-risk destructive actions'),
-    ).not.toBeChecked()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }))
-    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Unable to import backup. Try again.',
+      'Restore recovery required',
     )
-    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Unable to restore backup. Reload to recover.',
+    )
+    expect(onRestoreMutationStarting).toHaveBeenCalledOnce()
+    expect(onRestoreRecoveryRequired).toHaveBeenCalledOnce()
+    expect(screen.getByLabelText('Minutes')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
   })
 })
