@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { calculateActiveDurationMs } from '../../workout'
 import { formatDuration } from '../../../shared/lib/duration'
@@ -49,6 +49,7 @@ export function SavedSessionSurface({
   const [deleteError, setDeleteError] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const deleteButtonRef = useRef<HTMLButtonElement>(null)
+  const restoreDeleteFocusRef = useRef(false)
   const mountedRef = useRef(true)
 
   useEffect(() => {
@@ -58,6 +59,13 @@ export function SavedSessionSurface({
       mountedRef.current = false
     }
   }, [])
+
+  useLayoutEffect(() => {
+    if (confirmingDelete || !restoreDeleteFocusRef.current) return
+
+    restoreDeleteFocusRef.current = false
+    deleteButtonRef.current?.focus()
+  }, [confirmingDelete])
 
   useEffect(() => {
     let active = true
@@ -210,7 +218,7 @@ export function SavedSessionSurface({
               </div>
             </dl>
             <h2 className="mt-8 mb-3 text-section">Set chronology</h2>
-            <div className="overflow-hidden rounded-control border border-line bg-surface">
+            <div className="overflow-hidden rounded-control border border-line bg-surface forced-colors:border-[CanvasText]">
               <div
                 aria-hidden="true"
                 className="grid grid-cols-[130px_1fr_1fr] items-center gap-5 border-b border-line bg-raised px-[22px] py-[15px] text-xs font-semibold text-muted tablet-down:grid-cols-[90px_1fr_1fr] mobile-down:hidden"
@@ -266,9 +274,9 @@ export function SavedSessionSurface({
           description="This permanently removes this completed session from Records."
           error={deleteErrorMessage}
           onCancel={() => {
+            restoreDeleteFocusRef.current = true
             setDeleteError(false)
             setConfirmingDelete(false)
-            requestAnimationFrame(() => deleteButtonRef.current?.focus())
           }}
           onConfirm={performDelete}
           pending={deletePending}

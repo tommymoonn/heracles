@@ -75,14 +75,15 @@ export function TimerStage({
       data-timer-stage
     >
       <div className="flex min-w-0 items-start justify-between gap-2 mobile-down:min-h-10 mobile-down:items-center">
-        <div className="flex min-w-0 items-center gap-[7px] text-xs font-bold uppercase tracking-[0.07em] text-muted mobile-down:max-w-[58%] mobile-down:tracking-[0.025em] compact-down:max-w-[55%] compact-down:tracking-normal">
+        <div className="flex min-w-0 items-center gap-[7px] text-xs font-bold uppercase tracking-[0.07em] text-muted mobile-down:max-w-[58%] mobile-down:tracking-[0.025em] compact-down:max-w-[55%] compact-down:tracking-normal forced-colors:text-[CanvasText]">
           <span
             aria-hidden="true"
-            className={`inline-block size-[7px] shrink-0 rounded-full ${phase === 'saved' ? 'bg-success' : warning ? 'bg-warn' : 'bg-text'}`}
+            data-status-indicator
+            className={`inline-block size-[7px] shrink-0 rounded-full ${phase === 'saved' ? 'bg-success' : warning ? 'bg-warn' : 'bg-text'} forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]`}
           />
           <span>{status}</span>
           {setContext ? (
-            <span className="truncate font-medium text-subtle">
+            <span className="truncate font-medium text-subtle forced-colors:text-[CanvasText]">
               {setContext}
             </span>
           ) : null}
@@ -93,7 +94,7 @@ export function TimerStage({
       </div>
 
       <div className="flex min-h-0 flex-col items-center justify-center px-2 py-1 text-center mobile-down:px-0 mobile-down:py-0">
-        <p className="min-h-[18px] text-compact font-bold leading-[1.4] tracking-[0.085em] text-muted mobile-down:tracking-[0.06em]">
+        <p className="min-h-[18px] text-compact font-bold leading-[1.4] tracking-[0.085em] text-muted mobile-down:tracking-[0.06em] forced-colors:text-[CanvasText]">
           {context}
         </p>
         <h2

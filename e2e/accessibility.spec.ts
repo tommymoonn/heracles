@@ -103,13 +103,29 @@ test('primary navigation follows the route and restores keyboard focus after Set
 test('primary surfaces have no automated WCAG A or AA violations in either theme', async ({
   page,
 }, testInfo) => {
-  test.setTimeout(120_000)
+  test.setTimeout(240_000)
   // Axe schedules browser tasks. This non-timing audit must allow them to run.
   await page.clock.resume()
   await importFixture(page)
   for (const theme of ['Light', 'Dark'] as const) {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('radio', { name: theme, exact: true }).check()
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-theme',
+      theme.toLowerCase(),
+    )
+    const palette = await page.locator('html').evaluate((element) => {
+      const styles = getComputedStyle(element)
+      return {
+        canvas: styles.getPropertyValue('--canvas').trim(),
+        text: styles.getPropertyValue('--text').trim(),
+      }
+    })
+    expect(palette).toEqual(
+      theme === 'Dark'
+        ? { canvas: '#101214', text: '#f0f0ea' }
+        : { canvas: '#f3f2ef', text: '#1b2323' },
+    )
     async function audit(surface: string) {
       const result = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
@@ -126,7 +142,27 @@ test('primary surfaces have no automated WCAG A or AA violations in either theme
       .scrollIntoViewIfNeeded()
     await audit('settings-data')
     await page.getByRole('button', { name: 'Timer', exact: true }).click()
-    await audit('timer')
+    await audit('timer-idle')
+    await startWorkout(page)
+    await audit('timer-active')
+    await page.getByRole('button', { name: 'Pause workout' }).click()
+    await audit('timer-paused-active')
+    await page.getByRole('button', { name: 'Resume workout' }).click()
+    await completeSet(page, 1)
+    await audit('timer-rest')
+    await page.clock.runFor(91_000)
+    await expect(
+      page.getByRole('heading', { name: '+00:01', exact: true }),
+    ).toBeVisible()
+    await audit('timer-overtime')
+    await page.getByRole('button', { name: 'Pause workout' }).click()
+    await audit('timer-paused-rest')
+    await page.getByRole('button', { name: 'Resume workout' }).click()
+    await page.getByRole('button', { name: 'Finish workout' }).click()
+    await audit('timer-finish')
+    await page.getByRole('button', { name: 'Save session' }).click()
+    await audit('timer-saved')
+    await page.clock.fastForward(1_400)
     await page.getByRole('button', { name: 'Records', exact: true }).click()
     const day = await selectFixtureDay(page)
     await audit('calendar')
@@ -155,8 +191,7 @@ test('heatmap exposes activity without color and supports keyboard date selectio
   await expect(selected).toHaveAttribute('aria-pressed', 'true')
   await selected.focus()
   await page.keyboard.press('ArrowLeft')
-  // The calendar transfers focus on the next animation frame.
-  await page.clock.runFor(20)
+  // Focus moves after React commits the adjacent month's grid.
   const previous = page.getByRole('button', {
     name: /Tuesday, January 13, 2026, 0 sessions, 00:00 workout, activity level 0 of 4/,
   })
@@ -183,7 +218,9 @@ test('reduced-motion completion keeps outer geometry and returns focus once with
   const finish = page.locator('[data-timer-stage][data-phase=finishing]')
   const finishBounds = await finish.boundingBox()
   await page.getByRole('button', { name: 'Save session', exact: true }).click()
-  const success = page.getByRole('status')
+  const success = page.getByRole('status').filter({
+    hasText: 'Saved locally.',
+  })
   await expect(success).toContainText('Saved locally.')
   expect(
     await page.locator('[data-timer-stage][data-phase=saved]').boundingBox(),

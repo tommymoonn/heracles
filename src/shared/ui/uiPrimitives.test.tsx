@@ -23,6 +23,9 @@ describe('UI primitives', () => {
     expect(
       screen.getByRole('button', { name: 'Open settings' }),
     ).toHaveAttribute('type', 'button')
+    expect(screen.getByRole('button', { name: 'Open settings' })).toHaveClass(
+      'pointer-coarse:size-11',
+    )
   })
 
   it('provides the approved Button variants and sizes without custom styling dependencies', () => {

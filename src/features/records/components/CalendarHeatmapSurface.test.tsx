@@ -185,6 +185,50 @@ describe('CalendarHeatmapSurface', () => {
     )
   })
 
+  it('makes the selected-day session list keyboard scrollable when populated', () => {
+    const session = completedSession({
+      id: 'selected-day-scroll',
+      startedAtMs: localTimestamp(2026, 8, 3),
+      workoutDurationMs: 45 * MINUTE_MS,
+    })
+    renderCalendar([session])
+    fireEvent.click(screen.getByRole('button', { name: /2026-09-03/ }))
+
+    const list = screen.getByRole('list', {
+      name: 'Saved sessions on selected day',
+    })
+    expect(list).toHaveAttribute('tabindex', '0')
+    expect(list).toHaveClass('focus-visible:outline-2')
+    list.focus()
+    expect(list).toHaveFocus()
+  })
+
+  it('keeps focus when selecting a day from an adjacent month', async () => {
+    renderCalendar()
+    const previousMonthDay = screen.getByRole('button', { name: /2026-08-31/ })
+    fireEvent.click(previousMonthDay)
+
+    const selected = screen.getByRole('button', { name: /2026-08-31/ })
+    await waitFor(() => expect(selected).toHaveFocus())
+    expect(selected).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('grid', { name: 'August 2026' }),
+    ).toBeInTheDocument()
+  })
+
+  it('moves keyboard focus across a month boundary after the new grid commits', async () => {
+    renderCalendar()
+    const firstOfMonth = screen.getByRole('button', { name: /2026-09-01/ })
+    firstOfMonth.focus()
+    fireEvent.keyDown(firstOfMonth, { key: 'ArrowLeft' })
+
+    const previousMonthDay = screen.getByRole('button', { name: /2026-08-31/ })
+    await waitFor(() => expect(previousMonthDay).toHaveFocus())
+    expect(
+      screen.getByRole('grid', { name: 'August 2026' }),
+    ).toBeInTheDocument()
+  })
+
   it('takes the selected-day action to the actual session list', () => {
     const session = completedSession({
       id: 'selected-day-action',

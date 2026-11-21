@@ -48,6 +48,22 @@ describe('CurrentSessionRegion', () => {
     expect(screen.queryByText(/(?:rest|live|paused) interval/i)).toBeNull()
   })
 
+  it('keeps the scrollable set log keyboard-focusable with a visible focus outline', () => {
+    render(
+      <CurrentSessionRegion
+        rows={getCurrentSessionLogRows(buildTwoSetRestingState())}
+      />,
+    )
+
+    const list = screen.getByRole('list', {
+      name: 'Completed sets, scrollable',
+    })
+    expect(list).toHaveAttribute('tabindex', '0')
+    expect(list).toHaveClass('focus-visible:outline-2')
+    list.focus()
+    expect(list).toHaveFocus()
+  })
+
   it('keeps the desktop Current Session region present with a restrained zero-set state', () => {
     render(<CurrentSessionRegion rows={[]} />)
 

@@ -129,7 +129,7 @@ export function AppShell({
                   {destination === 'timer' && hasWorkout ? (
                     <span
                       aria-hidden="true"
-                      className="absolute hidden size-[6px] rounded-full bg-warn mobile-down:block mobile-down:left-[calc(50%+14px)] mobile-down:top-[9px]"
+                      className="absolute hidden size-[6px] rounded-full bg-warn mobile-down:block mobile-down:left-[calc(50%+14px)] mobile-down:top-[9px] forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]"
                     />
                   ) : null}
                 </button>
@@ -150,7 +150,7 @@ export function AppShell({
                 activeDestination === 'settings' ? 'page' : undefined
               }
               aria-label="Settings"
-              className="inline-flex size-10 min-w-10 flex-none self-center items-center justify-center rounded-control border border-transparent bg-transparent text-muted transition-[background-color,color] duration-[130ms] hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
+              className="inline-flex size-10 min-w-10 flex-none self-center items-center justify-center rounded-control border border-transparent bg-transparent text-muted transition-[background-color,color] duration-[130ms] hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none [@media(hover:none)_and_(pointer:coarse)_and_(min-width:601px)]:size-11 mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
               disabled={interactionDisabled}
               onClick={(event) => openSettings(event.currentTarget)}
               type="button"
@@ -176,7 +176,7 @@ export function AppShell({
       </header>
 
       <main
-        className="mx-auto min-h-[calc(100dvh-66px)] w-[calc(100%-48px)] max-w-[1144px] min-w-0 pb-[72px] pt-[38px] tablet-down:min-h-[calc(100dvh-60px)] tablet-down:w-[calc(100%-40px)] tablet-down:pt-[28px] mobile-down:min-h-[calc(100dvh-54px)] mobile-down:w-[calc(100%-32px)] mobile-down:pb-[calc(90px+env(safe-area-inset-bottom))] mobile-down:pt-5"
+        className="mx-auto min-h-[calc(100dvh-66px)] w-[calc(100%-48px)] max-w-[1144px] min-w-0 pb-[72px] pt-[38px] tablet-down:min-h-[calc(100dvh-60px)] tablet-down:w-[calc(100%-40px)] tablet-down:pt-[28px] mobile-down:min-h-[calc(100dvh-54px)] mobile-down:w-[calc(100%-32px)] mobile-down:pb-[calc(90px+env(safe-area-inset-bottom))] mobile-down:pt-5 short-tablet:pb-[calc(96px+env(safe-area-inset-bottom))]"
         id="main"
         tabIndex={-1}
       >

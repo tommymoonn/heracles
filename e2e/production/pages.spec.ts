@@ -80,7 +80,9 @@ test('Pages artifact supports navigation, live correction, and saved records', a
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
   await page.getByRole('button', { name: 'Save session', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Saved locally.')
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Saved locally.' }),
+  ).toContainText('Saved locally.')
   await page.clock.fastForward(1_400)
   await expect(
     page.getByRole('button', { name: 'Start workout', exact: true }),

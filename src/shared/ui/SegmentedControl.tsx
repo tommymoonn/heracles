@@ -21,7 +21,7 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   return (
     <fieldset
-      className="ui-segmented-control isolate m-0 inline-flex min-w-0 items-center gap-0.5 rounded-control border border-line bg-raised p-[3px]"
+      className="ui-segmented-control isolate m-0 inline-flex min-w-0 items-center gap-0.5 rounded-control border border-line bg-raised p-[3px] forced-colors:border-[CanvasText]"
       data-ui="segmented-control"
     >
       <legend className="sr-only">{label}</legend>

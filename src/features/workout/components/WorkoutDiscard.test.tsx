@@ -169,6 +169,7 @@ describe('WorkoutTimer safe discard', () => {
     })
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: '00:00' })).toHaveFocus()
+      expect(screen.getByRole('status')).toHaveTextContent('Workout discarded.')
     })
   })
 

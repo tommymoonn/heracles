@@ -147,7 +147,7 @@ export function RecordsDestination({
           <div
             aria-busy="true"
             aria-live="polite"
-            className="overflow-hidden rounded-control border border-line bg-surface"
+            className="overflow-hidden rounded-control border border-line bg-surface forced-colors:border-[CanvasText]"
             role="status"
           >
             <p className="px-[22px] pt-[18px] pb-2 text-[13px] text-muted">
@@ -174,7 +174,7 @@ export function RecordsDestination({
         ) : null}
         {loadState.status === 'error' ? (
           <div
-            className="rounded-control border border-line bg-surface px-6 py-12"
+            className="rounded-control border border-line bg-surface px-6 py-12 forced-colors:border-[CanvasText]"
             role="alert"
           >
             <span className="text-overline uppercase text-danger">
@@ -198,7 +198,7 @@ export function RecordsDestination({
           </div>
         ) : null}
         {loadState.status === 'loaded' && rows.length === 0 ? (
-          <div className="rounded-control border border-line bg-surface px-6 py-[50px]">
+          <div className="rounded-control border border-line bg-surface px-6 py-[50px] forced-colors:border-[CanvasText]">
             <h2 className="text-xl font-semibold tracking-[-0.02em]">
               No completed sessions yet.
             </h2>
@@ -243,7 +243,7 @@ export function RecordsDestination({
         representation === 'list' ? (
           <section
             aria-label="Completed sessions"
-            className="overflow-hidden rounded-control border border-line bg-surface"
+            className="overflow-hidden rounded-control border border-line bg-surface forced-colors:border-[CanvasText]"
           >
             <div
               aria-hidden="true"

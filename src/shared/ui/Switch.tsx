@@ -15,7 +15,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
     ref,
   ) {
     const classes = [
-      'inline-flex h-[26px] w-[46px] flex-none items-center justify-start rounded-switch border p-[3px] transition-[background-color,border-color] duration-[130ms] ease-out focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none',
+      'inline-flex h-[26px] w-[46px] flex-none items-center justify-start rounded-switch border p-[3px] transition-[background-color,border-color] duration-[130ms] ease-out focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none forced-colors:border-[CanvasText] forced-colors:bg-[Canvas]',
       checked ? 'border-action bg-action' : 'border-subtle bg-raised',
       className ?? '',
     ]
@@ -37,7 +37,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
         <span
           aria-hidden="true"
           className={[
-            'size-[18px] shrink-0 rounded-full transition-[background-color,transform] duration-[130ms] ease-out motion-reduce:transition-none',
+            'size-[18px] shrink-0 rounded-full transition-[background-color,transform] duration-[130ms] ease-out motion-reduce:transition-none forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]',
             checked ? 'translate-x-5 bg-on-action' : 'bg-subtle',
           ].join(' ')}
         />

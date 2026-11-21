@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 
 import {
   calculateActiveDurationMs,
@@ -88,6 +95,7 @@ export function CalendarHeatmapSurface({
       12 * dateFromKey(initialKey).getFullYear(),
   )
   const dayRefs = useRef(new Map<string, HTMLButtonElement>())
+  const pendingFocusDateKeyRef = useRef<string | null>(null)
   const selectedRowRefs = useRef(new Map<string, HTMLButtonElement>())
   const selectedDayRef = useRef<HTMLElement>(null)
   const focusRestoredRef = useRef(false)
@@ -156,11 +164,21 @@ export function CalendarHeatmapSurface({
     focusRestoredRef.current = true
   }, [restoreFocusSessionId, selectedDateKey])
 
+  useLayoutEffect(() => {
+    const pendingKey = pendingFocusDateKeyRef.current
+    if (!pendingKey) return
+
+    pendingFocusDateKeyRef.current = null
+    dayRefs.current.get(pendingKey)?.focus()
+  }, [displayMonth, focusedDateKey])
+
   const selectDate = (key: string) => {
     if (key > referenceKey) return
+    const nextMonth = monthKey(dateFromKey(key))
+    if (nextMonth !== displayMonth) pendingFocusDateKeyRef.current = key
     setSelectedDateKey(key)
     setFocusedDateKey(key)
-    setDisplayMonth(monthKey(dateFromKey(key)))
+    setDisplayMonth(nextMonth)
   }
 
   const moveFocus = (key: string, days: number) => {
@@ -168,10 +186,9 @@ export function CalendarHeatmapSurface({
     date.setDate(date.getDate() + days)
     const next = dateKey(date)
     if (next > referenceKey) return
+    pendingFocusDateKeyRef.current = next
     setFocusedDateKey(next)
     setDisplayMonth(monthKey(date))
-    // When crossing months, the new day button mounts after the state update.
-    requestAnimationFrame(() => dayRefs.current.get(next)?.focus())
   }
 
   function handleDayKeyDown(
@@ -205,7 +222,7 @@ export function CalendarHeatmapSurface({
     )
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(250px,1fr)] overflow-hidden rounded-control border border-line bg-surface wide-down:grid-cols-[minmax(0,1.8fr)_minmax(220px,1fr)] tablet-down:grid-cols-1">
+    <div className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(250px,1fr)] overflow-hidden rounded-control border border-line bg-surface wide-down:grid-cols-[minmax(0,1.8fr)_minmax(220px,1fr)] tablet-down:grid-cols-1 forced-colors:border-[CanvasText]">
       <section
         aria-label="Calendar activity"
         className="min-w-0 px-6 pt-[23px] pb-5 tablet-down:px-5 mobile-down:px-3 mobile-down:pt-4"
@@ -217,10 +234,12 @@ export function CalendarHeatmapSurface({
           <div className="flex items-center gap-[5px]">
             <Button
               onClick={() => {
+                const needsRender =
+                  focusedDateKey !== referenceKey ||
+                  displayMonth !== monthKey(dateFromKey(referenceKey))
+                if (needsRender) pendingFocusDateKeyRef.current = referenceKey
                 selectDate(referenceKey)
-                requestAnimationFrame(() =>
-                  dayRefs.current.get(referenceKey)?.focus(),
-                )
+                if (!needsRender) dayRefs.current.get(referenceKey)?.focus()
               }}
               size="small"
               variant="quiet"
@@ -295,7 +314,7 @@ export function CalendarHeatmapSurface({
                     <button
                       aria-label={`${formatDate(key)}, ${day?.sessions.length ?? 0} ${(day?.sessions.length ?? 0) === 1 ? 'session' : 'sessions'}, ${formatDuration(day?.totalWorkoutDurationMs ?? 0)} workout, activity level ${day?.level ?? 0} of 4${selectedDateKey === key ? ', selected' : ''}`}
                       aria-pressed={selectedDateKey === key}
-                      className={`flex h-16 w-full flex-col items-center justify-center gap-[5px] rounded-control border text-sm transition-colors duration-[130ms] mobile-down:h-[58px] compact-down:h-12 compact-down:text-[13px] motion-reduce:transition-none ${selectedDateKey === key ? 'border-text bg-raised font-bold text-text' : 'border-transparent hover:bg-raised'} ${inMonth ? '' : 'font-normal text-muted'} ${isFuture ? 'cursor-not-allowed opacity-50' : ''} focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2`}
+                      className={`flex h-16 w-full flex-col items-center justify-center gap-[5px] rounded-control border text-sm transition-colors duration-[130ms] mobile-down:h-[58px] compact-down:h-12 compact-down:text-[13px] motion-reduce:transition-none ${selectedDateKey === key ? 'border-text bg-raised font-bold text-text forced-colors:border-[CanvasText]' : 'border-transparent hover:bg-raised'} ${inMonth ? '' : 'font-normal text-muted'} ${isFuture ? 'cursor-not-allowed opacity-50' : ''} focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2`}
                       data-activity-level={day?.level ?? 0}
                       disabled={isFuture}
                       onClick={() => selectDate(key)}
@@ -312,7 +331,8 @@ export function CalendarHeatmapSurface({
                       {day?.sessions.length ? (
                         <span
                           aria-hidden="true"
-                          className={`size-[5px] rounded-full ${selectedDateKey === key ? 'bg-text' : 'bg-muted'}`}
+                          data-activity-marker
+                          className={`size-[5px] rounded-full ${selectedDateKey === key ? 'bg-text' : 'bg-muted'} forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]`}
                         />
                       ) : (
                         <span aria-hidden="true" className="size-[5px]" />
@@ -342,7 +362,11 @@ export function CalendarHeatmapSurface({
             ? `${selectedRows.length} saved ${selectedRows.length === 1 ? 'session' : 'sessions'}`
             : 'No saved sessions on this day.'}
         </p>
-        <ol className="min-h-0 flex-1 list-none overflow-y-auto p-0 overscroll-contain">
+        <ol
+          aria-label="Saved sessions on selected day"
+          className="min-h-0 flex-1 list-none overflow-y-auto p-0 overscroll-contain focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px]"
+          tabIndex={selectedRows.length > 0 ? 0 : undefined}
+        >
           {selectedRows.map((row) => (
             <li key={row.id}>
               <SessionSummaryRow

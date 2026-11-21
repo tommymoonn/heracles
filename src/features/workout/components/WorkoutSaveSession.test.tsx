@@ -81,7 +81,10 @@ describe('WorkoutTimer save session', () => {
 
     fireEvent.click(save)
 
-    const successStatus = await screen.findByRole('status')
+    const successStatus = await screen.findByText(
+      'Saved locally. View it in Records.',
+      { selector: '[role="status"]' },
+    )
     const successHeading = screen.getByRole('heading', {
       name: 'Workout recorded',
     })
@@ -123,7 +126,11 @@ describe('WorkoutTimer save session', () => {
     expect(
       screen.getByRole('heading', { name: 'Workout recorded' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Saved locally.')
+    expect(
+      screen.getByText('Saved locally. View it in Records.', {
+        selector: '[role="status"]',
+      }),
+    ).toBeInTheDocument()
     const rail = screen.getByRole('complementary', { name: 'Current session' })
     expect(rail.querySelectorAll('li')).toHaveLength(1)
     expect(
@@ -246,7 +253,7 @@ describe('WorkoutTimer save session', () => {
     expect(
       screen.getByRole('heading', { name: 'Workout recorded' }),
     ).toBeInTheDocument()
-    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(screen.getAllByRole('status')).toHaveLength(2)
     expect(runtime.getState().status).toBe('completed')
 
     await act(async () => {

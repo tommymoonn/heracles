@@ -127,7 +127,9 @@ test('full application surfaces retain shell geometry and scroll in their intend
       await page
         .getByRole('button', { name: 'Save session', exact: true })
         .click()
-      await expect(page.getByRole('status')).toContainText('Saved locally.')
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Saved locally.' }),
+      ).toContainText('Saved locally.')
       expect(
         await page
           .locator('[data-timer-stage][data-phase=saved]')

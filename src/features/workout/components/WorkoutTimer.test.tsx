@@ -71,6 +71,123 @@ describe('WorkoutTimer', () => {
     })
   })
 
+  it('announces meaningful workout transitions without announcing timer ticks', async () => {
+    const controller = createController(initialWorkoutState)
+    const runtime = new WorkoutRuntime(controller, { now: () => 5_000 })
+
+    render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start workout' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Workout started. Working set in progress.',
+      ),
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Complete set' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Set 1 complete. Rest started for 01:30.',
+      ),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause workout' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Workout paused. Timer stopped.',
+      ),
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Resume workout' }),
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Workout resumed.'),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Finish workout review. Save session or continue workout.',
+      ),
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Continue workout' }),
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Workout continued.',
+      ),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save session' }))
+    await waitFor(() =>
+      expect(
+        screen.getByText('Session saved to Records.', {
+          selector: '[role="status"]',
+        }),
+      ).toBeInTheDocument(),
+    )
+  })
+
+  it('announces rest adjustments with the updated remaining duration', async () => {
+    const controller = createController(
+      transitionWorkout(activeAt(), {
+        type: 'setCompleted',
+        atMs: 2_000,
+        setId: 'set-adjustment',
+        restTargetMs: 90_000,
+      }),
+    )
+    const runtime = new WorkoutRuntime(controller, { now: () => 5_000 })
+
+    render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
+    fireEvent.click(screen.getByRole('button', { name: '+10s' }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Rest adjusted. 01:37 remaining.',
+      ),
+    )
+  })
+
+  it('announces overtime when the runtime reaches the rest target', async () => {
+    const controller = createController(
+      transitionWorkout(activeAt(), {
+        type: 'setCompleted',
+        atMs: 2_000,
+        setId: 'set-overtime',
+        restTargetMs: 30_000,
+      }),
+    )
+    const scheduled = { callback: null as (() => void) | null }
+    const runtime = new WorkoutRuntime(controller, {
+      now: () => 5_000,
+      targetScheduler: {
+        schedule: (callback) => {
+          scheduled.callback = callback
+          return 'rest-target'
+        },
+        cancel: () => {
+          scheduled.callback = null
+        },
+      },
+    })
+
+    render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
+    const reachTarget = scheduled.callback
+    if (!reachTarget) throw new Error('Expected the runtime to schedule rest')
+    reachTarget()
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Rest target reached. Overtime started.',
+      ),
+    )
+  })
+
   it('shows Resume instead of Start for an existing paused workout', async () => {
     const active = activeAt()
     const paused = transitionWorkout(active, {

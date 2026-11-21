@@ -24,7 +24,7 @@ export function CurrentSessionRegion({
   return (
     <aside
       aria-label="Current session"
-      className="flex h-[548px] min-h-0 min-w-0 flex-col border-l border-line px-[18px] wide-down:px-4 tablet-down:hidden short-desktop:h-[552px]"
+      className="flex h-[548px] min-h-0 min-w-0 flex-col border-l border-line px-[18px] wide-down:px-4 tablet-down:hidden short-desktop:h-[552px] forced-colors:border-l-[CanvasText]"
       data-timer-rail
     >
       <header className="flex items-center justify-between gap-2 py-[22px] pb-[17px]">

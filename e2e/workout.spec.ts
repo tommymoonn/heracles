@@ -42,7 +42,9 @@ test('workout loop saves exactly one completed session and clears the active wor
   ).toBeVisible()
   await expect(page.getByText(/rest interval/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Save session', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Saved locally.')
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Saved locally.' }),
+  ).toContainText('Saved locally.')
   await page.clock.fastForward(1_400)
   await expect(
     page.getByRole('button', { name: 'Start workout', exact: true }),

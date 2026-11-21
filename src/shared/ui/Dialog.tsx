@@ -95,7 +95,7 @@ export function Dialog({
       aria-describedby={description ? descriptionId : undefined}
       aria-labelledby={titleId}
       className={[
-        'fixed inset-0 m-auto max-h-[calc(100dvh-32px)] max-w-[calc(100vw-30px)] w-[min(460px,calc(100vw-36px))] overflow-auto overscroll-contain rounded-dialog border border-line bg-surface p-[27px] text-text shadow-dialog backdrop:bg-shade',
+        'fixed inset-0 m-auto max-h-[calc(100dvh-32px)] max-w-[calc(100vw-30px)] w-[min(460px,calc(100vw-36px))] overflow-auto overscroll-contain rounded-dialog border border-line bg-surface p-[27px] text-text shadow-dialog backdrop:bg-shade forced-colors:border-[CanvasText]',
         className ?? '',
       ]
         .filter(Boolean)

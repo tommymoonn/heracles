@@ -582,7 +582,7 @@ export function SettingsSurface({
                 </div>
                 <div className="flex min-w-0 flex-none items-center justify-end gap-[6px] compact-down:pt-0.5">
                   <Button
-                    className="w-[88px] flex-none"
+                    className="min-w-[88px] flex-none"
                     disabled={dataPending !== null}
                     onClick={() => void createBackup()}
                     size="small"
@@ -610,7 +610,7 @@ export function SettingsSurface({
                 </div>
                 <div className="flex min-w-0 flex-none items-center justify-end gap-[6px] compact-down:pt-0.5">
                   <Button
-                    className="w-[88px] flex-none"
+                    className="min-w-[88px] flex-none"
                     disabled={dataPending !== null}
                     onClick={() => void importSessions()}
                     size="small"
@@ -671,7 +671,7 @@ export function SettingsSurface({
                 </div>
                 <div className="flex min-w-0 flex-none items-center justify-end gap-[6px] compact-down:pt-0.5">
                   <Button
-                    className="w-[88px] flex-none"
+                    className="min-w-[88px] flex-none"
                     disabled={dataPending !== null}
                     onClick={() => void restoreInstallation()}
                     size="small"

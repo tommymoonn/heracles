@@ -83,6 +83,87 @@ function getLiveContextLabel(state: LiveWorkoutState) {
   return owningSet ? `Rest · Set ${owningSet.setNumber}` : 'Rest'
 }
 
+function getWorkoutStateAnnouncement(
+  previousState: WorkoutState | null,
+  nextState: WorkoutState,
+  nowMs: number,
+): string | null {
+  if (!previousState) return null
+
+  if (previousState.status === 'idle' && nextState.status === 'active-set') {
+    return 'Workout started. Working set in progress.'
+  }
+
+  if (isLiveState(previousState) && nextState.status === 'paused') {
+    return 'Workout paused. Timer stopped.'
+  }
+
+  if (previousState.status === 'paused' && isLiveState(nextState)) {
+    return 'Workout resumed.'
+  }
+
+  if (isLiveState(previousState) && nextState.status === 'finishing') {
+    return 'Finish workout review. Save session or continue workout.'
+  }
+
+  if (previousState.status === 'finishing' && isLiveState(nextState)) {
+    return 'Workout continued.'
+  }
+
+  if (
+    previousState.status === 'finishing' &&
+    nextState.status === 'completed'
+  ) {
+    return 'Session saved to Records.'
+  }
+
+  if (
+    previousState.status !== 'idle' &&
+    previousState.status !== 'completed' &&
+    nextState.status === 'idle'
+  ) {
+    return 'Workout discarded.'
+  }
+
+  const previousSetCount = getSessionSetCount(previousState)
+  const nextSetCount = getSessionSetCount(nextState)
+  if (
+    nextSetCount > previousSetCount &&
+    (nextState.status === 'resting' || nextState.status === 'resting-overtime')
+  ) {
+    return `Set ${nextSetCount} complete. Rest started for ${formatDuration(nextState.rest.targetDurationMs)}.`
+  }
+
+  if (nextSetCount < previousSetCount) {
+    return 'Latest set removed. Working set in progress.'
+  }
+
+  if (
+    (previousState.status === 'resting' ||
+      previousState.status === 'resting-overtime') &&
+    (nextState.status === 'resting' ||
+      nextState.status === 'resting-overtime') &&
+    previousState.rest.targetDurationMs !== nextState.rest.targetDurationMs
+  ) {
+    const rest = getRestTiming(nextState, nowMs)
+    if (!rest) return 'Rest adjusted.'
+    const remaining =
+      rest.remainingMs < 0
+        ? `Over target by ${formatDuration(rest.overtimeMs)}`
+        : `${formatDuration(rest.remainingMs)} remaining`
+    return `Rest adjusted. ${remaining}.`
+  }
+
+  if (
+    previousState.status === 'resting' &&
+    nextState.status === 'resting-overtime'
+  ) {
+    return 'Rest target reached. Overtime started.'
+  }
+
+  return null
+}
+
 export function WorkoutTimer({
   runtime,
   createId = createStableId,
@@ -113,6 +194,8 @@ export function WorkoutTimer({
   const [pending, setPending] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+  const previousAnnouncementStateRef = useRef<WorkoutState | null>(null)
   const [surface, setSurface] = useState<'timer' | 'set-log'>('timer')
   const [setLogInitialFocus, setSetLogInitialFocus] = useState<'back' | 'undo'>(
     'back',
@@ -138,6 +221,17 @@ export function WorkoutTimer({
       mountedRef.current = false
     }
   }, [])
+
+  useEffect(() => {
+    const previousState = previousAnnouncementStateRef.current
+    previousAnnouncementStateRef.current = state
+    const nextAnnouncement = getWorkoutStateAnnouncement(
+      previousState,
+      state,
+      now(),
+    )
+    if (nextAnnouncement) setAnnouncement(nextAnnouncement)
+  }, [now, state])
 
   useEffect(() => {
     if (!state || !isLiveState(state)) {
@@ -403,7 +497,7 @@ export function WorkoutTimer({
       </div>
       <div
         aria-hidden={surface === 'set-log' ? true : undefined}
-        className={`min-w-0 rounded-control border border-line bg-surface ${withRail ? 'grid grid-cols-[minmax(0,1fr)_296px] wide-down:grid-cols-[minmax(0,1fr)_266px] tablet-down:block' : 'block'}`}
+        className={`min-w-0 rounded-control border border-line bg-surface forced-colors:border-[CanvasText] ${withRail ? 'grid grid-cols-[minmax(0,1fr)_296px] wide-down:grid-cols-[minmax(0,1fr)_266px] tablet-down:block' : 'block'}`}
         data-timer-frame
       >
         {content}
@@ -430,6 +524,14 @@ export function WorkoutTimer({
         />
       ) : null}
       {blockingConfirmation}
+      <div
+        aria-atomic="true"
+        aria-live="polite"
+        className="sr-only"
+        role="status"
+      >
+        {announcement}
+      </div>
     </>
   )
 

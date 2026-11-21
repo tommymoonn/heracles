@@ -14,7 +14,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     ref,
   ) {
     const classes = [
-      'inline-flex size-10 min-w-10 items-center justify-center rounded-control border border-transparent bg-transparent text-muted transition-[background-color,border-color,color] duration-[130ms] ease-out focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] enabled:hover:bg-raised enabled:hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none',
+      'inline-flex size-10 min-w-10 items-center justify-center rounded-control border border-transparent bg-transparent text-muted transition-[background-color,border-color,color] duration-[130ms] ease-out focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] enabled:hover:bg-raised enabled:hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none pointer-coarse:size-11',
       className ?? '',
     ]
       .filter(Boolean)
