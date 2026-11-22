@@ -85,7 +85,7 @@ export function AppShell({
       </a>
 
       <header className="relative z-10 h-[66px] border-b border-line bg-top tablet-down:h-[60px] mobile-down:h-[54px]">
-        <div className="mx-auto flex h-full w-[calc(100%-48px)] max-w-[1144px] items-center gap-10 wide-down:gap-7 tablet-down:w-[calc(100%-40px)] mobile-down:w-[calc(100%-32px)] mobile-down:gap-[10px]">
+        <div className="mx-auto flex h-full w-[calc(100%-48px)] max-w-[1144px] items-center gap-[40px] wide-down:gap-[28px] tablet-down:w-[calc(100%-40px)] mobile-down:w-[calc(100%-32px)] mobile-down:gap-[10px]">
           <button
             aria-label="Heracles, Timer"
             className="inline-flex flex-none items-center gap-[11px] border-0 bg-transparent p-0 text-[17px] font-bold tracking-[-0.065em] text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[4px] mobile-down:text-[17px]"
@@ -104,7 +104,7 @@ export function AppShell({
 
           <nav
             aria-label="Primary navigation"
-            className="flex h-full min-w-0 flex-1 items-stretch gap-7 mobile-down:fixed mobile-down:inset-x-0 mobile-down:bottom-0 mobile-down:z-20 mobile-down:h-[calc(62px+env(safe-area-inset-bottom))] mobile-down:w-full mobile-down:flex-none mobile-down:items-stretch mobile-down:justify-center mobile-down:gap-0 mobile-down:border-t mobile-down:border-line mobile-down:bg-top mobile-down:pb-[env(safe-area-inset-bottom)]"
+            className="flex h-full min-w-0 flex-1 items-stretch gap-[28px] mobile-down:fixed mobile-down:inset-x-0 mobile-down:bottom-0 mobile-down:z-20 mobile-down:h-[calc(62px+env(safe-area-inset-bottom))] mobile-down:w-full mobile-down:flex-none mobile-down:items-stretch mobile-down:justify-center mobile-down:gap-0 mobile-down:border-t mobile-down:border-line mobile-down:bg-top mobile-down:pb-[env(safe-area-inset-bottom)]"
           >
             {navigationItems.map(({ destination, label, icon }) => {
               const selected = activeDestination === destination
@@ -150,7 +150,7 @@ export function AppShell({
                 activeDestination === 'settings' ? 'page' : undefined
               }
               aria-label="Settings"
-              className="inline-flex size-10 min-w-10 flex-none self-center items-center justify-center rounded-control border border-transparent bg-transparent text-muted transition-[background-color,color] duration-[130ms] hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none [@media(hover:none)_and_(pointer:coarse)_and_(min-width:601px)]:size-11 mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
+              className="inline-flex size-[40px] min-w-[40px] flex-none self-center items-center justify-center rounded-control border border-transparent bg-transparent text-muted transition-[background-color,color] duration-[130ms] hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none [@media(hover:none)_and_(pointer:coarse)_and_(min-width:601px)]:size-11 mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
               disabled={interactionDisabled}
               onClick={(event) => openSettings(event.currentTarget)}
               type="button"

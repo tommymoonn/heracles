@@ -114,6 +114,10 @@ test('primary surfaces have no automated WCAG A or AA violations in either theme
       'data-theme',
       theme.toLowerCase(),
     )
+    await expect(page.locator('#rest-end-alert-label')).toHaveCSS(
+      'color',
+      theme === 'Dark' ? 'rgb(240, 240, 234)' : 'rgb(27, 35, 35)',
+    )
     const palette = await page.locator('html').evaluate((element) => {
       const styles = getComputedStyle(element)
       return {
@@ -158,6 +162,9 @@ test('primary surfaces have no automated WCAG A or AA violations in either theme
     await page.getByRole('button', { name: 'Pause workout' }).click()
     await audit('timer-paused-rest')
     await page.getByRole('button', { name: 'Resume workout' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Pause workout' }),
+    ).toBeEnabled()
     await page.getByRole('button', { name: 'Finish workout' }).click()
     await audit('timer-finish')
     await page.getByRole('button', { name: 'Save session' }).click()

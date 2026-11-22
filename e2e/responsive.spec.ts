@@ -89,6 +89,9 @@ for (const viewport of viewportMatrix) {
       page.getByRole('button', { name: 'Resume workout' }),
     ).toBeVisible()
     await page.getByRole('button', { name: 'Resume workout' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Pause workout' }),
+    ).toBeEnabled()
     await page.getByRole('button', { name: 'Finish workout' }).click()
     await expect(
       page.getByRole('button', { name: 'Save session' }),

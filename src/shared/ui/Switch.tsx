@@ -38,7 +38,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
           aria-hidden="true"
           className={[
             'size-[18px] shrink-0 rounded-full transition-[background-color,transform] duration-[130ms] ease-out motion-reduce:transition-none forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]',
-            checked ? 'translate-x-5 bg-on-action' : 'bg-subtle',
+            checked ? 'translate-x-[20px] bg-on-action' : 'bg-subtle',
           ].join(' ')}
         />
       </button>
