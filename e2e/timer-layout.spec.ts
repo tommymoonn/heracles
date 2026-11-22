@@ -122,6 +122,63 @@ test('large set logs scroll inside their own bounded card without moving the Tim
   await expectNoHorizontalOverflow(page)
 })
 
+test('Timer document scroll ends at the set log, not in empty page space', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Persistent set-log card is desktop-only')
+  await startWorkout(page)
+  await completeSet(page, 1)
+  for (let index = 2; index <= 14; index += 1) {
+    await completeSet(page, index)
+  }
+
+  const setLog = page.getByRole('complementary', { name: 'Current session' })
+  const list = setLog.getByRole('list', { name: 'Completed sets, scrollable' })
+  expect(
+    await list.evaluate((node) => node.scrollHeight > node.clientHeight),
+  ).toBe(true)
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1579, height: 959 },
+    { width: 1440, height: 700 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await page.evaluate(() => document.fonts.ready)
+
+    const geometry = await page.evaluate(() => {
+      const main = document.querySelector('main')
+      const log = document.querySelector('[data-timer-set-log]')
+      if (!main || !log) throw new Error('Timer layout is missing')
+      const contentBottom = log.getBoundingClientRect().bottom + window.scrollY
+      const bottomPadding = Number.parseFloat(
+        getComputedStyle(main).paddingBottom,
+      )
+      return {
+        documentHeight: document.documentElement.scrollHeight,
+        expectedHeight: Math.max(
+          window.innerHeight,
+          contentBottom + bottomPadding,
+        ),
+      }
+    })
+    expect(
+      geometry.documentHeight - geometry.expectedHeight,
+      `${viewport.width}x${viewport.height} blank scrollable area`,
+    ).toBeLessThanOrEqual(2)
+
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    )
+    const bottomScroll = await page.evaluate(() => window.scrollY)
+    expect(bottomScroll).toBeLessThanOrEqual(
+      Math.max(0, geometry.expectedHeight - viewport.height) + 2,
+    )
+    await page.evaluate(() => window.scrollTo(0, 0))
+  }
+})
+
 test('set log switches to the mobile secondary surface at the approved breakpoint', async ({
   page,
   isMobile,

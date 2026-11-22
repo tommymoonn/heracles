@@ -9,7 +9,7 @@ export function SessionSetRows({ rows }: SessionSetRowsProps) {
   return (
     <ol
       aria-label="Completed sets, scrollable"
-      className="mt-2 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto overscroll-contain p-0 [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px]"
+      className="relative mt-2 min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto overscroll-contain p-0 [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px]"
       tabIndex={0}
     >
       {rows.map((row) => (

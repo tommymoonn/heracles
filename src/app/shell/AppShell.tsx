@@ -76,7 +76,7 @@ export function AppShell({
   ] as const
 
   return (
-    <div className="min-h-dvh bg-canvas text-text antialiased">
+    <div className="flex min-h-dvh flex-col bg-canvas text-text antialiased">
       <a
         className="sr-only fixed left-2 top-2 z-[90] bg-action px-3 py-2 text-on-action focus:not-sr-only focus:outline-2 focus:outline-focus focus:outline-offset-2"
         href="#main"
@@ -84,7 +84,7 @@ export function AppShell({
         Skip to content
       </a>
 
-      <header className="relative z-10 h-[66px] border-b border-line bg-top tablet-down:h-[60px] mobile-down:h-[54px]">
+      <header className="relative z-10 h-[66px] shrink-0 border-b border-line bg-top tablet-down:h-[60px] mobile-down:h-[54px]">
         <div className="mx-auto flex h-full w-[calc(100%-48px)] max-w-[1144px] items-center gap-[40px] wide-down:gap-[28px] tablet-down:w-[calc(100%-40px)] mobile-down:w-[calc(100%-32px)] mobile-down:gap-[10px]">
           <button
             aria-label="Heracles, Timer"
@@ -176,7 +176,7 @@ export function AppShell({
       </header>
 
       <main
-        className="mx-auto min-h-[calc(100dvh-66px)] w-[calc(100%-48px)] max-w-[1144px] min-w-0 pb-[72px] pt-[38px] tablet-down:min-h-[calc(100dvh-60px)] tablet-down:w-[calc(100%-40px)] tablet-down:pt-[28px] mobile-down:min-h-[calc(100dvh-54px)] mobile-down:w-[calc(100%-32px)] mobile-down:pb-[calc(90px+env(safe-area-inset-bottom))] mobile-down:pt-5 short-tablet:pb-[calc(96px+env(safe-area-inset-bottom))]"
+        className="mx-auto w-[calc(100%-48px)] max-w-[1144px] min-w-0 flex-1 pb-[72px] pt-[38px] tablet-down:w-[calc(100%-40px)] tablet-down:pt-[28px] mobile-down:w-[calc(100%-32px)] mobile-down:pb-[calc(90px+env(safe-area-inset-bottom))] mobile-down:pt-5 short-tablet:pb-[calc(96px+env(safe-area-inset-bottom))]"
         id="main"
         tabIndex={-1}
       >
