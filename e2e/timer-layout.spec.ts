@@ -52,6 +52,9 @@ test('large set logs scroll inside their own bounded card without moving the Tim
   isMobile,
 }) => {
   test.skip(isMobile, 'Persistent set-log card is desktop-only')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check()
+  await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await startWorkout(page)
 
   const frame = page.locator('[data-timer-frame]')
@@ -88,6 +91,30 @@ test('large set logs scroll inside their own bounded card without moving the Tim
     node.scrollTop = node.scrollHeight
   })
   expect(await list.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
+  expect(await frame.boundingBox()).toEqual(frameBefore)
+  expect(await stage.boundingBox()).toEqual(stageBefore)
+  expect(await nextPrimary.boundingBox()).toEqual(primaryBefore)
+
+  const canvasColors = await page.evaluate(() => {
+    const shell = document.querySelector('main')?.parentElement
+    return {
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      body: getComputedStyle(document.body).backgroundColor,
+      shell: shell ? getComputedStyle(shell).backgroundColor : null,
+    }
+  })
+  expect(canvasColors.body).toBe(canvasColors.shell)
+  expect(canvasColors.html).toBe(canvasColors.shell)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  expect(
+    await page.evaluate(() => ({
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      body: getComputedStyle(document.body).backgroundColor,
+      shell: getComputedStyle(
+        document.querySelector('main')?.parentElement ?? document.body,
+      ).backgroundColor,
+    })),
+  ).toEqual(canvasColors)
   expect(await frame.boundingBox()).toEqual(frameBefore)
   expect(await stage.boundingBox()).toEqual(stageBefore)
   expect(await nextPrimary.boundingBox()).toEqual(primaryBefore)

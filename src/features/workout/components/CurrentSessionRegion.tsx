@@ -24,7 +24,7 @@ export function CurrentSessionRegion({
   return (
     <aside
       aria-label="Current session"
-      className="mt-4 flex max-h-[320px] min-h-[108px] min-w-0 flex-col overflow-hidden rounded-control border border-line bg-surface px-5 py-4 tablet-down:hidden forced-colors:border-[CanvasText]"
+      className="mt-4 flex h-[320px] min-h-[108px] min-w-0 flex-col overflow-hidden rounded-control border border-line bg-surface px-5 py-4 tablet-down:hidden forced-colors:border-[CanvasText]"
       data-timer-set-log
     >
       <header className="flex flex-none items-center justify-between gap-3">
@@ -64,9 +64,7 @@ export function CurrentSessionRegion({
           No sets yet.
         </p>
       ) : (
-        <div className="mt-2 min-h-0 flex-1 overflow-hidden">
-          <SessionSetRows rows={rows} />
-        </div>
+        <SessionSetRows rows={rows} />
       )}
     </aside>
   )

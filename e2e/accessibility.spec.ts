@@ -145,6 +145,16 @@ test('primary surfaces have no automated WCAG A or AA violations in either theme
       .getByRole('button', { name: 'Restore', exact: true })
       .scrollIntoViewIfNeeded()
     await audit('settings-data')
+
+    await page.getByLabel('Minutes').fill('0')
+    await page.getByLabel('Seconds').fill('30')
+    await page.getByRole('button', { name: 'Save target' }).click()
+    await expect(
+      page.getByRole('status').filter({
+        hasText: 'Saved. Applies to new rest periods.',
+      }),
+    ).toBeVisible()
+
     await page.getByRole('button', { name: 'Timer', exact: true }).click()
     await audit('timer-idle')
     await startWorkout(page)
@@ -152,11 +162,22 @@ test('primary surfaces have no automated WCAG A or AA violations in either theme
     await page.getByRole('button', { name: 'Pause workout' }).click()
     await audit('timer-paused-active')
     await page.getByRole('button', { name: 'Resume workout' }).click()
-    await completeSet(page, 1)
-    await audit('timer-rest')
-    await page.clock.runFor(91_000)
     await expect(
-      page.getByRole('heading', { name: '+00:01', exact: true }),
+      page.getByRole('button', { name: 'Complete set', exact: true }),
+    ).toBeEnabled()
+    await completeSet(page, 1)
+    await expect(
+      page.getByRole('group', { name: 'Session summary' }),
+    ).toContainText('00:30')
+    await audit('timer-rest')
+    await page.clock.runFor(30_000)
+    await expect(page.locator('[data-timer-stage]')).toHaveAttribute(
+      'data-phase',
+      'overtime',
+    )
+    await page.clock.runFor(1_000)
+    await expect(
+      page.getByRole('heading', { name: /^\+\d{2}:\d{2}$/ }),
     ).toBeVisible()
     await audit('timer-overtime')
     await page.getByRole('button', { name: 'Pause workout' }).click()
