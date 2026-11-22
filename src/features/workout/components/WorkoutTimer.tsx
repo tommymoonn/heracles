@@ -488,7 +488,7 @@ export function WorkoutTimer({
     />
   ) : null
 
-  const renderFrame = (content: ReactNode, withRail = false) => (
+  const renderFrame = (content: ReactNode, withSetLog = false) => (
     <>
       <div className="mb-[22px] flex min-h-[66px] items-start justify-between gap-[18px]">
         <h1 className="m-0 text-page font-semibold text-text text-balance mobile-down:text-page-mobile">
@@ -497,19 +497,19 @@ export function WorkoutTimer({
       </div>
       <div
         aria-hidden={surface === 'set-log' ? true : undefined}
-        className={`min-w-0 rounded-control border border-line bg-surface forced-colors:border-[CanvasText] ${withRail ? 'grid grid-cols-[minmax(0,1fr)_296px] wide-down:grid-cols-[minmax(0,1fr)_266px] tablet-down:block' : 'block'}`}
+        className="min-w-0 rounded-control border border-line bg-surface forced-colors:border-[CanvasText]"
         data-timer-frame
       >
         {content}
-        {withRail ? (
-          <CurrentSessionRegion
-            onUndoRequested={requestSetUndo}
-            undoDisabled={pending}
-            undoTriggerRef={setUndoTriggerRef}
-            rows={currentSessionRows}
-          />
-        ) : null}
       </div>
+      {withSetLog && surface !== 'set-log' ? (
+        <CurrentSessionRegion
+          onUndoRequested={requestSetUndo}
+          undoDisabled={pending}
+          undoTriggerRef={setUndoTriggerRef}
+          rows={currentSessionRows}
+        />
+      ) : null}
       {surface === 'set-log' && canShowSetLog ? (
         <MobileSetLog
           {...(setLogInitialFocus === 'undo'
@@ -638,7 +638,6 @@ export function WorkoutTimer({
   if (state.status === 'idle') {
     return renderFrame(
       <TimerStage
-        caption="Complete a set to start the rest timer."
         clock="00:00"
         clockRef={idleHeadingRef}
         completedSets={0}
@@ -692,7 +691,6 @@ export function WorkoutTimer({
 
     return renderFrame(
       <TimerStage
-        caption="Your workout is on hold."
         clock={pausedClock}
         completedSets={setCount}
         context="TIMER STOPPED"
@@ -738,11 +736,6 @@ export function WorkoutTimer({
   if (state.status === 'active-set') {
     return renderFrame(
       <TimerStage
-        caption={
-          setCount > 0
-            ? 'Complete a set when you finish.'
-            : 'Complete your first set to start the rest countdown.'
-        }
         clock={elapsed}
         clockRef={liveHeadingRef}
         completedSets={setCount}
@@ -854,11 +847,6 @@ export function WorkoutTimer({
   return renderFrame(
     <TimerStage
       adjustments={adjustments}
-      caption={
-        overtime
-          ? `Your ${formatDuration(restTiming.targetMs)} target has elapsed.`
-          : 'Complete the next set to start another rest.'
-      }
       clock={restDisplay}
       clockRef={liveHeadingRef}
       completedSets={setCount}

@@ -168,9 +168,7 @@ describe('WorkoutTimer latest-set correction', () => {
     const region = screen.getByRole('complementary', {
       name: 'Current session',
     })
-    expect(
-      within(region).getByText(/No completed sets yet/),
-    ).toBeInTheDocument()
+    expect(within(region).getByText(/No sets yet/)).toBeInTheDocument()
     expect(within(region).queryByRole('listitem', { name: 'Set 1' })).toBeNull()
   })
 

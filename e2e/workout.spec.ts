@@ -78,9 +78,7 @@ test('workout loop saves exactly one completed session and clears the active wor
   // A new workout is empty, not another copy of the saved session.
   await startWorkout(page)
   const log = await openSetLog(page, isMobile)
-  await expect(log).toContainText(
-    isMobile ? 'No completed sets yet' : 'No completed sets yet',
-  )
+  await expect(log).toContainText('No sets yet')
   await returnFromSetLog(page, isMobile)
 })
 

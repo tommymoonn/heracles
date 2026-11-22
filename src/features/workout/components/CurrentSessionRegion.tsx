@@ -24,47 +24,50 @@ export function CurrentSessionRegion({
   return (
     <aside
       aria-label="Current session"
-      className="flex h-[548px] min-h-0 min-w-0 flex-col border-l border-line px-[18px] wide-down:px-4 tablet-down:hidden short-desktop:h-[552px] forced-colors:border-l-[CanvasText]"
-      data-timer-rail
+      className="mt-4 flex max-h-[320px] min-h-[108px] min-w-0 flex-col overflow-hidden rounded-control border border-line bg-surface px-5 py-4 tablet-down:hidden forced-colors:border-[CanvasText]"
+      data-timer-set-log
     >
-      <header className="flex items-center justify-between gap-2 py-[22px] pb-[17px]">
-        <h2 className="text-[15px] font-semibold tracking-[-0.035em]">
-          Set log
-        </h2>
-        <span className="text-xs font-button tabular-nums text-muted">
-          {rows.length} {rows.length === 1 ? 'set' : 'sets'}
-        </span>
+      <header className="flex flex-none items-center justify-between gap-3">
+        <div className="flex min-w-0 items-baseline gap-3">
+          <h2 className="m-0 text-[15px] font-semibold tracking-[-0.035em]">
+            Set log
+          </h2>
+          <span className="whitespace-nowrap text-xs font-button tabular-nums text-muted">
+            {rows.length} {rows.length === 1 ? 'set' : 'sets'}
+          </span>
+        </div>
+        {onUndoRequested ? (
+          <Button
+            aria-label={
+              canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
+            }
+            className="h-9 min-h-9 shrink-0"
+            disabled={undoDisabled || !canUndo}
+            onClick={() => {
+              if (canUndo) onUndoRequested(latest.setId)
+            }}
+            ref={undoTriggerRef}
+            size="small"
+            title={
+              canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
+            }
+            variant="standard"
+          >
+            <LucideIcon name="undo-2" size={15} />
+            Undo last set
+          </Button>
+        ) : null}
       </header>
 
       {rows.length === 0 ? (
-        <p className="min-h-0 flex-1 border-t border-line pt-[18px] text-[13px] leading-[1.65] text-muted">
-          No completed sets yet. Entries appear as you complete sets.
+        <p className="mb-0 mt-3 text-[13px] leading-[1.5] text-muted">
+          No sets yet.
         </p>
       ) : (
-        <SessionSetRows rows={rows} />
+        <div className="mt-2 min-h-0 flex-1 overflow-hidden">
+          <SessionSetRows rows={rows} />
+        </div>
       )}
-
-      <div className="border-t border-line py-3 pb-[14px]">
-        <Button
-          aria-label={
-            canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
-          }
-          className="h-[35px] min-h-[35px] w-full text-xs"
-          title={
-            canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
-          }
-          disabled={undoDisabled || !canUndo}
-          onClick={() => {
-            if (canUndo) onUndoRequested(latest.setId)
-          }}
-          ref={undoTriggerRef}
-          size="small"
-          variant="quiet"
-        >
-          <LucideIcon name="undo-2" size={15} />
-          Undo last set
-        </Button>
-      </div>
     </aside>
   )
 }

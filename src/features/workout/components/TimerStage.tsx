@@ -10,7 +10,7 @@ export type TimerStageProps = Readonly<{
   context: string
   clock: string
   title: string
-  caption: string
+  caption?: string
   elapsed: string
   completedSets: number
   restTarget: string
@@ -70,7 +70,7 @@ export function TimerStage({
   return (
     <section
       aria-label="Workout timer"
-      className={`${stageClasses} ${idle ? 'mx-auto w-full max-w-[720px]' : ''}`}
+      className={`${stageClasses} w-full`}
       data-phase={phase}
       data-timer-stage
     >
@@ -119,12 +119,14 @@ export function TimerStage({
             {title}
           </p>
         )}
-        <p
-          className={`mt-2 min-h-5 max-w-[48ch] text-[14px] leading-[1.55] text-pretty mobile-down:mt-[5px] mobile-down:text-[13px] mobile-down:leading-[1.45] short-mobile:mt-[3px] short-mobile:text-xs ${error ? 'text-danger' : 'text-muted'}`}
-          role={error ? 'alert' : phase === 'saved' ? 'status' : undefined}
-        >
-          {error ?? caption}
-        </p>
+        {error || caption ? (
+          <p
+            className={`mt-2 max-w-[48ch] text-[14px] leading-[1.55] text-pretty mobile-down:mt-[5px] mobile-down:text-[13px] mobile-down:leading-[1.45] short-mobile:mt-[3px] short-mobile:text-xs ${error ? 'text-danger' : 'text-muted'}`}
+            role={error ? 'alert' : phase === 'saved' ? 'status' : undefined}
+          >
+            {error ?? caption}
+          </p>
+        ) : null}
       </div>
 
       <div

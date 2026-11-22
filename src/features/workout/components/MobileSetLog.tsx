@@ -58,34 +58,36 @@ export function MobileSetLog({
             {error}
           </p>
         ) : null}
+        {onUndoRequested ? (
+          <div className="mb-3 flex justify-end">
+            <Button
+              aria-label={
+                canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
+              }
+              disabled={undoDisabled || !canUndo}
+              onClick={() => {
+                if (canUndo) onUndoRequested(latest.setId)
+              }}
+              ref={undoTriggerRef}
+              size="small"
+              title={
+                canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
+              }
+              variant="standard"
+            >
+              <LucideIcon name="undo-2" size={15} />
+              Undo last set
+            </Button>
+          </div>
+        ) : null}
         {rows.length === 0 ? (
-          <p className="min-h-24 border-t border-line pt-4 text-sm text-muted">
-            No completed sets yet. Entries appear as you complete sets.
-          </p>
+          <p className="min-h-24 pt-2 text-sm text-muted">No sets yet.</p>
         ) : (
           <div className="flex max-h-[min(55dvh,430px)] min-h-0 flex-col">
             <SessionSetRows rows={rows} />
           </div>
         )}
-        <div className="mt-[7px] flex items-center justify-between gap-2 border-t border-line pt-3">
-          <Button
-            aria-label={
-              canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
-            }
-            disabled={undoDisabled || !canUndo}
-            onClick={() => {
-              if (canUndo) onUndoRequested(latest.setId)
-            }}
-            ref={undoTriggerRef}
-            size="small"
-            title={
-              canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
-            }
-            variant="quiet"
-          >
-            <LucideIcon name="undo-2" size={15} />
-            Undo last set
-          </Button>
+        <div className="mt-4 flex justify-end">
           <Button onClick={onClose}>Close</Button>
         </div>
       </section>

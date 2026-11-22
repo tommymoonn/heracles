@@ -54,11 +54,7 @@ describe('MobileSetLog', () => {
     render(<MobileSetLog onClose={() => undefined} rows={[]} />)
 
     expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        'No completed sets yet. Entries appear as you complete sets.',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText('No sets yet.')).toBeInTheDocument()
     expect(screen.queryByRole('list')).toBeNull()
   })
 
@@ -95,6 +91,7 @@ describe('MobileSetLog', () => {
     })
     expect(undo).toHaveAttribute('title', 'Undo Set 2 completion')
     expect(undo).toHaveAttribute('data-ui', 'button')
+    expect(undo).toHaveAttribute('data-variant', 'standard')
     expect(
       screen.queryByRole('button', { name: 'Undo Set 1 completion' }),
     ).toBeNull()

@@ -63,7 +63,7 @@ describe('WorkoutTimer', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
-    expect(screen.getByText(/No completed sets yet/)).toBeInTheDocument()
+    expect(screen.getByText(/No sets yet/)).toBeInTheDocument()
     expect(controller.dispatch).toHaveBeenCalledWith({
       type: 'workoutStarted',
       atMs: 5_000,

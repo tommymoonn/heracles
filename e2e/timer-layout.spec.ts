@@ -8,7 +8,7 @@ import {
   returnFromSetLog,
 } from './fixtures'
 
-test('idle and active Timer preserve the approved outer frame and stage geometry', async ({
+test('idle and active Timer use the full-width stage with the set log underneath', async ({
   page,
   isMobile,
 }) => {
@@ -20,35 +20,44 @@ test('idle and active Timer preserve the approved outer frame and stage geometry
   expect(idleStage).not.toBeNull()
   if (!isMobile) {
     expect(idleFrame?.width).toBe(1144)
-    expect(idleStage?.width).toBe(720)
+    expect(idleStage?.width).toBeGreaterThan(1100)
     expect(idleStage?.height).toBe(548)
   }
+
   await startWorkout(page)
   expect(await frame.boundingBox()).toEqual(idleFrame)
   await expect(stage).toHaveAttribute('data-phase', 'active')
-  const rail = page.getByRole('complementary', { name: 'Current session' })
+
+  const setLog = page.getByRole('complementary', { name: 'Current session' })
   if (isMobile) {
-    await expect(rail).toBeHidden()
+    await expect(setLog).toBeHidden()
     await expect(
       page.getByRole('button', { name: 'Open set log' }),
     ).toBeVisible()
   } else {
-    await expect(rail).toBeVisible()
-    expect((await rail.boundingBox())?.width).toBe(296)
+    await expect(setLog).toBeVisible()
+    const frameBounds = await frame.boundingBox()
+    const logBounds = await setLog.boundingBox()
+    expect(logBounds?.width).toBe(frameBounds?.width)
+    expect(logBounds?.y).toBeGreaterThanOrEqual(
+      (frameBounds?.y ?? 0) + (frameBounds?.height ?? 0) + 12,
+    )
+    expect(logBounds?.height).toBeLessThanOrEqual(320)
   }
   await expectNoHorizontalOverflow(page)
 })
 
-test('26 completed sets remain rail-owned without moving the Timer stage or primary action', async ({
+test('large set logs scroll inside their own bounded card without moving the Timer', async ({
   page,
   isMobile,
 }) => {
-  test.skip(isMobile, 'Persistent set-log rail is desktop-only')
+  test.skip(isMobile, 'Persistent set-log card is desktop-only')
   await startWorkout(page)
+
   const frame = page.locator('[data-timer-frame]')
   const stage = page.locator('[data-timer-stage]')
-  const rail = page.getByRole('complementary', { name: 'Current session' })
-  const list = rail.getByRole('list', { name: 'Completed sets, scrollable' })
+  const setLog = page.getByRole('complementary', { name: 'Current session' })
+  const list = setLog.getByRole('list', { name: 'Completed sets, scrollable' })
   const frameBefore = await frame.boundingBox()
   const stageBefore = await stage.boundingBox()
   const primary = page.getByRole('button', {
@@ -56,10 +65,10 @@ test('26 completed sets remain rail-owned without moving the Timer stage or prim
     exact: true,
   })
   const primaryBefore = await primary.boundingBox()
-  const railHandle = await rail.elementHandle()
+  const setLogHandle = await setLog.elementHandle()
 
   await completeSet(page, 1)
-  expect(await railHandle?.evaluate((node) => node.isConnected)).toBe(true)
+  expect(await setLogHandle?.evaluate((node) => node.isConnected)).toBe(true)
   await expect(list.getByRole('listitem')).toHaveCount(1)
   expect(await frame.boundingBox()).toEqual(frameBefore)
   expect(await stage.boundingBox()).toEqual(stageBefore)
@@ -74,6 +83,7 @@ test('26 completed sets remain rail-owned without moving the Timer stage or prim
   expect(
     await list.evaluate((node) => node.scrollHeight > node.clientHeight),
   ).toBe(true)
+  expect((await setLog.boundingBox())?.height).toBeLessThanOrEqual(320)
   await list.evaluate((node) => {
     node.scrollTop = node.scrollHeight
   })
@@ -85,25 +95,29 @@ test('26 completed sets remain rail-owned without moving the Timer stage or prim
   await expectNoHorizontalOverflow(page)
 })
 
-test('set log switches from desktop rail to a secondary surface at the approved breakpoint', async ({
+test('set log switches to the mobile secondary surface at the approved breakpoint', async ({
   page,
   isMobile,
 }) => {
   if (isMobile) {
     await startWorkout(page)
     const log = await openSetLog(page, true)
-    await expect(log).toContainText('No completed sets yet')
+    await expect(log).toContainText('No sets yet')
     await returnFromSetLog(page, true)
     await expectNoHorizontalOverflow(page)
     return
   }
+
   await startWorkout(page)
-  const rail = page.getByRole('complementary', { name: 'Current session' })
+  const setLog = page.getByRole('complementary', { name: 'Current session' })
   await page.setViewportSize({ width: 1100, height: 900 })
-  await expect(rail).toBeVisible()
-  expect((await rail.boundingBox())?.width).toBe(266)
+  await expect(setLog).toBeVisible()
+  expect((await setLog.boundingBox())?.width).toBe(
+    (await page.locator('[data-timer-frame]').boundingBox())?.width,
+  )
+
   await page.setViewportSize({ width: 820, height: 900 })
-  await expect(rail).toBeHidden()
+  await expect(setLog).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open set log' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 })

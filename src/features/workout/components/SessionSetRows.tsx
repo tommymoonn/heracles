@@ -9,13 +9,13 @@ export function SessionSetRows({ rows }: SessionSetRowsProps) {
   return (
     <ol
       aria-label="Completed sets, scrollable"
-      className="min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto overscroll-contain p-0 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px]"
+      className="min-h-0 flex-1 list-none overflow-x-hidden overflow-y-auto overscroll-contain p-0 [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px]"
       tabIndex={0}
     >
       {rows.map((row) => (
         <li
           aria-label={`Set ${row.setNumber}`}
-          className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-[9px] border-b border-line py-[14px]"
+          className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-[9px] border-b border-line py-[12px] last:border-b-0"
           key={row.setId}
         >
           <span className="text-xs font-bold tabular-nums text-subtle">
