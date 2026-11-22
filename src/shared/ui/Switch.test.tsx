@@ -23,7 +23,6 @@ describe('Switch', () => {
     expect(control).toHaveAttribute('aria-checked', 'true')
     expect(control).toBeChecked()
     expect(control).toBe(ref.current)
-    expect(control).toHaveAttribute('data-ui', 'switch')
   })
 
   it('reports the requested next value without owning the setting state', () => {

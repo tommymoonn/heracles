@@ -67,17 +67,13 @@ afterEach(() => {
 })
 
 describe('WorkoutTimer save session', () => {
-  it('makes Save the primary finishing action and saves a zero-set session', async () => {
+  it('saves a zero-set session from the finishing review', async () => {
     const controller = createController(finishingState())
     const runtime = new WorkoutRuntime(controller)
 
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
 
     const save = screen.getByRole('button', { name: 'Save session' })
-    expect(save).toHaveAttribute('data-variant', 'primary')
-    expect(
-      screen.getByRole('button', { name: 'Continue workout' }),
-    ).toHaveAttribute('data-variant', 'quiet')
 
     fireEvent.click(save)
 

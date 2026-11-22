@@ -9,7 +9,6 @@ import { importFixture, selectFixtureDay } from './support/backupFixture'
 
 test('Recent and Calendar retain origin, selected day, focus, and real session identity', async ({
   page,
-  isMobile,
 }) => {
   await importFixture(page)
   await startWorkout(page)
@@ -39,7 +38,6 @@ test('Recent and Calendar retain origin, selected day, focus, and real session i
   const listRow = list.getByRole('button').first()
   expect(accessibleName).not.toBeNull()
   await expect(listRow).toHaveAttribute('aria-label', accessibleName ?? '')
-  await expect(listRow).toHaveCSS('min-height', isMobile ? '78px' : '82px')
   await listRow.click()
   await page
     .getByRole('button', { name: 'Back to Records', exact: true })

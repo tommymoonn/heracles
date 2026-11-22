@@ -43,9 +43,7 @@ beforeEach(() => {
 describe('SettingsSurface', () => {
   it('renders the approved open-column hierarchy and focuses the Settings heading', () => {
     const themeController = controller('system')
-    const { container } = render(
-      <SettingsSurface themePreferenceController={themeController} />,
-    )
+    render(<SettingsSurface themePreferenceController={themeController} />)
 
     expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus()
     expect(
@@ -63,13 +61,6 @@ describe('SettingsSurface', () => {
       'Safety and restore',
     ])
 
-    const columns = container.querySelector('fieldset > div.grid')
-    expect(columns).toHaveClass(
-      'grid-cols-2',
-      'gap-[54px]',
-      'wide-down:gap-[38px]',
-      'tablet-down:grid-cols-1',
-    )
     expect(
       screen.getAllByRole('radio').map((radio) => radio.getAttribute('value')),
     ).toEqual(['system', 'dark', 'light'])

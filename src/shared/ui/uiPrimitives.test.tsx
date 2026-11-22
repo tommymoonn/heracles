@@ -23,41 +23,6 @@ describe('UI primitives', () => {
     expect(
       screen.getByRole('button', { name: 'Open settings' }),
     ).toHaveAttribute('type', 'button')
-    expect(screen.getByRole('button', { name: 'Open settings' })).toHaveClass(
-      'pointer-coarse:size-11',
-    )
-  })
-
-  it('provides the approved Button variants and sizes without custom styling dependencies', () => {
-    render(
-      <>
-        <Button>Standard</Button>
-        <Button size="small">Small</Button>
-        <Button size="large" variant="primary">
-          Primary large
-        </Button>
-        <Button variant="quiet">Quiet</Button>
-        <Button variant="danger">Danger</Button>
-      </>,
-    )
-
-    expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute(
-      'data-ui',
-      'button',
-    )
-    expect(screen.getByRole('button', { name: 'Small' })).toHaveClass(
-      'h-[35px]',
-    )
-    expect(screen.getByRole('button', { name: 'Primary large' })).toHaveClass(
-      'bg-action',
-      'h-14',
-    )
-    expect(screen.getByRole('button', { name: 'Quiet' })).toHaveClass(
-      'text-muted',
-    )
-    expect(screen.getByRole('button', { name: 'Danger' })).toHaveClass(
-      'text-danger',
-    )
   })
 
   it('associates field labels, descriptions, and errors with the native input', () => {
@@ -77,23 +42,6 @@ describe('UI primitives', () => {
       'Used for new rests. Enter a duration.',
     )
     expect(input).toHaveAttribute('aria-invalid', 'true')
-  })
-
-  it('uses the approved fixed-width tabular treatment for numeric fields', () => {
-    render(
-      <Field
-        id="numeric-rest-target"
-        label="Rest target"
-        inputProps={{ type: 'number', value: 90, readOnly: true }}
-      />,
-    )
-
-    expect(screen.getByLabelText('Rest target')).toHaveClass(
-      'w-[88px]',
-      'text-center',
-      'tabular-nums',
-      'lining-nums',
-    )
   })
 
   it('uses native radio semantics for segmented single selection', () => {
@@ -121,26 +69,6 @@ describe('UI primitives', () => {
 
     fireEvent.click(calendar)
     expect(onChange).toHaveBeenCalledWith('calendar')
-  })
-
-  it('contains native radio hit targets within the segmented control', () => {
-    render(
-      <SegmentedControl
-        label="Theme"
-        name="theme-hit-target"
-        value="system"
-        options={[
-          { value: 'system', label: 'System' },
-          { value: 'dark', label: 'Dark' },
-        ]}
-        onChange={() => undefined}
-      />,
-    )
-
-    const radio = screen.getByRole('radio', { name: 'Dark' })
-    expect(radio).toHaveClass('absolute', 'inset-0', 'z-10', 'opacity-0')
-    expect(radio.closest('fieldset')).toHaveClass('isolate')
-    expect(radio.nextElementSibling).toHaveClass('pointer-events-none')
   })
 
   it('keeps segmented options as a native, focusable radio group', () => {

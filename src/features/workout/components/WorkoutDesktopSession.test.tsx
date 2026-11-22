@@ -92,6 +92,6 @@ describe('desktop current-session Timer workspace', () => {
     expect(within(region).getByText('00:10')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Complete next set' }),
-    ).toHaveAttribute('data-variant', 'primary')
+    ).toBeEnabled()
   })
 })

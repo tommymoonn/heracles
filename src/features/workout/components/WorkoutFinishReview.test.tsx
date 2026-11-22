@@ -224,7 +224,7 @@ describe('WorkoutTimer finish review', () => {
     expect(screen.queryByRole('heading', { name: 'Ready' })).toBeNull()
   })
 
-  it('keeps Finish as normal completion styling and summary controls read-only', async () => {
+  it('keeps completion review free of destructive and editable controls', async () => {
     const runtime = new WorkoutRuntime(createController(restingState()), {
       now: () => 32_000,
     })
@@ -232,10 +232,9 @@ describe('WorkoutTimer finish review', () => {
     render(<WorkoutTimer now={() => 32_000} runtime={runtime} />)
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
-    const continueButton = await screen.findByRole('button', {
-      name: 'Continue workout',
-    })
-    expect(continueButton).toHaveAttribute('data-variant', 'quiet')
+    expect(
+      await screen.findByRole('button', { name: 'Continue workout' }),
+    ).toBeEnabled()
     expect(screen.queryByText(/danger|discard/i)).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()

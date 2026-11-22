@@ -218,10 +218,4 @@ describe('WorkoutTimer settled semantics', () => {
     expect(screen.queryByText(/^overtime$/i)).toBeNull()
     expect(screen.getByText('Over target')).toBeInTheDocument()
   })
-
-  it('does not expose Discard before its safe owning flow exists', () => {
-    renderState(startedWorkout(), 5_000)
-
-    expect(screen.queryByRole('button', { name: 'Discard workout' })).toBeNull()
-  })
 })

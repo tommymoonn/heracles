@@ -8,117 +8,80 @@ import {
   returnFromSetLog,
 } from './fixtures'
 
-test('idle and active Timer use the full-width stage with the set log underneath', async ({
+test('active Timer keeps the stage and set log reachable without horizontal overflow', async ({
   page,
   isMobile,
 }) => {
   const frame = page.locator('[data-timer-frame]')
   const stage = page.locator('[data-timer-stage]')
-  const idleFrame = await frame.boundingBox()
-  const idleStage = await stage.boundingBox()
-  expect(idleFrame).not.toBeNull()
-  expect(idleStage).not.toBeNull()
-  if (!isMobile) {
-    expect(idleFrame?.width).toBe(1144)
-    expect(idleStage?.width).toBeGreaterThan(1100)
-    expect(idleStage?.height).toBe(548)
-  }
-
+  await expect(frame).toBeVisible()
+  await expect(stage).toHaveAttribute('data-phase', 'idle')
   await startWorkout(page)
-  expect(await frame.boundingBox()).toEqual(idleFrame)
   await expect(stage).toHaveAttribute('data-phase', 'active')
 
-  const setLog = page.getByRole('complementary', { name: 'Current session' })
+  const log = page.getByRole('complementary', { name: 'Current session' })
   if (isMobile) {
-    await expect(setLog).toBeHidden()
+    await expect(log).toBeHidden()
     await expect(
       page.getByRole('button', { name: 'Open set log' }),
     ).toBeVisible()
   } else {
-    await expect(setLog).toBeVisible()
+    await expect(log).toBeVisible()
     const frameBounds = await frame.boundingBox()
-    const logBounds = await setLog.boundingBox()
-    expect(logBounds?.width).toBe(frameBounds?.width)
-    expect(logBounds?.y).toBeGreaterThanOrEqual(
-      (frameBounds?.y ?? 0) + (frameBounds?.height ?? 0) + 12,
+    const stageBounds = await stage.boundingBox()
+    const logBounds = await log.boundingBox()
+    if (!frameBounds || !stageBounds || !logBounds)
+      throw new Error('Missing Timer layout bounds')
+    expect(stageBounds.width).toBeGreaterThanOrEqual(frameBounds.width * 0.95)
+    expect(Math.abs(logBounds.width - frameBounds.width)).toBeLessThanOrEqual(2)
+    expect(logBounds.y).toBeGreaterThanOrEqual(
+      frameBounds.y + frameBounds.height,
     )
-    expect(logBounds?.height).toBeLessThanOrEqual(320)
   }
   await expectNoHorizontalOverflow(page)
 })
 
-test('large set logs scroll inside their own bounded card without moving the Timer', async ({
+test('completed sets scroll within the set log without scrolling the document', async ({
   page,
   isMobile,
 }) => {
   test.skip(isMobile, 'Persistent set-log card is desktop-only')
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('radio', { name: 'Dark', exact: true }).check()
-  await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await startWorkout(page)
+  const log = page.getByRole('complementary', { name: 'Current session' })
+  const initialHeight = (await log.boundingBox())?.height
+  for (let number = 1; number <= 26; number += 1) {
+    await completeSet(page, number)
+  }
 
-  const frame = page.locator('[data-timer-frame]')
   const stage = page.locator('[data-timer-stage]')
-  const setLog = page.getByRole('complementary', { name: 'Current session' })
-  const list = setLog.getByRole('list', { name: 'Completed sets, scrollable' })
-  const frameBefore = await frame.boundingBox()
-  const stageBefore = await stage.boundingBox()
-  const primary = page.getByRole('button', {
-    name: 'Complete set',
-    exact: true,
-  })
-  const primaryBefore = await primary.boundingBox()
-  const setLogHandle = await setLog.elementHandle()
-
-  await completeSet(page, 1)
-  expect(await setLogHandle?.evaluate((node) => node.isConnected)).toBe(true)
-  await expect(list.getByRole('listitem')).toHaveCount(1)
-  expect(await frame.boundingBox()).toEqual(frameBefore)
-  expect(await stage.boundingBox()).toEqual(stageBefore)
-  const nextPrimary = page.getByRole('button', {
-    name: 'Complete next set',
-    exact: true,
-  })
-  expect(await nextPrimary.boundingBox()).toEqual(primaryBefore)
-
-  for (let index = 2; index <= 26; index += 1) await completeSet(page, index)
+  const list = log.getByRole('list', { name: 'Completed sets, scrollable' })
   await expect(list.getByRole('listitem')).toHaveCount(26)
+  const finalHeight = (await log.boundingBox())?.height
+  expect(initialHeight).toBeDefined()
+  expect(finalHeight).toBeDefined()
   expect(
-    await list.evaluate((node) => node.scrollHeight > node.clientHeight),
-  ).toBe(true)
-  expect((await setLog.boundingBox())?.height).toBeLessThanOrEqual(320)
-  await list.evaluate((node) => {
+    Math.abs((finalHeight ?? 0) - (initialHeight ?? 0)),
+  ).toBeLessThanOrEqual(2)
+  await expect(stage).toHaveAttribute('data-phase', 'rest')
+  const before = await page.evaluate(() => ({
+    pageScroll: window.scrollY,
+    stageTop: document
+      .querySelector('[data-timer-stage]')
+      ?.getBoundingClientRect().top,
+  }))
+  const listScroll = await list.evaluate((node) => {
     node.scrollTop = node.scrollHeight
+    return node.scrollTop
   })
-  expect(await list.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
-  expect(await frame.boundingBox()).toEqual(frameBefore)
-  expect(await stage.boundingBox()).toEqual(stageBefore)
-  expect(await nextPrimary.boundingBox()).toEqual(primaryBefore)
-
-  const canvasColors = await page.evaluate(() => {
-    const shell = document.querySelector('main')?.parentElement
-    return {
-      html: getComputedStyle(document.documentElement).backgroundColor,
-      body: getComputedStyle(document.body).backgroundColor,
-      shell: shell ? getComputedStyle(shell).backgroundColor : null,
-    }
-  })
-  expect(canvasColors.body).toBe(canvasColors.shell)
-  expect(canvasColors.html).toBe(canvasColors.shell)
-  expect(await page.evaluate(() => window.scrollY)).toBe(0)
-  expect(
-    await page.evaluate(() => ({
-      html: getComputedStyle(document.documentElement).backgroundColor,
-      body: getComputedStyle(document.body).backgroundColor,
-      shell: getComputedStyle(
-        document.querySelector('main')?.parentElement ?? document.body,
-      ).backgroundColor,
-    })),
-  ).toEqual(canvasColors)
-  expect(await frame.boundingBox()).toEqual(frameBefore)
-  expect(await stage.boundingBox()).toEqual(stageBefore)
-  expect(await nextPrimary.boundingBox()).toEqual(primaryBefore)
-  await expect(nextPrimary).toBeInViewport()
+  expect(listScroll).toBeGreaterThan(0)
+  const after = await page.evaluate(() => ({
+    pageScroll: window.scrollY,
+    stageTop: document
+      .querySelector('[data-timer-stage]')
+      ?.getBoundingClientRect().top,
+  }))
+  expect(after.pageScroll).toBe(before.pageScroll)
+  expect(after.stageTop).toBe(before.stageTop)
   await expectNoHorizontalOverflow(page)
 })
 

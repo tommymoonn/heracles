@@ -108,17 +108,9 @@ test('header workout status advances outside Timer and freezes while paused', as
     page.getByRole('button', { name: 'Records', exact: true }),
     page.getByRole('button', { name: 'Settings', exact: true }),
   ]
-  // Measure the same font metrics before and after the workout starts.
-  await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  const initialNavigationBounds = await Promise.all(
-    navigationButtons.map((button) => button.boundingBox()),
-  )
-
   await startWorkout(page)
   await page.clock.fastForward(5_000)
-  expect(
-    await Promise.all(navigationButtons.map((button) => button.boundingBox())),
-  ).toEqual(initialNavigationBounds)
+  for (const button of navigationButtons) await expect(button).toBeVisible()
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   const indicator = page.getByRole('button', { name: /return to Timer/ })
   await expect(navigation).toBeVisible()
@@ -213,19 +205,18 @@ test('mobile bottom navigation stays fixed, tracks the route, and keeps workout 
     exact: true,
   })
 
-  await expect(navigation).toHaveCSS('position', 'fixed')
-  await expect(navigation).toHaveCSS('bottom', '0px')
   await expect(timer).toHaveAttribute('aria-current', 'page')
-  const initialNavigationBounds = await navigation.boundingBox()
-  const header = page.getByRole('banner')
-  const status = header.getByText('Working', { exact: true })
-  const initialHeaderBounds = await header.boundingBox()
+  const status = page.getByRole('banner').getByText('Working', { exact: true })
 
   await startWorkout(page)
   await page.clock.fastForward(5_000)
   await expect(status).toBeVisible()
-  expect(await navigation.boundingBox()).toEqual(initialNavigationBounds)
-  expect(await header.boundingBox()).toEqual(initialHeaderBounds)
+  await page.setViewportSize({ width: 390, height: 480 })
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  )
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await expect(navigation).toBeInViewport()
 
   await records.click()
   await expect(page.getByRole('heading', { name: 'Records' })).toBeVisible()

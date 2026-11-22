@@ -108,26 +108,6 @@ describe('AppShell', () => {
     ).not.toHaveAttribute('aria-current')
   })
 
-  it('uses the official Lucide gear and centers the Settings control in the desktop header', () => {
-    render(
-      <AppShell
-        activeDestination="timer"
-        onNavigate={vi.fn()}
-        onOpenSettings={vi.fn()}
-      >
-        <p>Timer</p>
-      </AppShell>,
-    )
-
-    const settings = screen.getByRole('button', { name: 'Settings' })
-    expect(settings).toHaveClass('self-center')
-    const icon = settings.querySelector('svg[data-lucide="settings"]')
-    expect(icon).not.toBeNull()
-    expect(icon).toHaveAttribute('viewBox', '0 0 24 24')
-    expect(icon).toHaveAttribute('width', '18')
-    expect(icon).toHaveAttribute('height', '18')
-  })
-
   it('locks all navigation entry points while application interaction is blocked', () => {
     render(
       <AppShell

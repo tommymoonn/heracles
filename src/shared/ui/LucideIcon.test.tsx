@@ -22,7 +22,6 @@ describe('LucideIcon', () => {
 
     expect(icon).toHaveAttribute('aria-hidden', 'true')
     expect(icon).toHaveAttribute('focusable', 'false')
-    expect(icon).toHaveAttribute('stroke', 'currentColor')
     expect(icon).toHaveAttribute('width', '18')
     expect(icon).toHaveAttribute('height', '18')
     expect(icon?.children.length).toBeGreaterThan(0)

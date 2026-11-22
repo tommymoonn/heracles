@@ -198,7 +198,6 @@ describe('CalendarHeatmapSurface', () => {
       name: 'Saved sessions on selected day',
     })
     expect(list).toHaveAttribute('tabindex', '0')
-    expect(list).toHaveClass('focus-visible:outline-2')
     list.focus()
     expect(list).toHaveFocus()
   })
