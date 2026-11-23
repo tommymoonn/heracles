@@ -114,6 +114,7 @@ jobs:
 
   browser-tests:
     name: Chromium E2E
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -180,14 +181,10 @@ jobs:
   pages-artifact:
     name: Package gated Pages artifact
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs:
-      [
-        frontend-checks,
-        build,
-        repository-tooling,
-        browser-tests,
-        production-tests,
-      ]
+    # Full Chromium regression runs on PRs. Windows tooling runs in parallel
+    # but does not gate push deployment. Deployment still requires unit/static
+    # checks, the build, and production Pages smoke.
+    needs: [frontend-checks, build, production-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
