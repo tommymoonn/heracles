@@ -61,9 +61,11 @@ describe('SettingsSurface', () => {
       'Safety and restore',
     ])
 
-    expect(
-      screen.getAllByRole('radio').map((radio) => radio.getAttribute('value')),
-    ).toEqual(['system', 'dark', 'light'])
+    expect(screen.getAllByRole('radio')).toEqual([
+      screen.getByRole('radio', { name: 'System' }),
+      screen.getByRole('radio', { name: 'Dark' }),
+      screen.getByRole('radio', { name: 'Light' }),
+    ])
     expect(screen.getByLabelText('System')).toBeChecked()
     expect(screen.getByLabelText('Dark')).not.toBeChecked()
     expect(screen.getByLabelText('Light')).not.toBeChecked()

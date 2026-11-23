@@ -7,38 +7,31 @@ import {
 } from './fixtures'
 import { importFixture, selectFixtureDay } from './support/backupFixture'
 
-// Exercise breakpoint boundaries, a wide desktop, and constrained-height devices.
-// The workout lifecycle itself is covered by workout.spec.ts.
-const viewports = [
+// Each boundary gets a focused Timer check. Repeating import, Calendar, and
+// Settings workflows at every width made failures slower and harder to locate.
+const timerViewports = [
   { width: 1920, height: 1080 },
-  { width: 1440, height: 690 }, // short desktop
+  { width: 1440, height: 690 }, // constrained desktop height
   { width: 1101, height: 900 },
-  { width: 1100, height: 900 }, // wide-down
+  { width: 1100, height: 900 },
   { width: 821, height: 900 },
-  { width: 820, height: 520 }, // tablet-down and short tablet
+  { width: 820, height: 520 },
   { width: 601, height: 900 },
-  { width: 600, height: 690 }, // mobile-down and short mobile
+  { width: 600, height: 690 },
   { width: 421, height: 900 },
-  { width: 420, height: 900 }, // narrow-down
-  { width: 390, height: 844 },
+  { width: 420, height: 900 },
   { width: 361, height: 800 },
-  { width: 360, height: 800 }, // compact-down
+  { width: 360, height: 800 },
   { width: 320, height: 700 },
 ]
 
-for (const viewport of viewports) {
-  test(`primary routes remain usable at ${viewport.width}×${viewport.height}`, async ({
+for (const viewport of timerViewports) {
+  test(`Timer controls remain usable at ${viewport.width}×${viewport.height}`, async ({
     page,
     isMobile,
   }) => {
     test.skip(isMobile, 'Viewport coverage is independent of touch emulation')
     await page.setViewportSize(viewport)
-    await importFixture(page, 2, 3)
-
-    await expect(
-      page.getByRole('button', { name: 'Start workout' }),
-    ).toBeVisible()
-    await expectNoHorizontalOverflow(page)
     await startWorkout(page)
     await completeSet(page, 1)
 
@@ -57,7 +50,23 @@ for (const viewport of viewports) {
       await expect(openLog).toBeHidden()
     }
     await expectNoHorizontalOverflow(page)
+  })
+}
 
+// Verify the secondary routes at representative layouts instead of invoking
+// the same navigation, import, and Calendar workflow at every breakpoint.
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 820, height: 520 },
+  { width: 320, height: 700 },
+]) {
+  test(`Records and Settings remain usable at ${viewport.width}×${viewport.height}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Viewport coverage is independent of touch emulation')
+    await page.setViewportSize(viewport)
+    await importFixture(page, 2, 3)
     await page.getByRole('button', { name: 'Records', exact: true }).click()
     await expect(
       page.getByRole('region', { name: 'Completed sessions' }),

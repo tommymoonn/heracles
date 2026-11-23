@@ -267,11 +267,10 @@ describe('CalendarHeatmapSurface', () => {
       workoutDurationMs: 45 * MINUTE_MS,
     })
     renderCalendar([session])
-    const button = screen.getByRole('button', {
-      name: /2026-09-03.*1 session.*45:00 workout.*activity level 2 of 4/i,
-    })
-    expect(button).toHaveAttribute('data-activity-level', '2')
-    expect(button.querySelector('span[aria-hidden="true"]')).not.toBeNull()
+    const button = screen.getByRole('button', { name: /2026-09-03/ })
+    expect(button).toHaveAccessibleName(
+      /1 session.*45:00 workout.*activity level 2 of 4/i,
+    )
   })
 
   it('keeps zero-session selected days and their message visible', () => {

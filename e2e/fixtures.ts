@@ -16,14 +16,17 @@ export const test = base.extend({
     await expect(
       page.getByRole('button', { name: 'Start workout', exact: true }),
     ).toBeVisible()
-    await runTest(page)
-    if (diagnostics.length > 0) {
-      await testInfo.attach('browser-diagnostics', {
-        body: diagnostics.join('\n'),
-        contentType: 'text/plain',
-      })
+    try {
+      await runTest(page)
+      expect(errors, 'uncaught browser exceptions').toEqual([])
+    } finally {
+      if (diagnostics.length > 0) {
+        await testInfo.attach('browser-diagnostics', {
+          body: diagnostics.join('\n'),
+          contentType: 'text/plain',
+        })
+      }
     }
-    expect(errors, 'uncaught browser exceptions').toEqual([])
   },
 })
 export { expect }
@@ -69,11 +72,15 @@ export async function returnFromSetLog(page: Page, mobile: boolean) {
 }
 
 export async function expectNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => ({
-    page: document.documentElement.scrollWidth > innerWidth,
-    main:
-      (document.querySelector('main')?.scrollWidth ?? 0) >
-      (document.querySelector('main')?.clientWidth ?? 0),
-  }))
+  const overflow = await page.evaluate(() => {
+    const main = document.querySelector('main')
+    if (!main) throw new Error('Main content landmark is missing')
+    return {
+      page:
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth + 1,
+      main: main.scrollWidth > main.clientWidth + 1,
+    }
+  })
   expect(overflow).toEqual({ page: false, main: false })
 }

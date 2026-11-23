@@ -26,12 +26,12 @@ test('long history scrolls inside the selected-day list and through saved record
   await expect(
     page.getByRole('heading', { name: 'Saved session' }),
   ).toBeVisible()
-  await expect(
-    page.getByRole('list', { name: 'Saved set timings' }).getByRole('listitem'),
-  ).toHaveCount(30)
-  await page.evaluate(() =>
-    window.scrollTo(0, document.documentElement.scrollHeight),
-  )
+  const savedSets = page
+    .getByRole('list', { name: 'Saved set timings' })
+    .getByRole('listitem')
+  await expect(savedSets).toHaveCount(30)
+  await savedSets.last().scrollIntoViewIfNeeded()
+  await expect(savedSets.last()).toBeInViewport()
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   if (isMobile) {
     await expect(
@@ -44,9 +44,8 @@ test('long history scrolls inside the selected-day list and through saved record
   await page.getByRole('radio', { name: 'Recent', exact: true }).check()
   const recent = page.getByRole('region', { name: 'Completed sessions' })
   await expect(recent.getByRole('listitem')).toHaveCount(28)
-  await page.evaluate(() =>
-    window.scrollTo(0, document.documentElement.scrollHeight),
-  )
+  await recent.getByRole('listitem').last().scrollIntoViewIfNeeded()
+  await expect(recent.getByRole('listitem').last()).toBeInViewport()
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   await expectNoHorizontalOverflow(page)
 })

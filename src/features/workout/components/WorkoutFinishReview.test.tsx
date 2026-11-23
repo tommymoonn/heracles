@@ -127,68 +127,51 @@ describe('WorkoutTimer finish review', () => {
     expect(reviewHeading).toHaveFocus()
   })
 
-  it('restores focus to the active Timer heading after Continue succeeds', async () => {
-    let nowMs = 21_000
-    const runtime = new WorkoutRuntime(createController(activeState()), {
-      now: () => nowMs,
-    })
+  it.each([
+    {
+      phase: 'active',
+      makeState: activeState,
+      reviewAtMs: 21_000,
+      continueAtMs: 22_000,
+      clock: /^\d{2}:\d{2}$/,
+    },
+    {
+      phase: 'resting',
+      makeState: restingState,
+      reviewAtMs: 32_000,
+      continueAtMs: 42_000,
+      clock: /^\d{2}:\d{2}$/,
+    },
+    {
+      phase: 'overtime',
+      makeState: overtimeState,
+      reviewAtMs: 70_000,
+      continueAtMs: 71_000,
+      clock: /^\+\d{2}:\d{2}$/,
+    },
+  ])(
+    'restores focus to the live $phase timer after Continue',
+    async ({ makeState, reviewAtMs, continueAtMs, clock }) => {
+      let nowMs = reviewAtMs
+      const runtime = new WorkoutRuntime(createController(makeState()), {
+        now: () => nowMs,
+      })
 
-    render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
+      render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
-    const continueButton = await screen.findByRole('button', {
-      name: 'Continue workout',
-    })
-    continueButton.focus()
-    nowMs = 22_000
-    fireEvent.click(continueButton)
+      const continueButton = await screen.findByRole('button', {
+        name: 'Continue workout',
+      })
+      continueButton.focus()
+      nowMs = continueAtMs
+      fireEvent.click(continueButton)
 
-    await waitFor(() => {
-      expect(document.querySelector('[data-timer-clock]')).toHaveFocus()
-    })
-  })
-
-  it('restores focus to the resting Timer heading after Continue succeeds', async () => {
-    let nowMs = 32_000
-    const runtime = new WorkoutRuntime(createController(restingState()), {
-      now: () => nowMs,
-    })
-
-    render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
-
-    const continueButton = await screen.findByRole('button', {
-      name: 'Continue workout',
-    })
-    continueButton.focus()
-    nowMs = 42_000
-    fireEvent.click(continueButton)
-
-    await waitFor(() => {
-      expect(document.querySelector('[data-timer-clock]')).toHaveFocus()
-    })
-  })
-
-  it('restores focus to the overtime Timer heading after Continue succeeds', async () => {
-    let nowMs = 70_000
-    const runtime = new WorkoutRuntime(createController(overtimeState()), {
-      now: () => nowMs,
-    })
-
-    render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
-
-    const continueButton = await screen.findByRole('button', {
-      name: 'Continue workout',
-    })
-    continueButton.focus()
-    nowMs = 71_000
-    fireEvent.click(continueButton)
-
-    await waitFor(() => {
-      expect(document.querySelector('[data-timer-clock]')).toHaveFocus()
-    })
-  })
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: clock })).toHaveFocus()
+      })
+    },
+  )
 
   it('keeps focus in Finish review when Continue persistence fails', async () => {
     let state = activeState()

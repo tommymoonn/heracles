@@ -74,7 +74,7 @@ test('saved-session deletion is keyboard safe and durable under Strict Mode', as
     name: 'Delete saved session?',
   })
   await expect(confirmation).toBeVisible()
-  await expect(page.locator('#saved-session-title')).toBeAttached()
+  await expect(page.getByText('Saved session', { exact: true })).toBeAttached()
   const cancel = confirmation.getByRole('button', {
     name: 'Cancel',
     exact: true,

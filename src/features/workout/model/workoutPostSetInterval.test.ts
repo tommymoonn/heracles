@@ -30,9 +30,8 @@ describe('workout post-set interval semantics', () => {
     }
 
     const firstSet = state.session.sets[0]
-    expect(firstSet).toBeDefined()
-    expect(Reflect.get(firstSet ?? {}, 'postSetIntervalMs')).toBe(10_000)
-    expect(Reflect.has(firstSet ?? {}, 'actualRestMs')).toBe(false)
+    expect(firstSet?.postSetIntervalMs).toBe(10_000)
+    expect(firstSet).not.toHaveProperty('actualRestMs')
     expect(state.session.sets[1]?.postSetIntervalMs).toBeNull()
   })
 })

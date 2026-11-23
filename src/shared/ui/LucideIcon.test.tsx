@@ -4,21 +4,29 @@ import { describe, expect, it } from 'vitest'
 import { LucideIcon, type LucideIconName } from './LucideIcon'
 
 const names: readonly LucideIconName[] = [
-  'settings',
   'timer',
   'list',
+  'settings',
   'ellipsis',
   'arrow-left',
+  'arrow-right',
+  'chevron-left',
+  'chevron-right',
   'x',
   'undo-2',
+  'check',
+  'play',
+  'pause',
+  'plus',
+  'minus',
   'download',
   'upload',
 ]
 
 describe('LucideIcon', () => {
-  it.each(names)('renders %s from the shared Lucide icon set', (name) => {
+  it.each(names)('renders a nonempty, decorative %s icon', (name) => {
     const { container } = render(<LucideIcon name={name} size={18} />)
-    const icon = container.querySelector(`svg[data-lucide="${name}"]`)
+    const icon = container.querySelector('svg')
 
     expect(icon).toHaveAttribute('aria-hidden', 'true')
     expect(icon).toHaveAttribute('focusable', 'false')

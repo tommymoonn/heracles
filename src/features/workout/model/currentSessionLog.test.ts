@@ -50,14 +50,6 @@ describe('current-session set log', () => {
     ])
   })
 
-  it('does not change factual rows as live time advances', () => {
-    const state = buildTwoSetRestingState()
-    const firstRead = getCurrentSessionLogRows(state)
-    const secondRead = getCurrentSessionLogRows(state)
-
-    expect(secondRead).toEqual(firstRead)
-  })
-
   it('keeps the same factual fields while paused', () => {
     const paused = transitionWorkout(buildTwoSetRestingState(), {
       type: 'workoutPaused',

@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createStableId } from './stableId'
 
 describe('createStableId', () => {
-  it('uses an opaque identifier independent of display order', () => {
-    expect(createStableId(() => 'c319f4a2-opaque')).toBe('c319f4a2-opaque')
+  it('uses the generated opaque identifier once, trimming surrounding whitespace', () => {
+    const generateUuid = vi.fn(() => '  c319f4a2-opaque  ')
+
+    expect(createStableId(generateUuid)).toBe('c319f4a2-opaque')
+    expect(generateUuid).toHaveBeenCalledExactlyOnceWith()
   })
 
   it('rejects an empty generated identifier', () => {

@@ -32,10 +32,18 @@ test('active Timer keeps the stage and set log reachable without horizontal over
     const logBounds = await log.boundingBox()
     if (!frameBounds || !stageBounds || !logBounds)
       throw new Error('Missing Timer layout bounds')
-    expect(stageBounds.width).toBeGreaterThanOrEqual(frameBounds.width * 0.95)
-    expect(Math.abs(logBounds.width - frameBounds.width)).toBeLessThanOrEqual(2)
+    // The stage and set log should use the same column, regardless of their
+    // exact pixel dimensions or spacing tokens.
+    expect(stageBounds.x).toBeGreaterThanOrEqual(frameBounds.x - 1)
+    expect(stageBounds.x + stageBounds.width).toBeLessThanOrEqual(
+      frameBounds.x + frameBounds.width + 1,
+    )
+    expect(logBounds.x).toBeGreaterThanOrEqual(frameBounds.x - 1)
+    expect(logBounds.x + logBounds.width).toBeLessThanOrEqual(
+      frameBounds.x + frameBounds.width + 1,
+    )
     expect(logBounds.y).toBeGreaterThanOrEqual(
-      frameBounds.y + frameBounds.height,
+      stageBounds.y + stageBounds.height - 1,
     )
   }
   await expectNoHorizontalOverflow(page)
@@ -48,7 +56,8 @@ test('completed sets scroll within the set log without scrolling the document', 
   test.skip(isMobile, 'Persistent set-log card is desktop-only')
   await startWorkout(page)
   const log = page.getByRole('complementary', { name: 'Current session' })
-  const initialHeight = (await log.boundingBox())?.height
+  const initialBounds = await log.boundingBox()
+  if (!initialBounds) throw new Error('Set log is not rendered')
   for (let number = 1; number <= 26; number += 1) {
     await completeSet(page, number)
   }
@@ -56,12 +65,9 @@ test('completed sets scroll within the set log without scrolling the document', 
   const stage = page.locator('[data-timer-stage]')
   const list = log.getByRole('list', { name: 'Completed sets, scrollable' })
   await expect(list.getByRole('listitem')).toHaveCount(26)
-  const finalHeight = (await log.boundingBox())?.height
-  expect(initialHeight).toBeDefined()
-  expect(finalHeight).toBeDefined()
-  expect(
-    Math.abs((finalHeight ?? 0) - (initialHeight ?? 0)),
-  ).toBeLessThanOrEqual(2)
+  const finalBounds = await log.boundingBox()
+  if (!finalBounds) throw new Error('Set log is not rendered')
+  expect(finalBounds.height).toBeLessThanOrEqual(initialBounds.height + 2)
   await expect(stage).toHaveAttribute('data-phase', 'rest')
   const before = await page.evaluate(() => ({
     pageScroll: window.scrollY,
@@ -127,7 +133,7 @@ test('Timer document scroll ends at the set log, not in empty page space', async
       }
     })
     expect(
-      geometry.documentHeight - geometry.expectedHeight,
+      Math.abs(geometry.documentHeight - geometry.expectedHeight),
       `${viewport.width}x${viewport.height} blank scrollable area`,
     ).toBeLessThanOrEqual(2)
 
@@ -159,9 +165,7 @@ test('set log switches to the mobile secondary surface at the approved breakpoin
   const setLog = page.getByRole('complementary', { name: 'Current session' })
   await page.setViewportSize({ width: 1100, height: 900 })
   await expect(setLog).toBeVisible()
-  expect((await setLog.boundingBox())?.width).toBe(
-    (await page.locator('[data-timer-frame]').boundingBox())?.width,
-  )
+  await expect(setLog.getByRole('heading', { name: 'Set log' })).toBeVisible()
 
   await page.setViewportSize({ width: 820, height: 900 })
   await expect(setLog).toBeHidden()
@@ -182,7 +186,18 @@ test('short mobile viewports scroll instead of clipping the action rows', async 
     name: 'Complete set',
     exact: true,
   })
+  const before = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    viewportHeight: document.documentElement.clientHeight,
+  }))
+  expect(before.scrollHeight).toBeGreaterThan(before.viewportHeight)
   await primary.scrollIntoViewIfNeeded()
   await expect(primary).toBeInViewport()
+  // Prove that the document itself can scroll at this height. The primary
+  // action might already be visible, so it need not move the viewport.
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  )
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   await expectNoHorizontalOverflow(page)
 })

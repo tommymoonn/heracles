@@ -50,10 +50,9 @@ describe('RecordsDestination', () => {
     expect(
       await screen.findByText('No completed sessions yet.'),
     ).toBeInTheDocument()
-    const options = screen.getAllByRole('radio')
-    expect(options.map((option) => option.getAttribute('value'))).toEqual([
-      'list',
-      'calendar',
+    expect(screen.getAllByRole('radio')).toEqual([
+      screen.getByRole('radio', { name: 'Recent' }),
+      screen.getByRole('radio', { name: 'Calendar' }),
     ])
     expect(screen.getByLabelText('Recent')).toBeChecked()
     expect(screen.getByLabelText('Calendar')).not.toBeChecked()
@@ -115,7 +114,7 @@ describe('RecordsDestination', () => {
     expect(onStartWorkout).toHaveBeenCalledOnce()
   })
 
-  it('switches Calendar to List and back without replacing the Records header', async () => {
+  it('switches between Calendar and Recent while keeping navigation available', async () => {
     render(
       <RecordsDestination
         loadSessions={async () => []}
@@ -123,25 +122,21 @@ describe('RecordsDestination', () => {
       />,
     )
 
-    const heading = await screen.findByRole('heading', { name: 'Records' })
-    const switcher = screen.getByRole('group', {
-      name: 'Records representation',
-    })
-    expect(screen.getByRole('heading', { name: 'Records' })).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Records' })
+    expect(
+      screen.getByRole('group', { name: 'Records representation' }),
+    ).toBeInTheDocument()
 
     fireEvent.click(screen.getByLabelText('Recent'))
     expect(screen.getByText('No completed sessions yet.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Records' })).toBe(heading)
-    expect(screen.getByRole('group', { name: 'Records representation' })).toBe(
-      switcher,
-    )
+    expect(screen.getByRole('radio', { name: 'Recent' })).toBeChecked()
 
     fireEvent.click(screen.getByLabelText('Calendar'))
     expect(screen.getByRole('heading', { name: 'Records' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Records' })).toBe(heading)
-    expect(screen.getByRole('group', { name: 'Records representation' })).toBe(
-      switcher,
-    )
+    expect(screen.getByRole('radio', { name: 'Calendar' })).toBeChecked()
+    expect(
+      screen.getByRole('group', { name: 'Records representation' }),
+    ).toBeInTheDocument()
   })
 
   it('restores List focus to the stable originating session row', async () => {

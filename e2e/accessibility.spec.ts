@@ -201,9 +201,15 @@ test('heatmap exposes activity without color and supports keyboard date selectio
   await page.keyboard.press('Enter')
   await expect(previous).toHaveAttribute('aria-pressed', 'true')
   await expect(day).toContainText('No saved sessions on this day.')
-  expect(
-    await previous.evaluate((node) => getComputedStyle(node).outlineStyle),
-  ).not.toBe('none')
+  const focusOutline = await previous.evaluate((node) => {
+    const style = getComputedStyle(node)
+    return {
+      style: style.outlineStyle,
+      width: Number.parseFloat(style.outlineWidth),
+    }
+  })
+  expect(focusOutline.style).not.toBe('none')
+  expect(focusOutline.width).toBeGreaterThan(0)
   await expectNoHorizontalOverflow(page)
 })
 

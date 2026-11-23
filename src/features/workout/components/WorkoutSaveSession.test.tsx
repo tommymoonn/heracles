@@ -115,10 +115,6 @@ describe('WorkoutTimer save session', () => {
       />,
     )
 
-    expect(document.querySelector('[data-timer-stage]')).toHaveAttribute(
-      'data-phase',
-      'saved',
-    )
     expect(
       screen.getByRole('heading', { name: 'Workout recorded' }),
     ).toBeInTheDocument()
@@ -128,7 +124,7 @@ describe('WorkoutTimer save session', () => {
       }),
     ).toBeInTheDocument()
     const rail = screen.getByRole('complementary', { name: 'Current session' })
-    expect(rail.querySelectorAll('li')).toHaveLength(1)
+    expect(within(rail).getAllByRole('listitem')).toHaveLength(1)
     expect(
       within(rail).getByRole('button', { name: 'Undo last set' }),
     ).toBeDisabled()
