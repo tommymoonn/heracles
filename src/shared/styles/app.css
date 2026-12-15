@@ -377,6 +377,36 @@ html[data-theme='light'] {
     transition: none;
   }
 
+  /* Calendar heat: activity level as tint. The dot marker stays as the
+     non-colour indicator (forced colours, colour-vision differences). */
+  :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='1'] {
+    background-color: color-mix(in srgb, var(--success) 16%, transparent);
+  }
+
+  :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='2'] {
+    background-color: color-mix(in srgb, var(--success) 30%, transparent);
+  }
+
+  :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='3'] {
+    background-color: color-mix(in srgb, var(--success) 45%, transparent);
+  }
+
+  :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='4'] {
+    background-color: var(--success);
+    color: var(--canvas);
+  }
+
+  /* Days outside the shown month keep only the dot: a dimmed tint would
+     fail contrast and compete with the month being read. */
+  [data-calendar-day][data-outside-month] {
+    background-color: transparent;
+    color: var(--subtle);
+  }
+
+  [data-calendar-swatch][data-activity-level='0'] {
+    background-color: var(--raised);
+  }
+
   /* Saved moment: ring settles, then the check draws (overlapping). */
   [data-saved-ring] {
     transform-origin: center;

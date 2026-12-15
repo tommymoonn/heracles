@@ -29,7 +29,7 @@ export const SessionSummaryRow = forwardRef<
     return (
       <button
         aria-label={`${formatDateTime(row.startedAtMs)} ${formatDuration(row.workoutDurationMs)} workout · ${row.setCount} ${setLabel}`}
-        className="flex w-full items-center justify-between gap-3 border-t border-line bg-transparent py-[15px] text-left text-text transition-colors duration-[130ms] hover:bg-raised focus-visible:bg-raised focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+        className="press-row group flex w-full items-center justify-between gap-3 border-t border-line bg-transparent px-1 py-[14px] text-left text-text hover:bg-raised focus-visible:bg-raised focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px]"
         onClick={() => onOpen(row.id)}
         ref={ref}
         type="button"
@@ -49,7 +49,9 @@ export const SessionSummaryRow = forwardRef<
             Started {formatDateTime(row.startedAtMs)}
           </time>
         </span>
-        <LucideIcon name="arrow-right" size={15} />
+        <span className="text-subtle transition-[translate,color] duration-(--duration-press) ease-out group-hover:translate-x-0.5 group-hover:text-text motion-reduce:group-hover:translate-x-0">
+          <LucideIcon name="chevron-right" size={15} />
+        </span>
       </button>
     )
   }
@@ -57,40 +59,32 @@ export const SessionSummaryRow = forwardRef<
   return (
     <button
       aria-label={`${formatDateTime(row.startedAtMs)} ${formatDuration(row.workoutDurationMs)} workout · ${row.setCount} ${setLabel}`}
-      className="grid min-h-[82px] w-full grid-cols-[minmax(0,1fr)_140px_100px_22px] items-center gap-[14px] border-b border-line bg-transparent px-[22px] py-[13px] text-left text-text transition-colors duration-[130ms] hover:bg-raised focus-visible:bg-raised focus-visible:outline-2 focus-visible:outline-focus mobile-down:min-h-[78px] mobile-down:grid-cols-[minmax(0,1fr)_66px_50px_14px] mobile-down:gap-[7px] mobile-down:px-3 mobile-down:py-[11px] motion-reduce:transition-none"
+      className="press-row group grid min-h-[76px] w-full grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-6 border-b border-line bg-transparent px-5 py-4 text-left text-text hover:bg-raised focus-visible:bg-raised focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px] mobile-down:gap-3 mobile-down:px-4"
       onClick={() => onOpen(row.id)}
       ref={ref}
       type="button"
     >
       <span className="min-w-0">
         <time
-          className="block text-[15px] font-semibold leading-[1.45] mobile-down:text-sm"
+          className="block truncate text-[15px] font-semibold leading-[1.4]"
           dateTime={new Date(row.startedAtMs).toISOString()}
         >
           {formatDateTime(row.startedAtMs)}
         </time>
-        <span className="mt-1 block text-[13px] leading-[1.45] text-muted mobile-down:text-xs">
+        <span className="mt-0.5 block text-[13px] leading-[1.4] text-muted">
           Started {startedTime.format(row.startedAtMs)}
         </span>
       </span>
-      <span className="min-w-0">
-        <span className="block text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
+      <span className="text-right">
+        <span className="block text-[15px] font-semibold leading-[1.4] tabular-nums">
           {formatDuration(row.workoutDurationMs)}
         </span>
-        <span className="mt-1 hidden text-xs leading-[1.35] text-subtle mobile-down:block">
-          Duration
+        <span className="mt-0.5 block text-[13px] leading-[1.4] text-muted tabular-nums">
+          {row.setCount} {setLabel}
         </span>
       </span>
-      <span className="min-w-0">
-        <span className="block text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
-          {row.setCount}
-        </span>
-        <span className="mt-1 hidden text-xs leading-[1.35] text-subtle mobile-down:block">
-          Sets
-        </span>
-      </span>
-      <span className="justify-self-end text-muted">
-        <LucideIcon name="arrow-right" size={16} />
+      <span className="text-subtle transition-[translate,color] duration-(--duration-press) ease-out group-hover:translate-x-0.5 group-hover:text-text motion-reduce:group-hover:translate-x-0">
+        <LucideIcon name="chevron-right" size={16} />
       </span>
     </button>
   )

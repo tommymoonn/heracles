@@ -36,6 +36,13 @@ const groupMonth = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 })
 
+/** "9h 40m" / "48m": a month's total at a glance. */
+function formatTotal(durationMs: number) {
+  const minutes = Math.round(durationMs / 60_000)
+  const hours = Math.floor(minutes / 60)
+  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`
+}
+
 export type RecordsDestinationProps = Readonly<{
   loadSessions: RecordsSessionLoader
   onOpenSession: (sessionId: string, context: RecordsOpenSessionContext) => void
@@ -144,32 +151,32 @@ export function RecordsDestination({
       </header>
       <section aria-label="Records content" className="min-w-0">
         {loadState.status === 'loading' ? (
-          <div
-            aria-busy="true"
-            aria-live="polite"
-            className="overflow-hidden rounded-control border border-line bg-surface forced-colors:border-[CanvasText]"
-            role="status"
-          >
-            <p className="px-[22px] pt-[18px] pb-2 text-[13px] text-muted">
-              Loading local records…
-            </p>
-            <div className="border-b border-line bg-raised px-[22px] py-[15px] text-overline uppercase text-muted">
-              Sessions
+          <div className="max-w-[760px]" role="status">
+            {/* Same geometry as the loaded list so nothing moves when the
+                sessions arrive. */}
+            <p className="sr-only">Loading local records…</p>
+            <div className="mb-2 flex h-[15px] items-center px-1">
+              <div className="h-2.5 w-28 rounded-[2px] bg-raised" />
             </div>
-            {Array.from({ length: 5 }, (_, index) => (
-              <div
-                aria-hidden="true"
-                className="grid min-h-[82px] grid-cols-[minmax(0,1fr)_140px_100px_22px] items-center gap-[14px] border-b border-line px-[22px] last:border-b-0 mobile-down:min-h-[78px] mobile-down:grid-cols-[minmax(0,1fr)_66px_50px_14px] mobile-down:gap-[7px] mobile-down:px-3"
-                key={index}
-              >
-                <div className="space-y-3">
-                  <div className="h-3 w-[55%] rounded-[2px] bg-raised" />
-                  <div className="h-3 w-[38%] rounded-[2px] bg-raised" />
+            <div className="overflow-hidden rounded-control border border-line bg-surface forced-colors:border-[CanvasText]">
+              {Array.from({ length: 5 }, (_, index) => (
+                <div
+                  aria-hidden="true"
+                  className="grid min-h-[76px] grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-6 border-b border-line px-5 last:border-b-0 mobile-down:gap-3 mobile-down:px-4"
+                  key={index}
+                >
+                  <div className="space-y-2.5">
+                    <div className="h-3 w-[38%] rounded-[2px] bg-raised" />
+                    <div className="h-3 w-[26%] rounded-[2px] bg-raised" />
+                  </div>
+                  <div className="w-14 space-y-2.5">
+                    <div className="h-3 rounded-[2px] bg-raised" />
+                    <div className="ml-auto h-3 w-9 rounded-[2px] bg-raised" />
+                  </div>
+                  <div />
                 </div>
-                <div className="h-3 w-[72%] rounded-[2px] bg-raised" />
-                <div className="h-3 w-[60%] rounded-[2px] bg-raised" />
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         ) : null}
         {loadState.status === 'error' ? (
@@ -243,28 +250,29 @@ export function RecordsDestination({
         representation === 'list' ? (
           <section
             aria-label="Completed sessions"
-            className="overflow-hidden rounded-control border border-line bg-surface forced-colors:border-[CanvasText]"
+            className="grid max-w-[760px] gap-8"
           >
-            <div
-              aria-hidden="true"
-              className="grid grid-cols-[minmax(0,1fr)_140px_100px_22px] gap-[14px] border-b border-line px-[22px] py-[13px] text-xs font-semibold text-muted mobile-down:hidden"
-            >
-              <span>Session</span>
-              <span>Duration</span>
-              <span>Sets</span>
-              <span />
-            </div>
-            {groups.map(([month, monthRows], groupIndex) => (
-              <div
-                className="last:[&_li:last-child>button]:border-b-0"
-                key={month}
-              >
-                <h2
-                  className={`border-t border-line bg-raised px-[22px] py-[15px] text-overline uppercase text-muted mobile-down:px-[14px] mobile-down:py-[13px] ${groupIndex === 0 ? 'border-t-0' : ''}`}
+            {groups.map(([month, monthRows]) => (
+              <div key={month}>
+                <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+                  <h2 className="text-overline text-muted uppercase">
+                    {month}
+                  </h2>
+                  <span className="text-xs text-subtle tabular-nums">
+                    {monthRows.length}{' '}
+                    {monthRows.length === 1 ? 'session' : 'sessions'} ·{' '}
+                    {formatTotal(
+                      monthRows.reduce(
+                        (total, row) => total + row.workoutDurationMs,
+                        0,
+                      ),
+                    )}
+                  </span>
+                </div>
+                <ol
+                  aria-label={month}
+                  className="m-0 list-none overflow-hidden rounded-control border border-line bg-surface p-0 forced-colors:border-[CanvasText] [&_li:last-child>button]:border-b-0"
                 >
-                  {month}
-                </h2>
-                <ol aria-label={month} className="m-0 list-none p-0">
                   {monthRows.map((row) => (
                     <li key={row.id}>
                       <SessionSummaryRow

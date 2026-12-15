@@ -295,7 +295,7 @@ export function CalendarHeatmapSurface({
         </div>
         <div
           aria-label={monthFormatter.format(monthStart)}
-          className="grid grid-cols-7"
+          className="grid grid-cols-7 gap-1"
           role="grid"
           data-calendar
         >
@@ -314,7 +314,9 @@ export function CalendarHeatmapSurface({
                     <button
                       aria-label={`${formatDate(key)}, ${day?.sessions.length ?? 0} ${(day?.sessions.length ?? 0) === 1 ? 'session' : 'sessions'}, ${formatDuration(day?.totalWorkoutDurationMs ?? 0)} workout, activity level ${day?.level ?? 0} of 4${selectedDateKey === key ? ', selected' : ''}`}
                       aria-pressed={selectedDateKey === key}
-                      className={`flex h-16 w-full flex-col items-center justify-center gap-[5px] rounded-control border text-sm transition-colors duration-[130ms] mobile-down:h-[58px] compact-down:h-12 compact-down:text-[13px] motion-reduce:transition-none ${selectedDateKey === key ? 'border-text bg-raised font-bold text-text forced-colors:border-[CanvasText]' : 'border-transparent hover:bg-raised'} ${inMonth ? '' : 'font-normal text-muted'} ${isFuture ? 'cursor-not-allowed opacity-50' : ''} focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2`}
+                      className={`press flex h-14 w-full flex-col items-center justify-center gap-[5px] rounded-control border border-transparent text-sm tabular-nums mobile-down:h-12 compact-down:h-11 compact-down:text-[13px] ${selectedDateKey === key ? 'font-bold shadow-[inset_0_0_0_2px_var(--text)] forced-colors:border-[CanvasText]' : ''} ${day?.level ? '' : 'hover:bg-raised'} ${inMonth ? '' : 'font-normal'} ${key === referenceKey ? 'underline decoration-2 underline-offset-[5px]' : ''} ${isFuture ? 'cursor-not-allowed opacity-30' : ''} focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2`}
+                      data-calendar-day
+                      data-outside-month={inMonth ? undefined : ''}
                       data-activity-level={day?.level ?? 0}
                       disabled={isFuture}
                       onClick={() => selectDate(key)}
@@ -332,7 +334,7 @@ export function CalendarHeatmapSurface({
                         <span
                           aria-hidden="true"
                           data-activity-marker
-                          className={`size-[5px] rounded-full ${selectedDateKey === key ? 'bg-text' : 'bg-muted'} forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]`}
+                          className="size-[5px] rounded-full bg-current opacity-70 forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText] forced-colors:opacity-100"
                         />
                       ) : (
                         <span aria-hidden="true" className="size-[5px]" />
@@ -343,10 +345,25 @@ export function CalendarHeatmapSurface({
             </div>
           ))}
         </div>
+        <div
+          aria-hidden="true"
+          className="mt-4 flex items-center justify-end gap-1.5 text-xs text-muted forced-colors:hidden"
+        >
+          Less
+          {[0, 1, 2, 3, 4].map((level) => (
+            <span
+              className="size-3 rounded-[2px] border border-line"
+              data-activity-level={level}
+              data-calendar-swatch
+              key={level}
+            />
+          ))}
+          More
+        </div>
       </section>
       <section
         aria-label="Selected day"
-        className="flex h-[574px] min-w-0 flex-col overflow-hidden border-l border-line px-5 py-[25px] tablet-down:h-[220px] tablet-down:border-t tablet-down:border-l-0 mobile-down:px-4 mobile-down:py-5"
+        className="flex min-w-0 flex-col overflow-hidden border-l border-line px-5 py-[25px] min-[821px]:[contain:size] tablet-down:h-[260px] tablet-down:border-t tablet-down:border-l-0 mobile-down:px-4 mobile-down:py-5"
         id="selected-day-results"
         ref={selectedDayRef}
         tabIndex={-1}
