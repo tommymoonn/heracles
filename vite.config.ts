@@ -3,9 +3,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 /**
- * DM Sans uses font-display: optional (no reflow when it arrives late), so it
- * must start downloading with the HTML rather than when React first renders
- * text. Preload the hashed latin files the build emits.
+ * Start downloading DM Sans with the HTML rather than when React first
+ * renders text, so it is usually ready before first paint. Preload the
+ * hashed latin files the build emits.
  */
 function preloadFonts(): Plugin {
   return {
