@@ -498,7 +498,7 @@ export function WorkoutTimer({
     state.status !== 'idle' ? (
       <button
         aria-label="Open set log"
-        className="press hidden h-10 items-center gap-1.5 rounded-control border-0 bg-transparent px-2.5 text-[13px] font-button text-muted tabular-nums hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus tablet-down:inline-flex"
+        className="press hidden h-10 items-center gap-1.5 pointer-coarse:h-11 rounded-control border-0 bg-transparent px-2.5 text-[13px] font-button text-muted tabular-nums hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus tablet-down:inline-flex"
         onClick={() => {
           setSetLogInitialFocus('back')
           setSurface('set-log')

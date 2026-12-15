@@ -4,6 +4,11 @@ export interface FieldProps {
   id: string
   label: ReactNode
   description?: ReactNode
+  /**
+   * Keeps the description for assistive technology only. It is taken out of
+   * the grid flow entirely, so it adds no gap above the input.
+   */
+  descriptionHidden?: boolean
   error?: ReactNode
   inputRef?: Ref<HTMLInputElement>
   inputProps?: Omit<
@@ -16,6 +21,7 @@ export function Field({
   id,
   label,
   description,
+  descriptionHidden = false,
   error,
   inputRef,
   inputProps,
@@ -37,7 +43,11 @@ export function Field({
       </label>
       {description ? (
         <div
-          className="text-support leading-[1.45] text-muted"
+          className={
+            descriptionHidden
+              ? 'sr-only'
+              : 'text-support leading-[1.45] text-muted'
+          }
           id={descriptionId}
         >
           {description}

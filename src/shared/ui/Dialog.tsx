@@ -290,6 +290,7 @@ export function Dialog({
           <div
             className="-mx-5 cursor-grab touch-none px-5 pt-2.5 pb-3 select-none active:cursor-grabbing"
             data-sheet-handle
+            onLostPointerCapture={handleDragEnd}
             onPointerCancel={handleDragEnd}
             onPointerDown={handleDragStart}
             onPointerMove={handleDragMove}

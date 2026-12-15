@@ -374,6 +374,11 @@ html[data-theme='light'] {
     color: var(--canvas);
   }
 
+  /* Avoid single-word last lines in body copy. */
+  p {
+    text-wrap: pretty;
+  }
+
   :root[data-theme='pending'] body {
     visibility: hidden;
   }

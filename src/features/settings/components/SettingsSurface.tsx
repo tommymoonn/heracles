@@ -370,9 +370,8 @@ export function SettingsSurface({
                           ? 'Use a whole number from 0 to 999.'
                           : undefined
                       }
-                      description={
-                        <span className="sr-only">Whole numbers only.</span>
-                      }
+                      description="Whole numbers only."
+                      descriptionHidden
                     />
                   </div>
                   <div className="min-w-0">
@@ -396,21 +395,27 @@ export function SettingsSurface({
                           ? 'Use a whole number from 0 to 59.'
                           : undefined
                       }
-                      description={
-                        <span className="sr-only">Whole numbers only.</span>
-                      }
+                      description="Whole numbers only."
+                      descriptionHidden
                     />
                   </div>
-                  <Button
-                    // Each input sits under its label line (12px × 1.4) and
-                    // two 7px grid gaps (label, sr-only description). The
-                    // same offset lines the 44px button up with the inputs.
-                    className="mt-[calc(12px*1.4+14px)] compact-down:col-span-2 compact-down:mt-0 compact-down:w-full"
-                    onClick={saveRestDuration}
-                    variant="primary"
-                  >
-                    Save target
-                  </Button>
+                  {/* Mirrors a Field's label row so the 44px button lines up
+                      with the 44px inputs without hard-coded offsets. */}
+                  <div className="grid gap-[7px] compact-down:col-span-2">
+                    <span
+                      aria-hidden="true"
+                      className="invisible block text-compact leading-[1.4] compact-down:hidden"
+                    >
+                      &nbsp;
+                    </span>
+                    <Button
+                      className="compact-down:w-full"
+                      onClick={saveRestDuration}
+                      variant="primary"
+                    >
+                      Save target
+                    </Button>
+                  </div>
                 </div>
                 <div
                   aria-label="Rest target presets"
