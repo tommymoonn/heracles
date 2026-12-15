@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
 
+import { DigitCells, FixedDigits } from '../../../shared/ui'
+
 export type TimerStagePhase =
   'idle' | 'active' | 'rest' | 'overtime' | 'paused' | 'finishing' | 'saved'
 
@@ -44,7 +46,7 @@ function ClockText({ value }: Readonly<{ value: string }>) {
           :
         </span>
       ) : null}
-      {part}
+      <DigitCells value={part} />
     </Fragment>
   ))
 }
@@ -76,7 +78,8 @@ function SavedMark() {
   return (
     <svg
       aria-hidden="true"
-      className="mb-4 text-success mobile-down:mb-3"
+      // Out of flow, so the celebration never moves the clock.
+      className="absolute bottom-full left-1/2 mb-4 -translate-x-1/2 text-success mobile-down:mb-3"
       data-saved-ring
       height="44"
       viewBox="0 0 44 44"
@@ -163,8 +166,8 @@ export function TimerStage({
         className="flex min-h-0 flex-1 flex-col items-center justify-center py-8 text-center mobile-down:py-6 short-mobile:py-4"
         data-stage-center
       >
-        {celebrate ? <SavedMark /> : null}
-        <p className="text-compact font-bold leading-[1.4] tracking-[0.1em] text-muted mobile-down:tracking-[0.08em] forced-colors:text-[CanvasText]">
+        <p className="relative text-compact font-bold leading-[1.4] tracking-[0.1em] text-muted mobile-down:tracking-[0.08em] forced-colors:text-[CanvasText]">
+          {celebrate ? <SavedMark /> : null}
           {context}
         </p>
         <h2
@@ -192,20 +195,38 @@ export function TimerStage({
               {title}
             </p>
           )
-        ) : null}
+        ) : (
+          // Holds the title line so the clock stays put when a titled phase
+          // follows (Start moves idle to "Set in progress").
+          <p
+            aria-hidden="true"
+            className="invisible mt-4 text-state mobile-down:mt-3 mobile-down:text-lg short-mobile:text-base"
+          >
+            &nbsp;
+          </p>
+        )}
         {error || caption ? (
           <p
-            className={`mt-2 max-w-[48ch] text-[14px] leading-[1.55] text-pretty mobile-down:text-[13px] mobile-down:leading-[1.45] short-mobile:text-xs ${error ? 'text-danger' : 'text-muted'}`}
+            className={`mt-2 min-h-[1lh] max-w-[48ch] text-[14px] leading-[1.55] text-pretty mobile-down:text-[13px] mobile-down:leading-[1.45] short-mobile:text-xs ${error ? 'text-danger' : 'text-muted'}`}
             role={error ? 'alert' : phase === 'saved' ? 'status' : undefined}
           >
             {error ?? caption}
           </p>
-        ) : null}
+        ) : (
+          // One caption line is always reserved, so Finish and Save do not
+          // move the clock when their caption appears.
+          <p
+            aria-hidden="true"
+            className="invisible mt-2 text-[14px] leading-[1.55] mobile-down:text-[13px] mobile-down:leading-[1.45] short-mobile:text-xs"
+          >
+            &nbsp;
+          </p>
+        )}
       </div>
 
       <div
         aria-label={idle ? 'Session setup' : 'Session summary'}
-        className={`grid min-h-16 min-w-0 items-center gap-2 border-t border-line py-3 mobile-down:min-h-14 ${idle ? 'grid-cols-1' : 'grid-cols-3'}`}
+        className={`grid min-h-16 min-w-0 items-center gap-2 border-t border-line py-3 mobile-down:min-h-[66px] ${idle ? 'grid-cols-1' : 'grid-cols-3'}`}
         role="group"
       >
         {idle ? (
@@ -226,11 +247,11 @@ export function TimerStage({
         )}
       </div>
 
-      {adjustments ? (
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 pb-3 compact-down:gap-1">
-          {adjustments}
-        </div>
-      ) : null}
+      {/* Always reserved: rest adds the ±10 sec controls, and without a fixed
+          slot the clock would move up every time rest begins. */}
+      <div className="mb-3 flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-2 compact-down:gap-1">
+        {adjustments}
+      </div>
 
       <div className="flex min-w-0 flex-col gap-2">
         <div
@@ -254,8 +275,8 @@ function Metric({ label, value }: Readonly<{ label: string; value: string }>) {
       <span className="text-overline leading-[1.4] uppercase tracking-[0.12em] text-muted mobile-down:text-[10px] mobile-down:tracking-[0.08em]">
         {label}
       </span>
-      <strong className="text-[16px] font-semibold leading-[1.2] tabular-nums lining-nums mobile-down:text-[15px]">
-        {value}
+      <strong className="text-[16px] font-semibold leading-[1.2] mobile-down:text-[15px]">
+        <FixedDigits value={value} />
       </strong>
     </div>
   )

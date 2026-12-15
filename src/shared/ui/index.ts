@@ -29,3 +29,4 @@ export {
   type LucideIconName,
   type LucideIconProps,
 } from './LucideIcon'
+export { DigitCells, FixedDigits, type FixedDigitsProps } from './FixedDigits'

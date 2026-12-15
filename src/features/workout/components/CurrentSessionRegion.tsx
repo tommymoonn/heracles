@@ -30,7 +30,9 @@ export function CurrentSessionRegion({
       className="flex min-h-[108px] min-w-0 flex-col overflow-hidden rounded-control border border-line bg-surface px-5 py-4 min-[1101px]:[contain:size] wide-down:h-[320px] tablet-down:hidden forced-colors:border-[CanvasText]"
       data-timer-set-log
     >
-      <header className="flex flex-none items-center justify-between gap-3">
+      {/* min-h matches the Undo button so the list does not drop when it
+          appears after Start. */}
+      <header className="flex min-h-9 flex-none items-center justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-3">
           <h2 className="m-0 text-[15px] font-semibold tracking-[-0.035em]">
             Set log

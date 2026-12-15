@@ -1,3 +1,5 @@
+import { FixedDigits } from '../../shared/ui'
+
 export type ActiveWorkoutPresentation = Readonly<{
   desktopText: string
   mobileText: string
@@ -23,7 +25,9 @@ export function ActiveWorkoutIndicator({
         aria-hidden="true"
         className="size-[7px] flex-none rounded-full bg-current"
       />
-      <span className="min-w-0 truncate">{status.desktopText}</span>
+      <span className="min-w-0 truncate">
+        <FixedDigits value={status.desktopText} />
+      </span>
     </>
   ) : (
     <span aria-hidden="true" className="invisible text-[12px] font-bold">

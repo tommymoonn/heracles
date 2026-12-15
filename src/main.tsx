@@ -3,11 +3,6 @@ import { createRoot } from 'react-dom/client'
 
 import './shared/styles/app.css'
 
-import '@fontsource/dm-sans/latin-400.css'
-import '@fontsource/dm-sans/latin-500.css'
-import '@fontsource/dm-sans/latin-600.css'
-import '@fontsource/dm-sans/latin-700.css'
-
 import { AppRouter } from './app/router'
 import { createThemePreferenceController } from './features/settings/themePreference'
 
