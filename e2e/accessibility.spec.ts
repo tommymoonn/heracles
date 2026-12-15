@@ -106,6 +106,15 @@ for (const theme of ['Light', 'Dark'] as const) {
     await importFixture(page, 1, 2)
 
     async function audit(surface: string) {
+      // Surfaces fade in (dialogs, menus). Measure contrast on the settled
+      // state, not mid-entrance at partial opacity.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .map((animation) => animation.finished.catch(() => undefined)),
+        ),
+      )
       const result = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
         .analyze()

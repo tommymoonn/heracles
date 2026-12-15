@@ -35,6 +35,8 @@ const SHEET_EXIT_MS = 220
 const SHEET_DISMISS_DISTANCE = 120
 /** Release velocity (px/ms) that dismisses regardless of distance. */
 const SHEET_DISMISS_VELOCITY = 0.11
+/** Travel (px) before velocity counts, so a jittery tap never dismisses. */
+const SHEET_FLICK_MIN_DISTANCE = 10
 
 const modalClasses =
   'fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[min(460px,calc(100vw-36px))] max-w-[calc(100vw-30px)] rounded-dialog border'
@@ -67,13 +69,17 @@ export function Dialog({
   presentation = 'modal',
   className,
   onClick,
+  onPointerDown,
   ...dialogProps
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const closingFromPropsRef = useRef(false)
-  const exitingRef = useRef(false)
+  /** Running exit animations; null when no exit is in flight. */
+  const exitRef = useRef<readonly Animation[] | null>(null)
   const dragRef = useRef<DragState | null>(null)
+  /** Whether the current press started on the backdrop (the dialog box). */
+  const pressOnBackdropRef = useRef(false)
   const titleId = useId()
   const descriptionId = useId()
   const sheet = presentation === 'sheet'
@@ -87,7 +93,7 @@ export function Dialog({
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null
-      exitingRef.current = false
+      cancelExit(dialog)
       dialog.showModal()
       const initialFocusTarget = dialog.querySelector<HTMLElement>(
         '[autofocus], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
@@ -101,6 +107,14 @@ export function Dialog({
       dialog.close()
     }
   }, [open])
+
+  /** Stops an in-flight exit and clears everything it applied. */
+  function cancelExit(dialog: HTMLDialogElement) {
+    exitRef.current?.forEach((animation) => animation.cancel())
+    exitRef.current = null
+    dialog.inert = false
+    dialog.style.translate = ''
+  }
 
   function restoreFocus() {
     const returnTarget = returnFocusRef.current
@@ -119,21 +133,23 @@ export function Dialog({
       restoreFocus()
       return
     }
-    if (exitingRef.current) return
+    if (exitRef.current) return
 
     if (typeof dialog.animate !== 'function') {
       dialog.close()
       return
     }
 
-    exitingRef.current = true
+    // The exit is a decision already made: nothing inside stays operable.
+    dialog.inert = true
     const reduce = prefersReducedMotion()
+    const duration = sheet ? SHEET_EXIT_MS : DIALOG_EXIT_MS
     const surface = sheet
       ? dialog.animate(
           reduce
             ? [{ opacity: 1 }, { opacity: 0 }]
             : [{ translate: `0 ${fromOffset}px` }, { translate: '0 100%' }],
-          { duration: SHEET_EXIT_MS, easing: EASE_DRAWER, fill: 'forwards' },
+          { duration, easing: EASE_DRAWER, fill: 'forwards' },
         )
       : dialog.animate(
           reduce
@@ -142,32 +158,36 @@ export function Dialog({
                 { opacity: 1, scale: 1 },
                 { opacity: 0, scale: 0.96 },
               ],
-          { duration: DIALOG_EXIT_MS, easing: EASE_OUT, fill: 'forwards' },
+          { duration, easing: EASE_OUT, fill: 'forwards' },
         )
+    const animations: Animation[] = [surface]
     try {
-      dialog.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: sheet ? SHEET_EXIT_MS : DIALOG_EXIT_MS,
-        easing: 'ease',
-        fill: 'forwards',
-        pseudoElement: '::backdrop',
-      })
+      animations.push(
+        dialog.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration,
+          easing: 'ease',
+          fill: 'forwards',
+          pseudoElement: '::backdrop',
+        }),
+      )
     } catch {
       // Older engines cannot target ::backdrop; the surface still animates.
     }
+    exitRef.current = animations
 
     void surface.finished
       .catch(() => undefined)
       .then(() => {
-        dialog.style.translate = ''
+        // A reopen (or a newer exit) replaced this one: leave it alone.
+        if (exitRef.current !== animations) return
         if (dialog.open) dialog.close()
-        dialog.getAnimations().forEach((animation) => animation.cancel())
+        cancelExit(dialog)
       })
   }
 
   function handleClose() {
     const closedFromProps = closingFromPropsRef.current
     closingFromPropsRef.current = false
-    exitingRef.current = false
 
     if (!closedFromProps) {
       onClose()
@@ -178,7 +198,7 @@ export function Dialog({
   function handleDragStart(event: ReactPointerEvent<HTMLDivElement>) {
     const dialog = dialogRef.current
     // One drag at a time; ignore extra fingers and presses on controls.
-    if (!dialog || dragRef.current || exitingRef.current) return
+    if (!dialog || dragRef.current || exitRef.current) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
     if ((event.target as Element).closest('button, a, input, select')) return
 
@@ -214,8 +234,8 @@ export function Dialog({
     dialog.style.transition = ''
 
     if (
-      drag.offset > 0 &&
-      (drag.offset > SHEET_DISMISS_DISTANCE ||
+      drag.offset > SHEET_DISMISS_DISTANCE ||
+      (drag.offset >= SHEET_FLICK_MIN_DISTANCE &&
         velocity > SHEET_DISMISS_VELOCITY)
     ) {
       requestClose(drag.offset)
@@ -263,9 +283,12 @@ export function Dialog({
         onClick?.(event)
         if (event.defaultPrevented) return
         // The dialog box has no padding of its own, so a click whose target
-        // is the <dialog> itself landed on the backdrop.
+        // is the <dialog> itself landed on the backdrop. The press must also
+        // have started there: dragging out of a button is not a dismissal.
+        const startedOnBackdrop = pressOnBackdropRef.current
+        pressOnBackdropRef.current = false
         if (event.target === dialogRef.current) {
-          requestClose()
+          if (startedOnBackdrop) requestClose()
           return
         }
         if (
@@ -276,6 +299,10 @@ export function Dialog({
         }
       }}
       onClose={handleClose}
+      onPointerDown={(event) => {
+        onPointerDown?.(event)
+        pressOnBackdropRef.current = event.target === dialogRef.current
+      }}
       ref={dialogRef}
       tabIndex={-1}
     >

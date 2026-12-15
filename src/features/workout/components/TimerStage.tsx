@@ -135,9 +135,12 @@ export function TimerStage({
   return (
     <section
       aria-label="Workout timer"
-      // The minimum height holds the tallest phase (saved), so the stage and
-      // its clock never jump when the phase changes.
-      className="relative flex min-h-[640px] w-full min-w-0 flex-col px-[30px] pt-6 pb-6 wide-down:px-[22px] mobile-down:min-h-[max(560px,calc(100dvh-54px-90px-env(safe-area-inset-bottom)))] mobile-down:px-0 mobile-down:pt-3 mobile-down:pb-4"
+      // Every phase reserves the same rows, so the stage's natural height is
+      // identical across phases and the clock never moves. The minimum only
+      // adds breathing room where there is height to spare; short viewports
+      // compact instead, so the primary action stays above the fold.
+      // svh (not dvh) keeps the height still while mobile toolbars move.
+      className="relative flex min-h-[640px] w-full min-w-0 flex-col px-[30px] pt-6 pb-6 wide-down:px-[22px] mobile-down:min-h-[calc(100svh-54px-90px-env(safe-area-inset-bottom))] mobile-down:px-0 mobile-down:pt-3 mobile-down:pb-4 short-desktop:min-h-0 short-desktop:pt-4 short-desktop:pb-4 short-tablet:min-h-0 short-mobile:pt-1 short-mobile:pb-3"
       data-phase={phase}
       data-timer-stage
     >
@@ -163,7 +166,7 @@ export function TimerStage({
       </div>
 
       <div
-        className="flex min-h-0 flex-1 flex-col items-center justify-center py-8 text-center mobile-down:py-6 short-mobile:py-4"
+        className="flex min-h-0 flex-1 flex-col items-center justify-center py-8 text-center mobile-down:py-6 short-desktop:py-3 short-tablet:py-2 short-mobile:py-2"
         data-stage-center
       >
         <p className="relative text-compact font-bold leading-[1.4] tracking-[0.1em] text-muted mobile-down:tracking-[0.08em] forced-colors:text-[CanvasText]">
@@ -171,14 +174,17 @@ export function TimerStage({
           {context}
         </p>
         <h2
-          className={`mt-3 max-w-full text-clock whitespace-nowrap tabular-nums lining-nums transition-colors duration-200 mobile-down:mt-2 mobile-down:text-clock-mobile ${phase === 'overtime' ? 'text-warn' : phase === 'idle' ? 'text-subtle' : 'text-text'}`}
-          // The split colon is decorative; keep the name exactly "01:29".
-          aria-label={clock}
+          className={`mt-3 max-w-full text-clock whitespace-nowrap tabular-nums lining-nums transition-colors duration-200 mobile-down:mt-2 mobile-down:text-clock-mobile short-desktop:text-[clamp(56px,13vh,104px)] short-tablet:text-[clamp(56px,13vh,104px)] short-mobile:text-[min(20vw,15svh)] ${phase === 'overtime' ? 'text-warn' : phase === 'idle' ? 'text-subtle' : 'text-text'}`}
           data-timer-clock
           ref={clockRef}
           tabIndex={-1}
         >
-          <ClockText value={clock} />
+          {/* One readable copy; the visual cells and colon are hidden so no
+              reader announces the time in fragments. */}
+          <span className="sr-only">{clock}</span>
+          <span aria-hidden="true">
+            <ClockText value={clock} />
+          </span>
         </h2>
         {title ? (
           titleAsHeading ? (

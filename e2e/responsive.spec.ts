@@ -150,10 +150,20 @@ test('reduced motion and text enlargement keep controls reachable', async ({
   const start = page.getByRole('button', { name: 'Start workout', exact: true })
   // Reduced motion removes movement (press scale, slides) but keeps colour
   // and opacity fades, which aid comprehension.
-  const pressScale = await start.evaluate((element) =>
-    getComputedStyle(element).getPropertyValue('--press-scale').trim(),
-  )
-  expect(pressScale).toBe('1')
+  const motionTokens = await start.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return Object.fromEntries(
+      ['--press-scale', '--pop-scale', '--dialog-scale', '--sheet-offset'].map(
+        (token) => [token, style.getPropertyValue(token).trim()],
+      ),
+    )
+  })
+  expect(motionTokens).toEqual({
+    '--press-scale': '1',
+    '--pop-scale': '1',
+    '--dialog-scale': '1',
+    '--sheet-offset': '0',
+  })
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
   await expectNoHorizontalOverflow(page)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
