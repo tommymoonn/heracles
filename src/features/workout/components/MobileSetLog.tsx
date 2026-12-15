@@ -33,9 +33,9 @@ export function MobileSetLog({
 
   return (
     <Dialog
-      className="w-[min(520px,calc(100vw-36px))]! p-6!"
       onClose={onClose}
       open
+      presentation="sheet"
       title={
         <>
           <span className="block">Set log</span>
@@ -59,7 +59,7 @@ export function MobileSetLog({
           </p>
         ) : null}
         {onUndoRequested ? (
-          <div className="mb-3 flex justify-end">
+          <div className="mb-1 flex justify-end">
             <Button
               aria-label={
                 canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
@@ -83,12 +83,15 @@ export function MobileSetLog({
         {rows.length === 0 ? (
           <p className="min-h-24 pt-2 text-sm text-muted">No sets yet.</p>
         ) : (
-          <div className="flex max-h-[min(55dvh,430px)] min-h-0 flex-col">
+          <div className="-mx-5 flex max-h-[min(55svh,430px)] min-h-0 flex-col border-t border-line px-5">
             <SessionSetRows rows={rows} />
           </div>
         )}
         <div className="mt-4 flex justify-end">
-          <Button onClick={onClose}>Close</Button>
+          {/* Closes through the sheet so it slides away instead of vanishing. */}
+          <Button data-dialog-close fullWidth>
+            Close
+          </Button>
         </div>
       </section>
     </Dialog>

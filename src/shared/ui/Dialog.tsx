@@ -288,7 +288,7 @@ export function Dialog({
       >
         {sheet ? (
           <div
-            className="-mx-5 cursor-grab touch-none px-5 pt-2.5 pb-3 active:cursor-grabbing"
+            className="-mx-5 cursor-grab touch-none px-5 pt-2.5 pb-3 select-none active:cursor-grabbing"
             data-sheet-handle
             onPointerCancel={handleDragEnd}
             onPointerDown={handleDragStart}
