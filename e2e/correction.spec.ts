@@ -53,7 +53,7 @@ for (const paused of [false, true]) {
     await expect(log.getByText(/(?:rest|live|paused) interval/i)).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
     await returnFromSetLog(page, isMobile)
-    await expect(page.getByText('Rest · Set 1', { exact: true })).toBeVisible()
+    await expect(page.getByText('Set 1 done', { exact: true })).toBeVisible()
     if (paused) {
       await expect(
         page.getByText('Resume when ready', { exact: true }),

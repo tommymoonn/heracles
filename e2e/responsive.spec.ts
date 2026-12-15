@@ -148,16 +148,12 @@ test('reduced motion and text enlargement keep controls reachable', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await importFixture(page, 2, 3)
   const start = page.getByRole('button', { name: 'Start workout', exact: true })
-  const transitionDurationMs = await start.evaluate((element) =>
-    getComputedStyle(element)
-      .transitionDuration.split(',')
-      .map((duration) => {
-        const value = Number.parseFloat(duration)
-        return duration.trim().endsWith('ms') ? value : value * 1_000
-      })
-      .reduce((maximum, duration) => Math.max(maximum, duration), 0),
+  // Reduced motion removes movement (press scale, slides) but keeps colour
+  // and opacity fades, which aid comprehension.
+  const pressScale = await start.evaluate((element) =>
+    getComputedStyle(element).getPropertyValue('--press-scale').trim(),
   )
-  expect(transitionDurationMs).toBeLessThanOrEqual(1)
+  expect(pressScale).toBe('1')
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
   await expectNoHorizontalOverflow(page)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()

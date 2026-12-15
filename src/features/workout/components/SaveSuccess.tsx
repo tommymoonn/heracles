@@ -22,6 +22,7 @@ export function SaveSuccess({
 }: SaveSuccessProps) {
   return (
     <TimerStage
+      celebrate
       phase="saved"
       status="Saved"
       context="SESSION DURATION"

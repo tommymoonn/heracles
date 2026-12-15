@@ -32,19 +32,26 @@ test('active Timer keeps the stage and set log reachable without horizontal over
     const logBounds = await log.boundingBox()
     if (!frameBounds || !stageBounds || !logBounds)
       throw new Error('Missing Timer layout bounds')
-    // The stage and set log should use the same column, regardless of their
-    // exact pixel dimensions or spacing tokens.
+    // The stage fills its frame. Above 1100px the set log sits beside the
+    // stage at the same height; below that it follows underneath.
     expect(stageBounds.x).toBeGreaterThanOrEqual(frameBounds.x - 1)
     expect(stageBounds.x + stageBounds.width).toBeLessThanOrEqual(
       frameBounds.x + frameBounds.width + 1,
     )
-    expect(logBounds.x).toBeGreaterThanOrEqual(frameBounds.x - 1)
-    expect(logBounds.x + logBounds.width).toBeLessThanOrEqual(
-      frameBounds.x + frameBounds.width + 1,
-    )
-    expect(logBounds.y).toBeGreaterThanOrEqual(
-      stageBounds.y + stageBounds.height - 1,
-    )
+    const viewport = page.viewportSize()
+    if (viewport && viewport.width > 1100) {
+      expect(logBounds.x).toBeGreaterThanOrEqual(
+        frameBounds.x + frameBounds.width - 1,
+      )
+      expect(Math.abs(logBounds.y - frameBounds.y)).toBeLessThanOrEqual(1)
+      expect(
+        Math.abs(logBounds.height - frameBounds.height),
+      ).toBeLessThanOrEqual(1)
+    } else {
+      expect(logBounds.y).toBeGreaterThanOrEqual(
+        frameBounds.y + frameBounds.height - 1,
+      )
+    }
   }
   await expectNoHorizontalOverflow(page)
 })

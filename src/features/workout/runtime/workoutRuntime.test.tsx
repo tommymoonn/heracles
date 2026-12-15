@@ -141,7 +141,7 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
     expect(alertService.stop).not.toHaveBeenCalled()
 
     render(<WorkoutTimer runtime={runtime} now={() => nowMs} />)
-    expect(screen.getByText('+00:15')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '+00:15' })).toBeInTheDocument()
   })
 
   it('keeps the real repeat scheduler active when Timer presentation detaches', () => {

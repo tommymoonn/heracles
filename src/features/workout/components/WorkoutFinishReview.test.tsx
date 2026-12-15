@@ -107,7 +107,7 @@ describe('WorkoutTimer finish review', () => {
     nowMs = 42_000
     fireEvent.click(screen.getByRole('button', { name: 'Continue workout' }))
 
-    expect(await screen.findByText(/rest · set 1/i)).toBeInTheDocument()
+    expect(await screen.findByText(/set 1 done/i)).toBeInTheDocument()
     expect(runtime.getState().status).toBe('resting')
     expect(getRestTiming(runtime.getState(), nowMs)?.elapsedMs).toBe(30_000)
     expect(screen.queryByRole('button', { name: 'Resume workout' })).toBeNull()

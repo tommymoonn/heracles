@@ -89,8 +89,8 @@ describe('WorkoutTimer rest loop', () => {
       />,
     )
 
-    expect(screen.getByText(/rest · set 1/i)).toBeInTheDocument()
-    expect(screen.getByText('01:00')).toBeInTheDocument()
+    expect(screen.getByText(/set 1 done/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '01:00' })).toBeInTheDocument()
     expect(
       within(screen.getByRole('group', { name: 'Session summary' })).getByText(
         '01:30',
@@ -111,7 +111,7 @@ describe('WorkoutTimer rest loop', () => {
     nowMs = 42_000
     fireEvent.click(screen.getByRole('button', { name: 'Complete next set' }))
     await flushAsyncWork()
-    expect(screen.getByText(/rest · set 2/i)).toBeInTheDocument()
+    expect(screen.getByText(/set 2 done/i)).toBeInTheDocument()
 
     const state = controller.getState()
     expect(state.status).toBe('resting')
@@ -131,7 +131,7 @@ describe('WorkoutTimer rest loop', () => {
     })
 
     render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
-    expect(screen.getByText(/rest · set 1/i)).toBeInTheDocument()
+    expect(screen.getByText(/set 1 done/i)).toBeInTheDocument()
 
     nowMs = 47_000
     await act(async () => {
@@ -139,7 +139,7 @@ describe('WorkoutTimer rest loop', () => {
     })
     await flushAsyncWork()
 
-    expect(screen.getByText('+00:15')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '+00:15' })).toBeInTheDocument()
     expect(
       within(screen.getByRole('group', { name: 'Session summary' })).getByText(
         '00:30',
@@ -166,7 +166,7 @@ describe('WorkoutTimer rest loop', () => {
 
     render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
 
-    expect(screen.getByText('+00:05')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '+00:05' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Pause workout' }))
     await flushAsyncWork()
 
@@ -186,7 +186,7 @@ describe('WorkoutTimer rest loop', () => {
     nowMs = 97_000
     fireEvent.click(screen.getByRole('button', { name: 'Resume workout' }))
     await flushAsyncWork()
-    expect(screen.getByText('+00:05')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '+00:05' })).toBeInTheDocument()
   })
 
   it('Complete next set stops the overtime alert and records the post-set interval immediately', async () => {

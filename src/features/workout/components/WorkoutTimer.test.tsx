@@ -281,7 +281,7 @@ describe('WorkoutTimer', () => {
         restTargetMs: 90_000,
       })
     })
-    expect(await screen.findByText(/^rest · set 1$/i)).toBeInTheDocument()
+    expect(await screen.findByText(/^set 1 done$/i)).toBeInTheDocument()
   })
 
   it('wires secondary Finish through the supported finishing transition', async () => {

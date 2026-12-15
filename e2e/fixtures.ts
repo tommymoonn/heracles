@@ -46,7 +46,7 @@ export async function completeSet(page: Page, number: number) {
     })
     .click()
   await expect(
-    page.getByText(`Rest · Set ${number}`, { exact: true }),
+    page.getByText(`Set ${number} done`, { exact: true }),
   ).toBeVisible()
   await expect(
     page.getByRole('button', { name: 'Complete next set', exact: true }),

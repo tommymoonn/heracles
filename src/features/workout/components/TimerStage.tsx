@@ -1,7 +1,10 @@
-import type { ReactNode, Ref } from 'react'
+import { Fragment, type ReactNode, type Ref } from 'react'
 
 export type TimerStagePhase =
   'idle' | 'active' | 'rest' | 'overtime' | 'paused' | 'finishing' | 'saved'
+
+/** Remaining share of the rest target, or `over` once the target passed. */
+export type RestProgress = Readonly<{ ratio: number; over: boolean }>
 
 export type TimerStageProps = Readonly<{
   phase: TimerStagePhase
@@ -9,7 +12,7 @@ export type TimerStageProps = Readonly<{
   setContext?: string
   context: string
   clock: string
-  title: string
+  title?: string
   caption?: string
   elapsed: string
   completedSets: number
@@ -24,24 +27,81 @@ export type TimerStageProps = Readonly<{
   titleId?: string
   titleAsHeading?: boolean
   idle?: boolean
+  restProgress?: RestProgress | null
+  celebrate?: boolean
 }>
 
-const stageClasses = [
-  'grid h-[548px] min-w-0 grid-rows-[43px_minmax(0,1fr)_64px_44px_56px_40px] gap-y-[10px] px-[30px] pt-[26px] pb-[22px]',
-  'wide-down:px-[22px]',
-  'mobile-down:h-[clamp(405px,calc(100dvh-194px),540px)] mobile-down:grid-rows-[40px_minmax(0,1fr)_52px_42px_52px_38px] mobile-down:gap-y-2 mobile-down:px-[15px] mobile-down:pt-[15px] mobile-down:pb-[14px]',
-  'compact-down:min-h-[382px] compact-down:grid-rows-[40px_minmax(0,1fr)_52px_auto_50px_38px] compact-down:gap-y-[5px] compact-down:px-3',
-  'short-mobile:h-[clamp(356px,calc(100dvh-190px),470px)] short-mobile:grid-rows-[30px_minmax(0,1fr)_48px_38px_48px_34px] short-mobile:gap-y-[5px] short-mobile:pt-[10px] short-mobile:pb-[10px]',
-  'short-tablet:h-auto short-tablet:min-h-[440px] short-tablet:grid-rows-[40px_minmax(175px,1fr)_40px_42px_52px_40px]',
-  'short-desktop:h-auto short-desktop:min-h-[552px] short-desktop:grid-rows-[43px_minmax(206px,1fr)_64px_44px_56px_40px]',
-].join(' ')
+/**
+ * Renders "01:29" with a lighter colon so minutes and seconds read as two
+ * groups. The colon stays in the text, so the accessible name is unchanged.
+ */
+function ClockText({ value }: Readonly<{ value: string }>) {
+  const parts = value.split(':')
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 ? (
+        <span className="mx-[0.02em] inline-block -translate-y-[0.06em] font-medium opacity-45">
+          :
+        </span>
+      ) : null}
+      {part}
+    </Fragment>
+  ))
+}
 
-const clockClasses = [
-  'mt-3 mb-1 max-w-full whitespace-nowrap text-clock font-semibold tabular-nums lining-nums',
-  'mobile-down:mt-[7px] mobile-down:mb-[2px] mobile-down:text-clock-mobile',
-  'compact-down:mt-[5px] compact-down:mb-0 compact-down:text-[52px] compact-down:leading-none',
-  'short-mobile:text-[clamp(50px,13vw,68px)]',
-].join(' ')
+function RestProgressBar({ progress }: Readonly<{ progress: RestProgress }>) {
+  return (
+    <div
+      aria-hidden="true"
+      className="absolute inset-x-0 top-0 h-[3px] overflow-hidden rounded-t-[3px] bg-line/80 mobile-down:h-1 mobile-down:rounded-none forced-colors:hidden"
+      data-rest-progress
+    >
+      <div
+        className={`h-full origin-left ${
+          progress.over
+            ? 'bg-warn transition-[transform,background-color] duration-300 ease-out'
+            : // Constant motion: linear, retargeted on every display tick.
+              'bg-text transition-[transform,background-color] duration-1000 ease-linear'
+        }`}
+        data-over={progress.over ? '' : undefined}
+        style={{
+          transform: `scaleX(${progress.over ? 1 : Math.min(1, Math.max(0, progress.ratio))})`,
+        }}
+      />
+    </div>
+  )
+}
+
+function SavedMark() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="mb-4 text-success mobile-down:mb-3"
+      data-saved-ring
+      height="44"
+      viewBox="0 0 44 44"
+      width="44"
+    >
+      <circle
+        cx="22"
+        cy="22"
+        r="21"
+        style={{ fill: 'color-mix(in srgb, currentColor 16%, transparent)' }}
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M14 22.5l5.5 5.5L30 17"
+        data-saved-check
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2.5"
+      />
+    </svg>
+  )
+}
 
 export function TimerStage({
   phase,
@@ -64,22 +124,28 @@ export function TimerStage({
   titleId,
   titleAsHeading = false,
   idle = false,
+  restProgress = null,
+  celebrate = false,
 }: TimerStageProps) {
   const warning = phase === 'rest' || phase === 'overtime' || phase === 'paused'
 
   return (
     <section
       aria-label="Workout timer"
-      className={`${stageClasses} w-full`}
+      // The minimum height holds the tallest phase (saved), so the stage and
+      // its clock never jump when the phase changes.
+      className="relative flex min-h-[640px] w-full min-w-0 flex-col px-[30px] pt-6 pb-6 wide-down:px-[22px] mobile-down:min-h-[max(560px,calc(100dvh-54px-90px-env(safe-area-inset-bottom)))] mobile-down:px-0 mobile-down:pt-3 mobile-down:pb-4"
       data-phase={phase}
       data-timer-stage
     >
-      <div className="flex min-w-0 items-start justify-between gap-2 mobile-down:min-h-10 mobile-down:items-center">
-        <div className="flex min-w-0 items-center gap-[7px] text-xs font-bold uppercase tracking-[0.07em] text-muted mobile-down:max-w-[58%] mobile-down:tracking-[0.025em] compact-down:max-w-[55%] compact-down:tracking-normal forced-colors:text-[CanvasText]">
+      {restProgress ? <RestProgressBar progress={restProgress} /> : null}
+
+      <div className="flex min-h-10 min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-[7px] text-xs font-bold tracking-[0.07em] text-muted uppercase mobile-down:max-w-[62%] mobile-down:tracking-[0.04em] compact-down:tracking-normal forced-colors:text-[CanvasText]">
           <span
             aria-hidden="true"
             data-status-indicator
-            className={`inline-block size-[7px] shrink-0 rounded-full ${phase === 'saved' ? 'bg-success' : warning ? 'bg-warn' : 'bg-text'} forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]`}
+            className={`inline-block size-[7px] shrink-0 rounded-full transition-colors duration-200 ${phase === 'saved' ? 'bg-success' : warning ? 'bg-warn' : 'bg-text'} forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]`}
           />
           <span>{status}</span>
           {setContext ? (
@@ -93,35 +159,43 @@ export function TimerStage({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-col items-center justify-center px-2 py-1 text-center mobile-down:px-0 mobile-down:py-0">
-        <p className="min-h-[18px] text-compact font-bold leading-[1.4] tracking-[0.085em] text-muted mobile-down:tracking-[0.06em] forced-colors:text-[CanvasText]">
+      <div
+        className="flex min-h-0 flex-1 flex-col items-center justify-center py-8 text-center mobile-down:py-6 short-mobile:py-4"
+        data-stage-center
+      >
+        {celebrate ? <SavedMark /> : null}
+        <p className="text-compact font-bold leading-[1.4] tracking-[0.1em] text-muted mobile-down:tracking-[0.08em] forced-colors:text-[CanvasText]">
           {context}
         </p>
         <h2
-          className={`${clockClasses} ${phase === 'overtime' ? 'text-warn' : 'text-text'}`}
+          className={`mt-3 max-w-full text-clock whitespace-nowrap tabular-nums lining-nums transition-colors duration-200 mobile-down:mt-2 mobile-down:text-clock-mobile ${phase === 'overtime' ? 'text-warn' : phase === 'idle' ? 'text-subtle' : 'text-text'}`}
+          // The split colon is decorative; keep the name exactly "01:29".
+          aria-label={clock}
           data-timer-clock
           ref={clockRef}
           tabIndex={-1}
         >
-          {clock}
+          <ClockText value={clock} />
         </h2>
-        {titleAsHeading ? (
-          <h2
-            id={titleId}
-            className="mt-[5px] text-state text-text text-balance outline-none mobile-down:text-lg short-mobile:text-base"
-            ref={titleRef}
-            tabIndex={titleRef ? -1 : undefined}
-          >
-            {title}
-          </h2>
-        ) : (
-          <p className="mt-[5px] text-state text-text text-balance mobile-down:text-lg short-mobile:text-base">
-            {title}
-          </p>
-        )}
+        {title ? (
+          titleAsHeading ? (
+            <h2
+              id={titleId}
+              className="mt-4 text-state text-text text-balance outline-none mobile-down:mt-3 mobile-down:text-lg short-mobile:text-base"
+              ref={titleRef}
+              tabIndex={titleRef ? -1 : undefined}
+            >
+              {title}
+            </h2>
+          ) : (
+            <p className="mt-4 text-state text-text text-balance mobile-down:mt-3 mobile-down:text-lg short-mobile:text-base">
+              {title}
+            </p>
+          )
+        ) : null}
         {error || caption ? (
           <p
-            className={`mt-2 max-w-[48ch] text-[14px] leading-[1.55] text-pretty mobile-down:mt-[5px] mobile-down:text-[13px] mobile-down:leading-[1.45] short-mobile:mt-[3px] short-mobile:text-xs ${error ? 'text-danger' : 'text-muted'}`}
+            className={`mt-2 max-w-[48ch] text-[14px] leading-[1.55] text-pretty mobile-down:text-[13px] mobile-down:leading-[1.45] short-mobile:text-xs ${error ? 'text-danger' : 'text-muted'}`}
             role={error ? 'alert' : phase === 'saved' ? 'status' : undefined}
           >
             {error ?? caption}
@@ -131,7 +205,7 @@ export function TimerStage({
 
       <div
         aria-label={idle ? 'Session setup' : 'Session summary'}
-        className={`grid min-w-0 items-center gap-2 border-t border-line ${idle ? 'grid-cols-1' : 'grid-cols-3'}`}
+        className={`grid min-h-16 min-w-0 items-center gap-2 border-t border-line py-3 mobile-down:min-h-14 ${idle ? 'grid-cols-1' : 'grid-cols-3'}`}
         role="group"
       >
         {idle ? (
@@ -152,20 +226,23 @@ export function TimerStage({
         )}
       </div>
 
-      <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 compact-down:gap-1">
-        {adjustments ?? (
-          <span aria-hidden="true" className="text-xs text-subtle">
-            &nbsp;
-          </span>
-        )}
-      </div>
+      {adjustments ? (
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 pb-3 compact-down:gap-1">
+          {adjustments}
+        </div>
+      ) : null}
 
-      <div className="min-w-0 [&>[data-ui=button]]:h-14 [&>[data-ui=button]]:w-full mobile-down:[&>[data-ui=button]]:h-[52px] compact-down:[&>[data-ui=button]]:h-[50px] short-mobile:[&>[data-ui=button]]:h-12">
-        {primaryAction}
-      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <div
+          className="min-w-0 [&>[data-ui=button]]:w-full mobile-down:[&>[data-ui=button]]:h-[52px]"
+          data-stage-primary
+        >
+          {primaryAction}
+        </div>
 
-      <div className="grid min-w-0 grid-cols-2 items-center gap-2 [&>[data-ui=button]]:h-[38px] [&>[data-ui=button]]:min-h-0 [&>[data-ui=button]]:min-w-0 [&>[data-ui=button]]:px-2 [&>[data-ui=button]]:text-[13px] [&>[data-ui=button]:only-child]:col-span-2 mobile-down:[&>[data-ui=button]]:h-9 mobile-down:[&>[data-ui=button]]:text-xs short-mobile:[&>[data-ui=button]]:h-[33px]">
-        {footerActions}
+        <div className="grid min-w-0 grid-cols-2 items-center gap-2 [&>[data-ui=button]]:min-w-0 [&>[data-ui=button]]:px-2 [&>[data-ui=button]:only-child]:col-span-2">
+          {footerActions}
+        </div>
       </div>
     </section>
   )
@@ -174,10 +251,10 @@ export function TimerStage({
 function Metric({ label, value }: Readonly<{ label: string; value: string }>) {
   return (
     <div className="flex min-w-0 flex-col items-center gap-1 text-center">
-      <span className="text-overline leading-[1.4] uppercase tracking-[0.12em] text-muted mobile-down:text-xs mobile-down:tracking-normal">
+      <span className="text-overline leading-[1.4] uppercase tracking-[0.12em] text-muted mobile-down:text-[10px] mobile-down:tracking-[0.08em]">
         {label}
       </span>
-      <strong className="text-[16px] font-semibold leading-[1.2] tabular-nums lining-nums mobile-down:text-[14px] compact-down:text-[13px]">
+      <strong className="text-[16px] font-semibold leading-[1.2] tabular-nums lining-nums mobile-down:text-[15px]">
         {value}
       </strong>
     </div>

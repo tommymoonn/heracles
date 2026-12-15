@@ -139,7 +139,7 @@ for (const fromRest of [false, true]) {
     ).toBeVisible()
     await expect(
       page
-        .getByText(fromRest ? 'Rest · Set 1' : 'Set 1', { exact: true })
+        .getByText(fromRest ? 'Set 1 done' : 'Set 1', { exact: true })
         .first(),
     ).toBeVisible()
     await expect(
@@ -176,7 +176,7 @@ test('Finish Continue restores the same rest and set context', async ({
   await page
     .getByRole('button', { name: 'Continue workout', exact: true })
     .click()
-  await expect(page.getByText('Rest · Set 1', { exact: true })).toBeVisible()
+  await expect(page.getByText('Set 1 done', { exact: true })).toBeVisible()
   await expect(
     page.getByRole('heading', { name: '01:23', exact: true }),
   ).toBeVisible()

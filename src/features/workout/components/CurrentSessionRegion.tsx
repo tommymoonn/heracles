@@ -8,7 +8,7 @@ export type CurrentSessionRegionProps = Readonly<{
   rows: readonly CurrentSessionSetLogRow[]
   undoTriggerRef?: Ref<HTMLButtonElement>
   undoDisabled?: boolean
-  onUndoRequested?: (setId: string) => void
+  onUndoRequested?: ((setId: string) => void) | undefined
 }>
 
 export function CurrentSessionRegion({
@@ -24,7 +24,10 @@ export function CurrentSessionRegion({
   return (
     <aside
       aria-label="Current session"
-      className="mt-4 flex h-[320px] min-h-[108px] min-w-0 flex-col overflow-hidden rounded-control border border-line bg-surface px-5 py-4 tablet-down:hidden forced-colors:border-[CanvasText]"
+      // Beside the stage (above 1100px) the log takes the stage's height
+      // without contributing its own (contain: size), so long logs scroll
+      // inside it instead of stretching the row.
+      className="flex min-h-[108px] min-w-0 flex-col overflow-hidden rounded-control border border-line bg-surface px-5 py-4 min-[1101px]:[contain:size] wide-down:h-[320px] tablet-down:hidden forced-colors:border-[CanvasText]"
       data-timer-set-log
     >
       <header className="flex flex-none items-center justify-between gap-3">
@@ -41,7 +44,7 @@ export function CurrentSessionRegion({
             aria-label={
               canUndo ? `Undo Set ${latest.setNumber} completion` : undefined
             }
-            className="h-9 min-h-9 shrink-0"
+            className="shrink-0"
             disabled={undoDisabled || !canUndo}
             onClick={() => {
               if (canUndo) onUndoRequested(latest.setId)

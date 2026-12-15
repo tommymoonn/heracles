@@ -51,7 +51,7 @@ test('Recent and Calendar retain origin, selected day, focus, and real session i
   await expectNoHorizontalOverflow(page)
   await page.clock.fastForward(5_000)
   await page.getByRole('button', { name: 'Timer', exact: true }).click()
-  await expect(page.getByText('Rest · Set 1', { exact: true })).toBeVisible()
+  await expect(page.getByText('Set 1 done', { exact: true })).toBeVisible()
   await expect(
     page.getByRole('group', { name: 'Session summary' }).getByText('00:05'),
   ).toBeVisible()

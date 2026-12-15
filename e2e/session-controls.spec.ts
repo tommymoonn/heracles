@@ -92,7 +92,7 @@ test(
     ).toBeVisible()
     await expectNoHorizontalOverflow(page)
     await returnFromSetLog(page, true)
-    await expect(page.getByText('Rest · Set 2', { exact: true })).toBeVisible()
+    await expect(page.getByText('Set 2 done', { exact: true })).toBeVisible()
     await expectNoHorizontalOverflow(page)
   },
 )

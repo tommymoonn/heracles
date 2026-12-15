@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -25,12 +26,55 @@ import { FinishReview } from './FinishReview'
 import { MobileSetLog } from './MobileSetLog'
 import { WorkoutActionsMenu } from './WorkoutActionsMenu'
 import { SaveSuccess } from './SaveSuccess'
-import { TimerStage } from './TimerStage'
+import { TimerStage, type RestProgress } from './TimerStage'
 
 const DEFAULT_REST_TARGET_MS = 90_000
 const DISPLAY_TICK_MS = 1_000
 const REST_ADJUSTMENT_MS = 10_000
 const SAVE_SUCCESS_DURATION_MS = 1_400
+const PHASE_SWAP_MS = 180
+const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
+
+function prefersReducedMotion() {
+  try {
+    return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    return false
+  }
+}
+
+/**
+ * When the phase changes, the clock means something different. The stage
+ * centre (lead) and the primary action's label (together, same timing
+ * family) fade in from a slight blur so the swap reads as one change rather
+ * than two overlapping states.
+ */
+function playPhaseSwap(frame: HTMLElement | null) {
+  const center = frame?.querySelector<HTMLElement>('[data-stage-center]')
+  if (!center || typeof center.animate !== 'function') return
+
+  const reduce = prefersReducedMotion()
+  center.animate(
+    reduce
+      ? [{ opacity: 0.35 }, { opacity: 1 }]
+      : [
+          { opacity: 0.35, filter: 'blur(2px)' },
+          { opacity: 1, filter: 'blur(0px)' },
+        ],
+    { duration: PHASE_SWAP_MS, easing: EASE_OUT },
+  )
+
+  const primary = frame?.querySelector<HTMLElement>(
+    '[data-stage-primary] > button',
+  )
+  if (primary) {
+    const color = getComputedStyle(primary).color
+    primary.animate([{ color: 'transparent' }, { color }], {
+      duration: PHASE_SWAP_MS,
+      easing: EASE_OUT,
+    })
+  }
+}
 
 export type WorkoutTimerProps = Readonly<{
   runtime: WorkoutRuntimeContract
@@ -80,7 +124,7 @@ function getLiveContextLabel(state: LiveWorkoutState) {
   }
 
   const owningSet = state.session.sets[state.session.sets.length - 1]
-  return owningSet ? `Rest · Set ${owningSet.setNumber}` : 'Rest'
+  return owningSet ? `Set ${owningSet.setNumber} done` : 'Rest'
 }
 
 function getWorkoutStateAnnouncement(
@@ -328,6 +372,16 @@ export function WorkoutTimer({
   }, [setCorrectionConfirmation])
 
   const restTiming = getRestTiming(state, renderNowMs)
+
+  const frameRef = useRef<HTMLDivElement>(null)
+  const previousPhaseRef = useRef<WorkoutState['status'] | null>(null)
+  useLayoutEffect(() => {
+    const previous = previousPhaseRef.current
+    previousPhaseRef.current = state.status
+    if (previous !== null && previous !== state.status) {
+      playPhaseSwap(frameRef.current)
+    }
+  }, [state.status])
   const setCount = getSessionSetCount(state)
   const upcomingSetNumber = setCount + 1
   const currentSessionRows = getCurrentSessionLogRows(state)
@@ -444,7 +498,7 @@ export function WorkoutTimer({
     state.status !== 'idle' ? (
       <button
         aria-label="Open set log"
-        className="hidden h-[31px] rounded-control border-0 bg-transparent px-[6px] text-xs font-button text-muted hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus tablet-down:inline-flex tablet-down:items-center [@media(hover:none)_and_(pointer:coarse)]:min-h-10"
+        className="press hidden h-10 items-center gap-1.5 rounded-control border-0 bg-transparent px-2.5 text-[13px] font-button text-muted tabular-nums hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus tablet-down:inline-flex"
         onClick={() => {
           setSetLogInitialFocus('back')
           setSurface('set-log')
@@ -452,6 +506,7 @@ export function WorkoutTimer({
         ref={setLogTriggerRef}
         type="button"
       >
+        <LucideIcon name="list" size={15} />
         Log {setCount}
       </button>
     ) : null
@@ -490,26 +545,27 @@ export function WorkoutTimer({
 
   const renderFrame = (content: ReactNode, withSetLog = false) => (
     <>
-      <div className="mb-[22px] flex min-h-[66px] items-start justify-between gap-[18px]">
-        <h1 className="m-0 text-page font-semibold text-text text-balance mobile-down:text-page-mobile">
-          Timer
-        </h1>
+      {/* The navigation already names this page; the heading stays for
+          assistive technology and gives the clock all the vertical room. */}
+      <h1 className="sr-only">Timer</h1>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_340px] items-stretch gap-4 wide-down:grid-cols-1 mobile-down:-mt-5">
+        <div
+          aria-hidden={surface === 'set-log' ? true : undefined}
+          className="relative min-w-0 rounded-control border border-line bg-surface mobile-down:rounded-none mobile-down:border-0 mobile-down:bg-transparent forced-colors:border-[CanvasText]"
+          data-timer-frame
+          ref={frameRef}
+        >
+          {content}
+        </div>
+        {surface !== 'set-log' ? (
+          <CurrentSessionRegion
+            onUndoRequested={withSetLog ? requestSetUndo : undefined}
+            rows={currentSessionRows}
+            undoDisabled={pending}
+            undoTriggerRef={setUndoTriggerRef}
+          />
+        ) : null}
       </div>
-      <div
-        aria-hidden={surface === 'set-log' ? true : undefined}
-        className="min-w-0 rounded-control border border-line bg-surface forced-colors:border-[CanvasText]"
-        data-timer-frame
-      >
-        {content}
-      </div>
-      {withSetLog && surface !== 'set-log' ? (
-        <CurrentSessionRegion
-          onUndoRequested={requestSetUndo}
-          undoDisabled={pending}
-          undoTriggerRef={setUndoTriggerRef}
-          rows={currentSessionRows}
-        />
-      ) : null}
       {surface === 'set-log' && canShowSetLog ? (
         <MobileSetLog
           {...(setLogInitialFocus === 'undo'
@@ -573,6 +629,15 @@ export function WorkoutTimer({
   }
 
   const visibleError = blockingConfirmation ? null : error
+  const restProgress: RestProgress | null = restTiming
+    ? {
+        ratio:
+          restTiming.targetMs > 0
+            ? restTiming.remainingMs / restTiming.targetMs
+            : 0,
+        over: restTiming.remainingMs < 0,
+      }
+    : null
   const restMetric = formatDuration(restTiming?.targetMs ?? restTargetMs)
   const elapsed = formatDuration(getActiveDurationMs(state, renderNowMs))
 
@@ -675,7 +740,6 @@ export function WorkoutTimer({
         }
         restTarget={formatDuration(restTargetMs)}
         status="Ready"
-        title="Your workout starts here"
         error={visibleError}
       />,
     )
@@ -710,6 +774,7 @@ export function WorkoutTimer({
           </>
         }
         phase="paused"
+        restProgress={pausedRest ? restProgress : null}
         primaryAction={
           <Button
             disabled={pending}
@@ -798,7 +863,7 @@ export function WorkoutTimer({
     <>
       <Button
         aria-label="−10s"
-        className="h-10! min-h-10! min-w-[108px] px-2.5 mobile-down:h-[38px]! mobile-down:min-h-[38px]! short-mobile:h-[35px]! short-mobile:min-h-[35px]!"
+        className="min-w-[112px]"
         disabled={pending || restTiming.targetMs === 0}
         onClick={() =>
           void dispatch({
@@ -807,14 +872,13 @@ export function WorkoutTimer({
             deltaMs: -REST_ADJUSTMENT_MS,
           })
         }
-        size="small"
       >
         <LucideIcon name="minus" size={15} />
         10 sec
       </Button>
       <Button
         aria-label="+10s"
-        className="h-10! min-h-10! min-w-[108px] px-2.5 mobile-down:h-[38px]! mobile-down:min-h-[38px]! short-mobile:h-[35px]! short-mobile:min-h-[35px]!"
+        className="min-w-[112px]"
         disabled={pending}
         onClick={() =>
           void dispatch({
@@ -823,19 +887,17 @@ export function WorkoutTimer({
             deltaMs: REST_ADJUSTMENT_MS,
           })
         }
-        size="small"
       >
         <LucideIcon name="plus" size={15} />
         10 sec
       </Button>
       {alertActive ? (
         <Button
-          className="h-10! min-h-10! px-2 text-xs text-danger mobile-down:h-[38px]! mobile-down:min-h-[38px]! short-mobile:h-[35px]! short-mobile:min-h-[35px]!"
+          className="px-3 text-danger"
           onClick={() => {
             runtime.stopRestAlert(currentSet.id)
             completeNextSetRef.current?.focus()
           }}
-          size="small"
           variant="quiet"
         >
           Stop alert
@@ -861,6 +923,7 @@ export function WorkoutTimer({
         </>
       }
       phase={overtime ? 'overtime' : 'rest'}
+      restProgress={restProgress}
       primaryAction={
         <Button
           disabled={pending}

@@ -95,7 +95,7 @@ describe('WorkoutTimer settled semantics', () => {
 
     renderState(paused, 12_000)
 
-    expect(screen.getByText(/^rest · set 1$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^set 1 done$/i)).toBeInTheDocument()
     expect(screen.queryByText(/set 2/i)).toBeNull()
     expect(screen.getByText('Resume when ready')).toBeInTheDocument()
     expect(
@@ -124,7 +124,7 @@ describe('WorkoutTimer settled semantics', () => {
         '00:30',
       ),
     ).toBeInTheDocument()
-    expect(screen.getAllByText(/^rest · set 1$/i)).toHaveLength(1)
+    expect(screen.getAllByText(/^set 1 done$/i)).toHaveLength(1)
     expect(screen.getByRole('heading', { name: '00:25' })).toBeInTheDocument()
     expect(
       within(screen.getByRole('group', { name: 'Session summary' })).getByText(
@@ -196,7 +196,7 @@ describe('WorkoutTimer settled semantics', () => {
 
     renderState(overtime, 37_000)
 
-    expect(screen.getByText(/^rest · set 1$/i)).toBeInTheDocument()
+    expect(screen.getByText(/^set 1 done$/i)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '+00:05' })).toBeInTheDocument()
     expect(
       within(screen.getByRole('group', { name: 'Session summary' })).getByText(
