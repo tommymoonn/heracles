@@ -74,6 +74,64 @@ export function AppShell({
     previousDestinationRef.current = activeDestination
   }, [activeDestination])
 
+  // One underline slides between the primary tabs, like the segmented
+  // control's pill. Tabs differ in width, so it is measured, not computed.
+  const navRef = useRef<HTMLElement | null>(null)
+  const tabRefs = useRef<
+    Partial<Record<AppPrimaryDestination, HTMLButtonElement | null>>
+  >({})
+  const [indicator, setIndicator] = useState({
+    left: 0,
+    width: 0,
+    visible: false,
+    animate: false,
+  })
+
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    if (!nav) return undefined
+
+    const measure = (animate: boolean) => {
+      const tab =
+        activeDestination === 'settings'
+          ? null
+          : tabRefs.current[activeDestination]
+      setIndicator((previous) => {
+        if (!tab) return { ...previous, visible: false, animate }
+        // Only slide from a visible position; otherwise appear in place.
+        const slide = animate && previous.visible
+        return {
+          left: tab.offsetLeft,
+          width: tab.offsetWidth,
+          visible: true,
+          animate: slide,
+        }
+      })
+    }
+
+    measure(true)
+    if (typeof ResizeObserver === 'undefined') return undefined
+
+    // Re-measure without sliding when the header or a tab resizes (viewport
+    // change, web font swap). The observer's first callbacks report current
+    // sizes; ignore unchanged geometry so it can't cancel a slide in flight.
+    const tabs = Object.values(tabRefs.current).filter(
+      (tab): tab is HTMLButtonElement => tab != null,
+    )
+    const geometry = () =>
+      tabs.map((tab) => `${tab.offsetLeft}:${tab.offsetWidth}`).join(',')
+    let lastGeometry = geometry()
+    const observer = new ResizeObserver(() => {
+      const next = geometry()
+      if (next === lastGeometry) return
+      lastGeometry = next
+      measure(false)
+    })
+    observer.observe(nav)
+    tabs.forEach((tab) => observer.observe(tab))
+    return () => observer.disconnect()
+  }, [activeDestination])
+
   // A live countdown in the tab title, so rest stays visible from another
   // tab or app switcher.
   const liveTitle = activeWorkoutStatus?.desktopText ?? null
@@ -144,9 +202,23 @@ export function AppShell({
           </button>
 
           <nav
+            ref={navRef}
             aria-label="Primary navigation"
-            className="flex h-full min-w-0 flex-1 items-stretch gap-[28px] tablet-down:gap-3 mobile-down:fixed mobile-down:inset-x-0 mobile-down:bottom-0 mobile-down:z-20 mobile-down:h-[calc(62px+env(safe-area-inset-bottom))] mobile-down:w-full mobile-down:flex-none mobile-down:items-stretch mobile-down:justify-center mobile-down:gap-0 mobile-down:border-t mobile-down:border-line mobile-down:bg-top mobile-down:pb-[env(safe-area-inset-bottom)]"
+            className="relative flex h-full min-w-0 flex-1 items-stretch gap-[28px] tablet-down:gap-3 mobile-down:fixed mobile-down:inset-x-0 mobile-down:bottom-0 mobile-down:z-20 mobile-down:h-[calc(62px+env(safe-area-inset-bottom))] mobile-down:w-full mobile-down:flex-none mobile-down:items-stretch mobile-down:justify-center mobile-down:gap-0 mobile-down:border-t mobile-down:border-line mobile-down:bg-top mobile-down:pb-[env(safe-area-inset-bottom)]"
           >
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute bottom-0 left-0 h-[2px] w-px origin-left bg-text forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText] mobile-down:hidden ${
+                indicator.animate
+                  ? 'transition-[transform,opacity] duration-(--duration-seg) ease-in-out motion-reduce:transition-none'
+                  : ''
+              }`}
+              data-nav-indicator
+              style={{
+                opacity: indicator.visible ? 1 : 0,
+                transform: `translateX(${indicator.left}px) scaleX(${indicator.width})`,
+              }}
+            />
             {navigationItems.map(({ destination, label, icon }) => {
               const selected = activeDestination === destination
               const hasWorkout = activeWorkoutStatus !== null
@@ -154,11 +226,14 @@ export function AppShell({
               return (
                 <button
                   aria-current={selected ? 'page' : undefined}
-                  className="relative inline-flex h-full items-center whitespace-nowrap border-b-2 border-transparent bg-transparent px-0 pt-[2px] text-[14px] font-medium text-muted press hover:text-text aria-[current=page]:border-text aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none mobile-down:flex-1 mobile-down:min-w-0 mobile-down:flex-col mobile-down:justify-center mobile-down:gap-1 mobile-down:border-0 mobile-down:px-2 mobile-down:pt-0 mobile-down:text-[12px] mobile-down:font-semibold"
+                  className="relative inline-flex h-full items-center whitespace-nowrap border-b-2 border-transparent bg-transparent px-0 pt-[2px] text-[14px] font-medium text-muted transition-colors duration-(--duration-color) hover:text-text aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none mobile-down:flex-1 mobile-down:min-w-0 mobile-down:flex-col mobile-down:justify-center mobile-down:gap-1 mobile-down:border-0 mobile-down:px-2 mobile-down:pt-0 mobile-down:text-[12px] mobile-down:font-semibold"
                   disabled={interactionDisabled}
                   key={destination}
                   onClick={() => navigate(destination)}
-                  ref={destination === 'timer' ? timerButtonRef : undefined}
+                  ref={(node) => {
+                    tabRefs.current[destination] = node
+                    if (destination === 'timer') timerButtonRef.current = node
+                  }}
                   type="button"
                 >
                   <LucideIcon

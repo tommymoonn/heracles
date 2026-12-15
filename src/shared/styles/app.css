@@ -355,6 +355,9 @@ html[data-theme='light'] {
 @layer base {
   html {
     min-width: 320px;
+    /* Keep the scrollbar's space reserved so the centred header doesn't
+       jump sideways when a destination switches between scrolling and not. */
+    scrollbar-gutter: stable;
     background: var(--canvas);
     color: var(--text);
     font-family: var(--font-sans);
