@@ -204,7 +204,7 @@ export function SavedSessionSurface({
                 <dt className="order-2 mt-[5px] text-[13px] text-muted">
                   Workout duration
                 </dt>
-                <dd className="order-1 text-[36px] leading-[1.12] font-semibold tracking-[-0.04em] tabular-nums compact-down:text-[31px]">
+                <dd className="order-1 font-mono text-[36px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums compact-down:text-[31px]">
                   {formatDuration(summary.durationMs)}
                 </dd>
               </div>
@@ -212,7 +212,7 @@ export function SavedSessionSurface({
                 <dt className="order-2 mt-[5px] text-[13px] text-muted">
                   Completed sets
                 </dt>
-                <dd className="order-1 text-[36px] leading-[1.12] font-semibold tracking-[-0.04em] tabular-nums compact-down:text-[31px]">
+                <dd className="order-1 font-mono text-[36px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums compact-down:text-[31px]">
                   {summary.setCount}
                 </dd>
               </div>
@@ -240,7 +240,7 @@ export function SavedSessionSurface({
                       <span className="mb-[3px] hidden text-[11px] text-muted mobile-down:block">
                         Completed at
                       </span>
-                      <span className="block text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
+                      <span className="block font-mono text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
                         {formatDuration(set.activeElapsedAtCompletionMs)}
                       </span>
                     </div>
@@ -248,7 +248,7 @@ export function SavedSessionSurface({
                       <span className="mb-[3px] hidden text-[11px] text-muted mobile-down:block">
                         Rest target
                       </span>
-                      <span className="block text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
+                      <span className="block font-mono text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
                         {formatDuration(set.restTargetMs)}
                       </span>
                     </div>

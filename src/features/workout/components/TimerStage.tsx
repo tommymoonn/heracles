@@ -1,7 +1,5 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
 
-import { DigitCells, FixedDigits } from '../../../shared/ui'
-
 export type TimerStagePhase =
   'idle' | 'active' | 'rest' | 'overtime' | 'paused' | 'finishing' | 'saved'
 
@@ -34,19 +32,20 @@ export type TimerStageProps = Readonly<{
 }>
 
 /**
- * Renders "01:29" with a lighter colon so minutes and seconds read as two
- * groups. The colon stays in the text, so the accessible name is unchanged.
+ * Visual-only clock: a lighter colon, pulled in from its full monospaced
+ * cell, so minutes and seconds read as two groups. The caller hides this
+ * from assistive technology and provides the readable time separately.
  */
 function ClockText({ value }: Readonly<{ value: string }>) {
   const parts = value.split(':')
   return parts.map((part, index) => (
     <Fragment key={index}>
       {index > 0 ? (
-        <span className="mx-[0.02em] inline-block -translate-y-[0.06em] font-medium opacity-45">
+        <span className="-mx-[0.14em] inline-block font-medium opacity-45">
           :
         </span>
       ) : null}
-      <DigitCells value={part} />
+      {part}
     </Fragment>
   ))
 }
@@ -174,7 +173,7 @@ export function TimerStage({
           {context}
         </p>
         <h2
-          className={`mt-3 max-w-full text-clock whitespace-nowrap tabular-nums lining-nums transition-colors duration-200 mobile-down:mt-2 mobile-down:text-clock-mobile short-desktop:text-[clamp(56px,13vh,104px)] short-tablet:text-[clamp(56px,13vh,104px)] short-mobile:text-[min(20vw,15svh)] ${phase === 'overtime' ? 'text-warn' : phase === 'idle' ? 'text-subtle' : 'text-text'}`}
+          className={`mt-3 max-w-full font-mono text-clock whitespace-nowrap tabular-nums transition-colors duration-200 mobile-down:mt-2 mobile-down:text-clock-mobile short-desktop:text-[clamp(56px,13vh,104px)] short-tablet:text-[clamp(56px,13vh,104px)] short-mobile:text-[min(20vw,15svh)] ${phase === 'overtime' ? 'text-warn' : phase === 'idle' ? 'text-subtle' : 'text-text'}`}
           data-timer-clock
           ref={clockRef}
           tabIndex={-1}
@@ -240,7 +239,7 @@ export function TimerStage({
             <span className="text-overline uppercase text-muted">
               Rest target
             </span>
-            <strong className="text-[17px] font-semibold leading-[1.2] tabular-nums">
+            <strong className="font-mono text-[17px] font-semibold leading-[1.2] tabular-nums">
               {restTarget}
             </strong>
           </div>
@@ -281,8 +280,8 @@ function Metric({ label, value }: Readonly<{ label: string; value: string }>) {
       <span className="text-overline leading-[1.4] uppercase tracking-[0.12em] text-muted mobile-down:text-[10px] mobile-down:tracking-[0.08em]">
         {label}
       </span>
-      <strong className="text-[16px] font-semibold leading-[1.2] mobile-down:text-[15px]">
-        <FixedDigits value={value} />
+      <strong className="font-mono text-[16px] font-semibold leading-[1.2] tabular-nums mobile-down:text-[15px]">
+        {value}
       </strong>
     </div>
   )

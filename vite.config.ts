@@ -3,9 +3,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 /**
- * Start downloading DM Sans with the HTML rather than when React first
- * renders text, so it is usually ready before first paint. Preload the
- * hashed latin files the build emits.
+ * Start downloading Geist and Geist Mono with the HTML rather than when
+ * React first renders text, so they are usually ready before first paint.
+ * Preload the hashed latin files the build emits.
  */
 function preloadFonts(): Plugin {
   return {
@@ -15,7 +15,7 @@ function preloadFonts(): Plugin {
       order: 'post',
       handler(_html, context) {
         const fonts = Object.keys(context.bundle ?? {}).filter((file) =>
-          /dm-sans-latin-\d{3}-normal-[\w-]+\.woff2$/.test(file),
+          /^assets\/geist(-mono)?-latin-wght-normal-[\w-]+\.woff2$/.test(file),
         )
         return fonts.map((file) => ({
           tag: 'link',

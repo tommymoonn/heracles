@@ -71,18 +71,18 @@ export function SessionSetRows({ rows }: SessionSetRowsProps) {
           data-set-id={row.setId}
           key={row.setId}
         >
-          <span className="text-xs font-bold tabular-nums text-subtle">
+          <span className="font-mono text-xs font-semibold tabular-nums text-subtle">
             {String(row.setNumber).padStart(2, '0')}
           </span>
           <span className="min-w-0">
-            <strong className="block text-[15px] font-semibold leading-[1.3] tabular-nums">
+            <strong className="block font-mono text-[15px] font-semibold leading-[1.3] tabular-nums">
               {formatDuration(row.completionElapsedMs)}
             </strong>
             <span className="mt-[3px] block text-compact leading-[1.4] text-muted">
               Completed at
             </span>
           </span>
-          <span className="whitespace-nowrap text-xs tabular-nums text-muted">
+          <span className="whitespace-nowrap font-mono text-xs tabular-nums text-muted">
             <span className="sr-only">Rest target</span>
             <strong className="font-normal">
               {formatDuration(row.restTargetMs)}

@@ -35,8 +35,10 @@ export const SessionSummaryRow = forwardRef<
         type="button"
       >
         <span className="min-w-0">
-          <span className="block text-sm font-semibold tabular-nums">
-            {formatDuration(row.workoutDurationMs)}
+          <span className="block text-sm font-semibold">
+            <span className="font-mono tabular-nums">
+              {formatDuration(row.workoutDurationMs)}
+            </span>
             <span className="font-medium text-muted">
               {' '}
               · {row.setCount} {setLabel}
@@ -76,7 +78,7 @@ export const SessionSummaryRow = forwardRef<
         </span>
       </span>
       <span className="text-right">
-        <span className="block text-[15px] font-semibold leading-[1.4] tabular-nums">
+        <span className="block font-mono text-[15px] font-semibold leading-[1.4] tabular-nums">
           {formatDuration(row.workoutDurationMs)}
         </span>
         <span className="mt-0.5 block text-[13px] leading-[1.4] text-muted tabular-nums">

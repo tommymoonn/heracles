@@ -428,7 +428,7 @@ export function SettingsSurface({
                         !restDraftTouched &&
                         settings.defaultRestDurationMs === seconds * 1_000
                       }
-                      className="tabular-nums aria-pressed:border-text aria-pressed:bg-raised"
+                      className="font-mono tabular-nums aria-pressed:border-text aria-pressed:bg-raised"
                       key={seconds}
                       onClick={() => applyRestPreset(seconds)}
                       size="small"

@@ -41,7 +41,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) {
     const classes = [
-      'press inline-flex items-center justify-center gap-2 rounded-control border font-sans leading-[1.2] whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48]',
+      'press inline-flex items-center justify-center gap-2 rounded-control border leading-[1.2] whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48]',
       variantClasses[variant],
       sizeClasses[size],
       fullWidth ? 'w-full' : '',

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 
-import { FixedDigits, LucideIcon } from '../../shared/ui'
+import { LucideIcon } from '../../shared/ui'
 
 import {
   ActiveWorkoutIndicator,
@@ -184,11 +184,11 @@ export function AppShell({
 
           <span
             aria-hidden={!showHeaderStatus}
-            className={`ml-auto hidden w-[90px] min-w-[90px] flex-none overflow-hidden text-right text-[12px] font-semibold tabular-nums text-warn mobile-down:block ${
+            className={`ml-auto hidden w-[90px] min-w-[90px] flex-none overflow-hidden text-right font-mono text-[12px] font-semibold tabular-nums text-warn mobile-down:block ${
               showHeaderStatus ? '' : 'invisible'
             }`}
           >
-            <FixedDigits value={activeWorkoutStatus?.mobileText ?? 'Working'} />
+            {activeWorkoutStatus?.mobileText ?? 'Working'}
           </span>
         </div>
       </header>
