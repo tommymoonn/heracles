@@ -337,7 +337,7 @@ export function SettingsSurface({
       >
         <div className="grid min-w-0 grid-cols-2 items-start gap-[54px] wide-down:gap-[38px] tablet-down:grid-cols-1 tablet-down:gap-0">
           <div className="min-w-0">
-            <section className="border-t-2 border-text pt-[23px] pb-7 mobile-down:pt-[21px]">
+            <section className="border-t border-line pt-[23px] pb-7 mobile-down:pt-[21px]">
               <h2 className="mb-4 text-section font-semibold leading-[1.3] tracking-[-0.025em] text-balance">
                 Timer
               </h2>
@@ -402,9 +402,11 @@ export function SettingsSurface({
                     />
                   </div>
                   <Button
-                    className="mt-6 compact-down:col-span-2 compact-down:mt-0 compact-down:w-full"
+                    // Each input sits under its label line (12px × 1.4) and
+                    // two 7px grid gaps (label, sr-only description). The
+                    // same offset lines the 44px button up with the inputs.
+                    className="mt-[calc(12px*1.4+14px)] compact-down:col-span-2 compact-down:mt-0 compact-down:w-full"
                     onClick={saveRestDuration}
-                    size="small"
                     variant="primary"
                   >
                     Save target
@@ -421,7 +423,7 @@ export function SettingsSurface({
                         !restDraftTouched &&
                         settings.defaultRestDurationMs === seconds * 1_000
                       }
-                      className="h-[34px]! min-h-[34px]! px-3! text-xs! font-semibold! aria-pressed:border-text aria-pressed:bg-raised"
+                      className="tabular-nums aria-pressed:border-text aria-pressed:bg-raised"
                       key={seconds}
                       onClick={() => applyRestPreset(seconds)}
                       size="small"
@@ -537,7 +539,7 @@ export function SettingsSurface({
           </div>
 
           <div className="min-w-0">
-            <section className="border-t-2 border-text pt-[23px] pb-7 mobile-down:pt-[21px]">
+            <section className="border-t border-line pt-[23px] pb-7 mobile-down:pt-[21px]">
               <h2 className="mb-4 text-section font-semibold leading-[1.3] tracking-[-0.025em] text-balance">
                 Data and backup
               </h2>
