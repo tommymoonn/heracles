@@ -49,7 +49,7 @@ export function Field({
         aria-describedby={describedBy}
         aria-invalid={error ? true : undefined}
         className={[
-          'min-h-[42px] rounded-control border border-line bg-surface px-3 font-sans text-body text-text transition-colors duration-[130ms] ease-out placeholder:text-subtle focus-visible:border-subtle focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none',
+          'min-h-11 rounded-control border border-line bg-surface px-3 font-sans text-body text-text transition-colors duration-[130ms] ease-out placeholder:text-subtle focus-visible:border-subtle focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none',
           numericInput
             ? 'w-[88px] text-center tabular-nums lining-nums'
             : 'w-full',

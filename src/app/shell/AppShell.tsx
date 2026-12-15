@@ -113,7 +113,7 @@ export function AppShell({
               return (
                 <button
                   aria-current={selected ? 'page' : undefined}
-                  className="relative inline-flex h-full items-center whitespace-nowrap border-b-2 border-transparent bg-transparent px-0 pt-[2px] text-[14px] font-medium text-muted transition-[background-color,border-color,color] duration-[130ms] hover:text-text aria-[current=page]:border-text aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none mobile-down:flex-1 mobile-down:min-w-0 mobile-down:flex-col mobile-down:justify-center mobile-down:gap-1 mobile-down:border-0 mobile-down:px-2 mobile-down:pt-0 mobile-down:text-[12px] mobile-down:font-semibold"
+                  className="relative inline-flex h-full items-center whitespace-nowrap border-b-2 border-transparent bg-transparent px-0 pt-[2px] text-[14px] font-medium text-muted press hover:text-text aria-[current=page]:border-text aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none mobile-down:flex-1 mobile-down:min-w-0 mobile-down:flex-col mobile-down:justify-center mobile-down:gap-1 mobile-down:border-0 mobile-down:px-2 mobile-down:pt-0 mobile-down:text-[12px] mobile-down:font-semibold"
                   disabled={interactionDisabled}
                   key={destination}
                   onClick={() => navigate(destination)}
@@ -150,7 +150,7 @@ export function AppShell({
                 activeDestination === 'settings' ? 'page' : undefined
               }
               aria-label="Settings"
-              className="inline-flex size-[40px] min-w-[40px] flex-none self-center items-center justify-center rounded-control border border-transparent bg-transparent text-muted transition-[background-color,color] duration-[130ms] hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none [@media(hover:none)_and_(pointer:coarse)_and_(min-width:601px)]:size-11 mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
+              className="inline-flex size-[40px] min-w-[40px] flex-none self-center items-center justify-center rounded-control border border-transparent bg-transparent text-muted press hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none [@media(hover:none)_and_(pointer:coarse)_and_(min-width:601px)]:size-11 mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
               disabled={interactionDisabled}
               onClick={(event) => openSettings(event.currentTarget)}
               type="button"

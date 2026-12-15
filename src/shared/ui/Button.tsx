@@ -21,8 +21,9 @@ const variantClasses: Record<ButtonVariant, string> = {
 }
 
 const sizeClasses: Record<ButtonSize, string> = {
-  standard: 'h-[42px] min-h-[42px] px-4 text-button',
-  small: 'h-[35px] min-h-[35px] px-[11px] text-xs font-button',
+  // Three heights only: 36 (small), 44 (standard), 56 (large).
+  standard: 'h-11 min-h-11 px-4 text-button',
+  small: 'h-9 min-h-9 px-3 text-[13px] font-button',
   large: 'h-14 min-h-14 px-4 text-button-large tracking-[-0.01em]',
 }
 
@@ -40,7 +41,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) {
     const classes = [
-      'inline-flex items-center justify-center gap-[9px] rounded-control border font-sans leading-[1.2] whitespace-nowrap no-underline transition-[background-color,border-color,color] duration-[130ms] ease-out focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none',
+      'press inline-flex items-center justify-center gap-2 rounded-control border font-sans leading-[1.2] whitespace-nowrap no-underline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48]',
       variantClasses[variant],
       sizeClasses[size],
       fullWidth ? 'w-full' : '',

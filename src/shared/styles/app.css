@@ -359,24 +359,22 @@ html[data-theme='light'] {
     }
   }
 
-  /* Popover menu: grows from its trigger, closes instantly. */
+  /* Popover menu: grows from its trigger, closes instantly (unmounts). */
   [data-ui='popover'] {
-    opacity: 0;
-    scale: var(--pop-scale);
-    visibility: hidden;
-    pointer-events: none;
-  }
-
-  [data-ui='popover'][data-open] {
-    opacity: 1;
-    scale: 1;
-    visibility: visible;
-    pointer-events: auto;
+    transform-origin: top right;
     transition:
       opacity var(--duration-menu) var(--ease-out),
       scale var(--duration-menu) var(--ease-out);
   }
 
+  @starting-style {
+    [data-ui='popover'] {
+      opacity: 0;
+      scale: var(--pop-scale);
+    }
+  }
+
+  /* Keyboard-opened menus appear instantly. */
   [data-ui='popover'][data-instant] {
     transition: none;
   }

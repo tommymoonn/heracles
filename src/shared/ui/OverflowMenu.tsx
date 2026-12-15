@@ -35,6 +35,8 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
     forwardedRef,
   ) {
     const [open, setOpen] = useState(false)
+    // Keyboard-initiated opens skip the entrance animation.
+    const [openedByKeyboard, setOpenedByKeyboard] = useState(false)
     const rootRef = useRef<HTMLDivElement>(null)
     const triggerRef = useRef<HTMLButtonElement | null>(null)
     const menuRef = useRef<HTMLDivElement>(null)
@@ -90,9 +92,13 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
         document.removeEventListener('pointerdown', handlePointerDown)
     }, [open])
 
-    const openMenu = (initialFocus: InitialFocus = 'first') => {
+    const openMenu = (
+      initialFocus: InitialFocus = 'first',
+      fromKeyboard = false,
+    ) => {
       if (disabled) return
       initialFocusRef.current = initialFocus
+      setOpenedByKeyboard(fromKeyboard)
       setOpen(true)
     }
 
@@ -146,11 +152,12 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
           aria-haspopup="menu"
           disabled={disabled}
           label={triggerLabel}
-          onClick={() => {
+          onClick={(event) => {
             if (open) {
               setOpen(false)
             } else {
-              openMenu('first')
+              // detail is 0 when Enter or Space activated the button.
+              openMenu('first', event.detail === 0)
             }
           }}
           onKeyDown={(event) => {
@@ -159,7 +166,7 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
               if (open) {
                 focusBoundaryItem(event.key === 'ArrowUp' ? 'last' : 'first')
               } else {
-                openMenu(event.key === 'ArrowUp' ? 'last' : 'first')
+                openMenu(event.key === 'ArrowUp' ? 'last' : 'first', true)
               }
             } else if (event.key === 'Escape' && open) {
               event.preventDefault()
@@ -174,6 +181,8 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
           <div
             aria-label={menuLabel}
             className="absolute right-0 top-[calc(100%+5px)] z-20 w-max min-w-[176px] rounded-control border border-line bg-surface p-[5px] shadow-menu"
+            data-instant={openedByKeyboard ? '' : undefined}
+            data-ui="popover"
             id={menuId}
             onKeyDown={(event) => {
               switch (event.key) {
@@ -203,7 +212,7 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
             {items.map((item, index) => (
               <button
                 className={[
-                  'flex min-h-[38px] w-full items-center gap-2 rounded-segment border-0 bg-transparent px-[10px] text-left text-[13px] font-button transition-colors duration-[130ms] ease-out enabled:hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:text-muted disabled:opacity-[0.48] motion-reduce:transition-none',
+                  'press-row flex min-h-10 w-full items-center gap-2 rounded-segment border-0 bg-transparent px-[10px] text-left text-[13px] font-button enabled:hover:bg-raised focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:text-muted disabled:opacity-[0.48]',
                   item.variant === 'danger' ? 'text-danger' : 'text-text',
                 ]
                   .filter(Boolean)
