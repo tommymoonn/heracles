@@ -1,16 +1,35 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
+import { Tip, type TooltipSide } from './Tooltip'
+
 export interface IconButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   'aria-label' | 'children'
 > {
   label: string
   children: ReactNode
+  /**
+   * An icon alone does not say what it does, so the label also shows as a
+   * tooltip. `false` turns it off (e.g. while the button's own menu is open).
+   */
+  tooltip?: boolean
+  tooltipSide?: TooltipSide
+  /** Keyboard shortcut shown in the tooltip. */
+  shortcut?: string
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
   function IconButton(
-    { label, children, className, type = 'button', ...props },
+    {
+      label,
+      children,
+      className,
+      type = 'button',
+      tooltip = true,
+      tooltipSide,
+      shortcut,
+      ...props
+    },
     ref,
   ) {
     const classes = [
@@ -21,21 +40,28 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       .join(' ')
 
     return (
-      <button
-        {...props}
-        aria-label={label}
-        className={classes}
-        data-ui="icon-button"
-        ref={ref}
-        type={type}
+      <Tip
+        disabled={!tooltip}
+        label={label}
+        {...(shortcut ? { shortcut } : {})}
+        {...(tooltipSide ? { side: tooltipSide } : {})}
       >
-        <span
-          aria-hidden="true"
-          className="grid size-5 place-items-center text-[20px] leading-none"
+        <button
+          {...props}
+          aria-label={label}
+          className={classes}
+          data-ui="icon-button"
+          ref={ref}
+          type={type}
         >
-          {children}
-        </span>
-      </button>
+          <span
+            aria-hidden="true"
+            className="grid size-5 place-items-center text-[20px] leading-none"
+          >
+            {children}
+          </span>
+        </button>
+      </Tip>
     )
   },
 )

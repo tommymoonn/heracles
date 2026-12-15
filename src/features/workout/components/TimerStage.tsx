@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode, type Ref } from 'react'
 
+import { TooltipGroup, TruncatedText } from '../../../shared/ui'
+
 export type TimerStagePhase =
   'idle' | 'active' | 'rest' | 'overtime' | 'paused' | 'finishing' | 'saved'
 
@@ -154,13 +156,14 @@ export function TimerStage({
           />
           <span>{status}</span>
           {setContext ? (
-            <span className="truncate font-medium text-subtle forced-colors:text-[CanvasText]">
+            <TruncatedText className="font-medium text-subtle forced-colors:text-[CanvasText]">
               {setContext}
-            </span>
+            </TruncatedText>
           ) : null}
         </div>
         <div className="flex flex-none items-center gap-[6px] compact-down:gap-0">
-          {controls}
+          {/* Side by side, so their tooltips share one popup that slides. */}
+          <TooltipGroup side="bottom">{controls}</TooltipGroup>
         </div>
       </div>
 

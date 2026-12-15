@@ -12,7 +12,13 @@ import {
   type CompletedWorkoutState,
 } from '../../workout'
 import { formatDuration } from '../../../shared/lib/duration'
-import { Button, IconButton, LucideIcon } from '../../../shared/ui'
+import {
+  Button,
+  IconButton,
+  LucideIcon,
+  Tip,
+  TooltipGroup,
+} from '../../../shared/ui'
 import {
   buildCalendarActivityModel,
   getCalendarActivityLevel,
@@ -40,6 +46,15 @@ const shortFormatter = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
 })
+function dayTooltip(
+  dateLabel: string,
+  sessionCount: number,
+  workoutDurationMs: number,
+) {
+  if (sessionCount === 0) return `${dateLabel} · No sessions`
+  return `${dateLabel} · ${sessionCount} ${sessionCount === 1 ? 'session' : 'sessions'}, ${formatDuration(workoutDurationMs)}`
+}
+
 const sessionFormatter = new Intl.DateTimeFormat(undefined, {
   hour: 'numeric',
   minute: '2-digit',
@@ -246,16 +261,21 @@ export function CalendarHeatmapSurface({
             >
               Today
             </Button>
-            <IconButton label="Previous month" onClick={() => changeMonth(-1)}>
-              <LucideIcon name="chevron-left" size={17} />
-            </IconButton>
-            <IconButton
-              disabled={displayMonth >= monthKey(dateFromKey(referenceKey))}
-              label="Next month"
-              onClick={() => changeMonth(1)}
-            >
-              <LucideIcon name="chevron-right" size={17} />
-            </IconButton>
+            <TooltipGroup>
+              <IconButton
+                label="Previous month"
+                onClick={() => changeMonth(-1)}
+              >
+                <LucideIcon name="chevron-left" size={17} />
+              </IconButton>
+              <IconButton
+                disabled={displayMonth >= monthKey(dateFromKey(referenceKey))}
+                label="Next month"
+                onClick={() => changeMonth(1)}
+              >
+                <LucideIcon name="chevron-right" size={17} />
+              </IconButton>
+            </TooltipGroup>
           </div>
         </div>
         <div
@@ -299,51 +319,62 @@ export function CalendarHeatmapSurface({
           role="grid"
           data-calendar
         >
-          {Array.from({ length: 6 }, (_, week) => (
-            <div className="contents" key={week} role="row">
-              {cells
-                .slice(week * 7, (week + 1) * 7)
-                .map(({ date, key, day, inMonth, isFuture }, weekday) => (
-                  <div
-                    aria-colindex={weekday + 1}
-                    aria-selected={selectedDateKey === key}
-                    className="min-w-0"
-                    key={key}
-                    role="gridcell"
-                  >
-                    <button
-                      aria-label={`${formatDate(key)}, ${day?.sessions.length ?? 0} ${(day?.sessions.length ?? 0) === 1 ? 'session' : 'sessions'}, ${formatDuration(day?.totalWorkoutDurationMs ?? 0)} workout, activity level ${day?.level ?? 0} of 4${selectedDateKey === key ? ', selected' : ''}`}
-                      aria-pressed={selectedDateKey === key}
-                      className={`press flex h-14 w-full flex-col items-center justify-center gap-[5px] rounded-control border border-transparent text-sm tabular-nums mobile-down:h-12 compact-down:h-11 compact-down:text-[13px] ${selectedDateKey === key ? 'font-bold shadow-[inset_0_0_0_2px_var(--text)] forced-colors:border-[CanvasText]' : ''} ${day?.level ? '' : 'hover:bg-raised'} ${inMonth ? '' : 'font-normal'} ${key === referenceKey ? 'underline decoration-2 underline-offset-[5px]' : ''} ${isFuture ? 'cursor-not-allowed opacity-30' : ''} focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2`}
-                      data-calendar-day
-                      data-outside-month={inMonth ? undefined : ''}
-                      data-activity-level={day?.level ?? 0}
-                      disabled={isFuture}
-                      onClick={() => selectDate(key)}
-                      onFocus={() => setFocusedDateKey(key)}
-                      onKeyDown={(event) => handleDayKeyDown(event, key)}
-                      ref={(node) => {
-                        if (node) dayRefs.current.set(key, node)
-                        else dayRefs.current.delete(key)
-                      }}
-                      tabIndex={focusedDateKey === key ? 0 : -1}
-                      type="button"
+          <TooltipGroup>
+            {Array.from({ length: 6 }, (_, week) => (
+              <div className="contents" key={week} role="row">
+                {cells
+                  .slice(week * 7, (week + 1) * 7)
+                  .map(({ date, key, day, inMonth, isFuture }, weekday) => (
+                    <div
+                      aria-colindex={weekday + 1}
+                      aria-selected={selectedDateKey === key}
+                      className="min-w-0"
+                      key={key}
+                      role="gridcell"
                     >
-                      <span>{date.getDate()}</span>
-                      {day?.sessions.length ? (
-                        <span
-                          aria-hidden="true"
-                          data-activity-marker
-                          className="size-[5px] rounded-full bg-current opacity-70 forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText] forced-colors:opacity-100"
-                        />
-                      ) : (
-                        <span aria-hidden="true" className="size-[5px]" />
-                      )}
-                    </button>
-                  </div>
-                ))}
-            </div>
-          ))}
+                      <Tip
+                        disabled={isFuture}
+                        label={dayTooltip(
+                          shortFormatter.format(date),
+                          day?.sessions.length ?? 0,
+                          day?.totalWorkoutDurationMs ?? 0,
+                        )}
+                      >
+                        <button
+                          aria-label={`${formatDate(key)}, ${day?.sessions.length ?? 0} ${(day?.sessions.length ?? 0) === 1 ? 'session' : 'sessions'}, ${formatDuration(day?.totalWorkoutDurationMs ?? 0)} workout, activity level ${day?.level ?? 0} of 4${selectedDateKey === key ? ', selected' : ''}`}
+                          aria-pressed={selectedDateKey === key}
+                          className={`press flex h-14 w-full flex-col items-center justify-center gap-[5px] rounded-control border border-transparent text-sm tabular-nums mobile-down:h-12 compact-down:h-11 compact-down:text-[13px] ${selectedDateKey === key ? 'font-bold shadow-[inset_0_0_0_2px_var(--text)] forced-colors:border-[CanvasText]' : ''} ${day?.level ? '' : 'hover:bg-raised'} ${inMonth ? '' : 'font-normal'} ${key === referenceKey ? 'underline decoration-2 underline-offset-[5px]' : ''} ${isFuture ? 'cursor-not-allowed opacity-30' : ''} focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2`}
+                          data-calendar-day
+                          data-outside-month={inMonth ? undefined : ''}
+                          data-activity-level={day?.level ?? 0}
+                          disabled={isFuture}
+                          onClick={() => selectDate(key)}
+                          onFocus={() => setFocusedDateKey(key)}
+                          onKeyDown={(event) => handleDayKeyDown(event, key)}
+                          ref={(node) => {
+                            if (node) dayRefs.current.set(key, node)
+                            else dayRefs.current.delete(key)
+                          }}
+                          tabIndex={focusedDateKey === key ? 0 : -1}
+                          type="button"
+                        >
+                          <span>{date.getDate()}</span>
+                          {day?.sessions.length ? (
+                            <span
+                              aria-hidden="true"
+                              data-activity-marker
+                              className="size-[5px] rounded-full bg-current opacity-70 forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText] forced-colors:opacity-100"
+                            />
+                          ) : (
+                            <span aria-hidden="true" className="size-[5px]" />
+                          )}
+                        </button>
+                      </Tip>
+                    </div>
+                  ))}
+              </div>
+            ))}
+          </TooltipGroup>
         </div>
         <div
           aria-hidden="true"

@@ -2,6 +2,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type DialogHTMLAttributes,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -9,6 +10,7 @@ import {
 
 import { IconButton } from './IconButton'
 import { LucideIcon } from './LucideIcon'
+import { TooltipContainer } from './Tooltip'
 
 export type DialogPresentation = 'modal' | 'sheet'
 
@@ -73,6 +75,10 @@ export function Dialog({
   ...dialogProps
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  // Tooltips inside render into the dialog: it is in the top layer and
+  // everything outside it is inert.
+  const [tooltipContainer, setTooltipContainer] =
+    useState<HTMLDialogElement | null>(null)
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const closingFromPropsRef = useRef(false)
   /** Running exit animations; null when no exit is in flight. */
@@ -254,7 +260,12 @@ export function Dialog({
         {title}
       </h2>
       {showCloseButton ? (
-        <IconButton label="Close dialog" onClick={() => requestClose()}>
+        <IconButton
+          label="Close dialog"
+          onClick={() => requestClose()}
+          shortcut="Esc"
+          tooltipSide="bottom"
+        >
           <LucideIcon name="x" size={18} />
         </IconButton>
       ) : null}
@@ -303,50 +314,55 @@ export function Dialog({
         onPointerDown?.(event)
         pressOnBackdropRef.current = event.target === dialogRef.current
       }}
-      ref={dialogRef}
+      ref={(node) => {
+        dialogRef.current = node
+        setTooltipContainer(node)
+      }}
       tabIndex={-1}
     >
-      <div
-        className={
-          sheet
-            ? 'px-5 pb-[calc(16px+env(safe-area-inset-bottom))]'
-            : 'p-[27px] mobile-down:p-6'
-        }
-      >
-        {sheet ? (
-          <div
-            className="-mx-5 cursor-grab touch-none px-5 pt-2.5 pb-3 select-none active:cursor-grabbing"
-            data-sheet-handle
-            onLostPointerCapture={handleDragEnd}
-            onPointerCancel={handleDragEnd}
-            onPointerDown={handleDragStart}
-            onPointerMove={handleDragMove}
-            onPointerUp={handleDragEnd}
-          >
+      <TooltipContainer container={tooltipContainer}>
+        <div
+          className={
+            sheet
+              ? 'px-5 pb-[calc(16px+env(safe-area-inset-bottom))]'
+              : 'p-[27px] mobile-down:p-6'
+          }
+        >
+          {sheet ? (
             <div
-              aria-hidden="true"
-              className="mx-auto mb-3 h-1 w-10 rounded-full bg-line"
-            />
-            {header}
-          </div>
-        ) : (
-          header
-        )}
-        {description ? (
-          <p
-            className="mt-[10px] text-[14px] leading-[1.55] text-muted text-pretty"
-            id={descriptionId}
-          >
-            {description}
-          </p>
-        ) : null}
-        <div className={sheet ? 'mt-1' : 'mt-5'}>{children}</div>
-        {actions ? (
-          <div className="mt-[27px] flex flex-wrap justify-end gap-2">
-            {actions}
-          </div>
-        ) : null}
-      </div>
+              className="-mx-5 cursor-grab touch-none px-5 pt-2.5 pb-3 select-none active:cursor-grabbing"
+              data-sheet-handle
+              onLostPointerCapture={handleDragEnd}
+              onPointerCancel={handleDragEnd}
+              onPointerDown={handleDragStart}
+              onPointerMove={handleDragMove}
+              onPointerUp={handleDragEnd}
+            >
+              <div
+                aria-hidden="true"
+                className="mx-auto mb-3 h-1 w-10 rounded-full bg-line"
+              />
+              {header}
+            </div>
+          ) : (
+            header
+          )}
+          {description ? (
+            <p
+              className="mt-[10px] text-[14px] leading-[1.55] text-muted text-pretty"
+              id={descriptionId}
+            >
+              {description}
+            </p>
+          ) : null}
+          <div className={sheet ? 'mt-1' : 'mt-5'}>{children}</div>
+          {actions ? (
+            <div className="mt-[27px] flex flex-wrap justify-end gap-2">
+              {actions}
+            </div>
+          ) : null}
+        </div>
+      </TooltipContainer>
     </dialog>
   )
 }

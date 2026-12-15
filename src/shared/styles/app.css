@@ -232,6 +232,7 @@
   /* Approved V10 depth treatments */
   --shadow-dialog: 0 18px 80px rgb(0 0 0 / 31%);
   --shadow-menu: 0 12px 30px rgb(0 0 0 / 25%);
+  --shadow-tooltip: 0 4px 14px rgb(0 0 0 / 18%);
   --shadow-segment-selected: 0 1px 2px rgb(0 0 0 / 9%);
 
   /* Spacing and page geometry */
@@ -339,6 +340,9 @@ html[data-theme='light'] {
   --duration-press: 160ms;
   --duration-color: 130ms;
   --duration-menu: 150ms;
+  --duration-tooltip: 125ms;
+  --duration-tooltip-out: 100ms;
+  --duration-tooltip-move: 180ms;
   --duration-seg: 200ms;
   --duration-switch: 200ms;
   --duration-dialog-in: 200ms;

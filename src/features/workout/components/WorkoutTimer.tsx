@@ -8,7 +8,12 @@ import {
   type ReactNode,
 } from 'react'
 
-import { BlockingConfirmation, Button, LucideIcon } from '../../../shared/ui'
+import {
+  BlockingConfirmation,
+  Button,
+  LucideIcon,
+  Tip,
+} from '../../../shared/ui'
 import { formatDuration } from '../../../shared/lib/duration'
 import { createStableId } from '../../../shared/lib/stableId'
 import {
@@ -499,19 +504,21 @@ export function WorkoutTimer({
   // appears once there is a set to show.
   const setLogTrigger =
     state.status !== 'idle' && setCount > 0 ? (
-      <button
-        aria-label="Open set log"
-        className="press inline-flex h-10 items-center gap-1.5 pointer-coarse:h-11 rounded-control border-0 bg-transparent px-2.5 text-[13px] font-button text-muted tabular-nums hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus"
-        onClick={() => {
-          setSetLogInitialFocus('back')
-          setSurface('set-log')
-        }}
-        ref={setLogTriggerRef}
-        type="button"
-      >
-        <LucideIcon name="list" size={15} />
-        Log {setCount}
-      </button>
+      <Tip label="Open set log">
+        <button
+          aria-label="Open set log"
+          className="press inline-flex h-10 items-center gap-1.5 pointer-coarse:h-11 rounded-control border-0 bg-transparent px-2.5 text-[13px] font-button text-muted tabular-nums hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus"
+          onClick={() => {
+            setSetLogInitialFocus('back')
+            setSurface('set-log')
+          }}
+          ref={setLogTriggerRef}
+          type="button"
+        >
+          <LucideIcon name="list" size={15} />
+          Log {setCount}
+        </button>
+      </Tip>
     ) : null
 
   const blockingConfirmation = setCorrectionConfirmation ? (

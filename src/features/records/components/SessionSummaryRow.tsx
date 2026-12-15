@@ -1,7 +1,7 @@
 import { forwardRef } from 'react'
 
 import { formatDuration } from '../../../shared/lib/duration'
-import { LucideIcon } from '../../../shared/ui'
+import { LucideIcon, TruncatedText } from '../../../shared/ui'
 import type { RecordsListItem } from '../model/recordsList'
 
 export type SessionSummaryRowProps = Readonly<{
@@ -68,10 +68,10 @@ export const SessionSummaryRow = forwardRef<
     >
       <span className="min-w-0">
         <time
-          className="block truncate text-[15px] font-semibold leading-[1.4]"
+          className="block min-w-0 text-[15px] font-semibold leading-[1.4]"
           dateTime={new Date(row.startedAtMs).toISOString()}
         >
-          {formatDateTime(row.startedAtMs)}
+          <TruncatedText>{formatDateTime(row.startedAtMs)}</TruncatedText>
         </time>
         <span className="mt-0.5 block text-[13px] leading-[1.4] text-muted">
           Started {startedTime.format(row.startedAtMs)}

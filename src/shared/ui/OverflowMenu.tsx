@@ -152,6 +152,7 @@ export const OverflowMenu = forwardRef<HTMLButtonElement, OverflowMenuProps>(
           aria-haspopup="menu"
           disabled={disabled}
           label={triggerLabel}
+          tooltip={!open}
           onClick={(event) => {
             if (open) {
               setOpen(false)
