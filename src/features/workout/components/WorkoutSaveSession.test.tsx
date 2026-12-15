@@ -123,12 +123,6 @@ describe('WorkoutTimer save session', () => {
         selector: '[role="status"]',
       }),
     ).toBeInTheDocument()
-    const rail = screen.getByRole('complementary', { name: 'Current session' })
-    expect(within(rail).getAllByRole('listitem')).toHaveLength(1)
-    expect(
-      within(rail).getByRole('button', { name: 'Undo last set' }),
-    ).toBeDisabled()
-
     fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
     const mobileLog = screen.getByRole('dialog', { name: 'Set log' })
     expect(

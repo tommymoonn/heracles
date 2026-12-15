@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -46,8 +46,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('desktop current-session Timer workspace', () => {
-  it('renders the stable Current Session region before the first set', () => {
+describe('Timer set log access', () => {
+  it('shows only the timer before the first set', () => {
     const active = transitionWorkout(initialWorkoutState, {
       type: 'workoutStarted',
       atMs: 1_000,
@@ -59,10 +59,8 @@ describe('desktop current-session Timer workspace', () => {
 
     render(<WorkoutTimer now={() => 2_000} runtime={runtime} />)
 
-    const region = screen.getByRole('complementary', {
-      name: 'Current session',
-    })
-    expect(within(region).getByText(/No sets yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open set log' })).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Complete set' }),
     ).toBeInTheDocument()
@@ -77,21 +75,17 @@ describe('desktop current-session Timer workspace', () => {
 
     render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
 
-    const region = screen.getByRole('complementary', {
-      name: 'Current session',
-    })
-    expect(within(region).getByText('Rest target')).toBeInTheDocument()
-    expect(within(region).getByText('00:10')).toBeInTheDocument()
-    expect(within(region).queryByText(/interval/i)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
+    const log = screen.getByRole('region', { name: 'Set log' })
+    expect(within(log).getByText('Rest target')).toBeInTheDocument()
+    expect(within(log).getByText('00:10')).toBeInTheDocument()
+    expect(within(log).queryByText(/interval/i)).toBeNull()
 
     nowMs = 3_500
     act(() => {
       vi.advanceTimersByTime(1_000)
     })
 
-    expect(within(region).getByText('00:10')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Complete next set' }),
-    ).toBeEnabled()
+    expect(within(log).getByText('00:10')).toBeInTheDocument()
   })
 })

@@ -66,6 +66,11 @@ function createController(
 }
 
 function requestLatestSetUndo(setNumber: number) {
+  // Undo lives in the set log sheet; open it first when it is closed.
+  const logTrigger = screen.queryByRole('button', { name: 'Open set log' })
+  if (logTrigger && !screen.queryByRole('region', { name: 'Set log' })) {
+    fireEvent.click(logTrigger)
+  }
   const trigger = screen.getByRole('button', {
     name: `Undo Set ${setNumber} completion`,
   })
@@ -114,9 +119,7 @@ describe('WorkoutTimer latest-set correction', () => {
       }),
     )
 
-    const region = await screen.findByRole('complementary', {
-      name: 'Current session',
-    })
+    const region = await screen.findByRole('region', { name: 'Set log' })
     expect(within(region).queryByRole('listitem', { name: 'Set 2' })).toBeNull()
     expect(
       within(region).getByRole('listitem', { name: 'Set 1' }),
@@ -150,7 +153,7 @@ describe('WorkoutTimer latest-set correction', () => {
     expect(runtime.getState().status).toBe('resting')
   })
 
-  it('undoing Set 1 returns to active Set 1 with a zero-set Current Session', async () => {
+  it('undoing Set 1 returns to active Set 1 with a zero-set set log', async () => {
     const controller = createController(buildOneSetState())
     const runtime = new WorkoutRuntime(controller, { now: () => 4_000 })
 
@@ -163,11 +166,10 @@ describe('WorkoutTimer latest-set correction', () => {
     )
     requestLatestSetUndo(1)
 
-    await screen.findByRole('button', { name: 'Complete set' })
+    // The sheet stays open over the stage, which is aria-hidden meanwhile.
+    await screen.findByRole('button', { name: 'Complete set', hidden: true })
     expect(runtime.getState().status).toBe('active-set')
-    const region = screen.getByRole('complementary', {
-      name: 'Current session',
-    })
+    const region = screen.getByRole('region', { name: 'Set log' })
     expect(within(region).getByText(/No sets yet/)).toBeInTheDocument()
     expect(within(region).queryByRole('listitem', { name: 'Set 1' })).toBeNull()
   })
@@ -185,11 +187,9 @@ describe('WorkoutTimer latest-set correction', () => {
     )
     requestLatestSetUndo(2)
 
-    await screen.findByRole('heading', { name: '+00:01' })
+    await screen.findByRole('heading', { name: '+00:01', hidden: true })
     expect(runtime.getState().status).toBe('resting-overtime')
-    const region = screen.getByRole('complementary', {
-      name: 'Current session',
-    })
+    const region = screen.getByRole('region', { name: 'Set log' })
     expect(within(region).getByText('Rest target')).toBeInTheDocument()
     expect(within(region).getByText('00:05')).toBeInTheDocument()
   })
@@ -213,9 +213,7 @@ describe('WorkoutTimer latest-set correction', () => {
 
     await waitFor(() => expect(runtime.getState().status).toBe('paused'))
     expect(screen.getByText('Resume when ready')).toBeInTheDocument()
-    const region = screen.getByRole('complementary', {
-      name: 'Current session',
-    })
+    const region = screen.getByRole('region', { name: 'Set log' })
     expect(within(region).queryByRole('listitem', { name: 'Set 2' })).toBeNull()
     expect(
       within(region).getByRole('listitem', { name: 'Set 1' }),

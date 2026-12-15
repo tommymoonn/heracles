@@ -53,22 +53,14 @@ export async function completeSet(page: Page, number: number) {
   ).toBeEnabled()
 }
 
-export async function openSetLog(page: Page, mobile: boolean) {
-  if (mobile) {
-    await page
-      .getByRole('button', { name: 'Open set log', exact: true })
-      .click()
-    return page.getByRole('dialog', { name: 'Set log', exact: true })
-  }
-  return page.getByRole('complementary', {
-    name: 'Current session',
-    exact: true,
-  })
+/** The set log is a sheet on every viewport; it exists once a set does. */
+export async function openSetLog(page: Page) {
+  await page.getByRole('button', { name: 'Open set log', exact: true }).click()
+  return page.getByRole('dialog', { name: 'Set log', exact: true })
 }
 
-export async function returnFromSetLog(page: Page, mobile: boolean) {
-  if (mobile)
-    await page.getByRole('button', { name: 'Close', exact: true }).click()
+export async function returnFromSetLog(page: Page) {
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
 }
 
 export async function expectNoHorizontalOverflow(page: Page) {

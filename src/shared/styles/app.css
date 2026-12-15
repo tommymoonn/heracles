@@ -206,7 +206,7 @@
   --text-overline--letter-spacing: 0.12em;
   --text-overline--font-weight: 700;
 
-  --text-clock: clamp(88px, 9vw, 128px);
+  --text-clock: clamp(88px, 12vw, 176px);
   --text-clock--line-height: 1;
   --text-clock--letter-spacing: -0.03em;
   --text-clock--font-weight: 600;

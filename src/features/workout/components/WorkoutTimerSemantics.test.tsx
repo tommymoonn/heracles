@@ -161,18 +161,19 @@ describe('WorkoutTimer settled semantics', () => {
   })
 
   it.each([
-    ['active', startedWorkout()],
-    ['rest', restingWorkout()],
+    ['active', startedWorkout(), false],
+    ['rest', restingWorkout(), true],
     [
       'paused active',
       transitionWorkout(startedWorkout(), {
         type: 'workoutPaused',
         atMs: 5_000,
       }),
+      false,
     ],
   ])(
-    'keeps Current Session semantics present during %s state',
-    (_label, state) => {
+    'offers the set log only once a set exists during %s state',
+    (_label, state, hasSets) => {
       const runtime = new WorkoutRuntime(createController(state), {
         now: () => 7_000,
       })
@@ -180,9 +181,10 @@ describe('WorkoutTimer settled semantics', () => {
         <WorkoutTimer now={() => 7_000} runtime={runtime} />,
       )
 
+      expect(screen.queryByRole('complementary')).toBeNull()
       expect(
-        screen.getByRole('heading', { name: 'Set log' }),
-      ).toBeInTheDocument()
+        screen.queryByRole('button', { name: 'Open set log' }) !== null,
+      ).toBe(hasSets)
 
       unmount()
     },

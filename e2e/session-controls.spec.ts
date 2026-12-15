@@ -63,26 +63,26 @@ test('workout menu supports Escape and outside dismissal, and Discard Cancel is 
 })
 
 test(
-  'empty and populated mobile Set Log use the approved modal close actions',
+  'mobile Set Log appears after the first set and uses the approved modal close actions',
   { tag: '@mobile-only' },
   async ({ page }) => {
     await startWorkout(page)
-    const empty = await openSetLog(page, true)
-    await expect(empty).toContainText('No sets yet')
     await expect(
-      empty.getByRole('button', { name: 'Close', exact: true }),
-    ).toBeVisible()
+      page.getByRole('button', { name: 'Open set log', exact: true }),
+    ).toHaveCount(0)
+    await completeSet(page, 1)
+    const first = await openSetLog(page)
+    await expect(first.getByRole('listitem')).toHaveCount(1)
     await expect(
-      empty.getByRole('button', { name: 'Close dialog' }),
+      first.getByRole('button', { name: 'Close dialog' }),
     ).toBeFocused()
     await expectNoHorizontalOverflow(page)
-    await returnFromSetLog(page, true)
+    await returnFromSetLog(page)
     await expect(
       page.getByRole('button', { name: 'Open set log', exact: true }),
     ).toBeFocused()
-    await completeSet(page, 1)
     await completeSet(page, 2)
-    const log = await openSetLog(page, true)
+    const log = await openSetLog(page)
     await expect(log.getByRole('listitem')).toHaveCount(2)
     await expect(
       log.getByRole('button', { name: 'Close', exact: true }),
@@ -91,7 +91,7 @@ test(
       log.getByRole('button', { name: 'Close dialog' }),
     ).toBeVisible()
     await expectNoHorizontalOverflow(page)
-    await returnFromSetLog(page, true)
+    await returnFromSetLog(page)
     await expect(page.getByText('Set 2 done', { exact: true })).toBeVisible()
     await expectNoHorizontalOverflow(page)
   },

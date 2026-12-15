@@ -21,14 +21,14 @@ test('workout loop saves exactly one completed session and clears the active wor
   await expect(
     page.getByRole('heading', { name: '+00:05', exact: true }),
   ).toBeVisible()
-  const overtimeLog = await openSetLog(page, isMobile)
+  const overtimeLog = await openSetLog(page)
   await expect(
     overtimeLog.getByRole('listitem', { name: 'Set 1' }),
   ).toContainText('01:30 target')
   await expect(
     overtimeLog.getByText(/(?:rest|live|paused) interval/i),
   ).toHaveCount(0)
-  await returnFromSetLog(page, isMobile)
+  await returnFromSetLog(page)
   await expect(
     page.getByRole('heading', { name: '+00:05', exact: true }),
   ).toBeVisible()
@@ -77,9 +77,14 @@ test('workout loop saves exactly one completed session and clears the active wor
   ).toBeVisible()
   // A new workout is empty, not another copy of the saved session.
   await startWorkout(page)
-  const log = await openSetLog(page, isMobile)
-  await expect(log).toContainText('No sets yet')
-  await returnFromSetLog(page, isMobile)
+  await expect(
+    page.getByRole('button', { name: 'Open set log', exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('group', { name: 'Session summary' }).getByText('0', {
+      exact: true,
+    }),
+  ).toBeVisible()
 })
 
 for (const fromRest of [false, true]) {

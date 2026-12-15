@@ -38,14 +38,14 @@ test('Pages artifact supports navigation, live correction, and saved records', a
   await completeSet(page, 1)
   await page.clock.fastForward(5_000)
   await completeSet(page, 2)
-  const log = await openSetLog(page, isMobile)
+  const log = await openSetLog(page)
   await log
     .getByRole('button', { name: 'Undo Set 2 completion', exact: true })
     .click()
   await page.getByRole('button', { name: 'Undo set', exact: true }).click()
   // Assert the corrected log before leaving it. No reload or route workaround.
   await expect(log.getByRole('listitem')).toHaveCount(1)
-  await returnFromSetLog(page, isMobile)
+  await returnFromSetLog(page)
   await expect(
     page.getByRole('heading', { name: '01:25', exact: true }),
   ).toBeVisible()

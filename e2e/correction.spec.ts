@@ -11,7 +11,6 @@ import {
 for (const paused of [false, true]) {
   test(`undo latest completion restores prior rest${paused ? ' while remaining paused' : ''}`, async ({
     page,
-    isMobile,
   }) => {
     await startWorkout(page)
     await completeSet(page, 1)
@@ -26,7 +25,7 @@ for (const paused of [false, true]) {
       ).toBeVisible()
       await page.clock.fastForward(20_000)
     }
-    const log = await openSetLog(page, isMobile)
+    const log = await openSetLog(page)
     await expect(log.getByRole('listitem')).toHaveCount(2)
     await expect(
       log.getByRole('button', { name: 'Undo Set 1 completion', exact: true }),
@@ -52,7 +51,7 @@ for (const paused of [false, true]) {
     )
     await expect(log.getByText(/(?:rest|live|paused) interval/i)).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
-    await returnFromSetLog(page, isMobile)
+    await returnFromSetLog(page)
     await expect(page.getByText('Set 1 done', { exact: true })).toBeVisible()
     if (paused) {
       await expect(
@@ -77,7 +76,7 @@ for (const paused of [false, true]) {
     await expect(
       page.getByText('Resume when ready', { exact: true }),
     ).toBeVisible()
-    const restoredLog = await openSetLog(page, isMobile)
+    const restoredLog = await openSetLog(page)
     await expect(restoredLog.getByRole('listitem')).toHaveCount(1)
     await expect(
       restoredLog.getByRole('listitem', { name: 'Set 1' }),

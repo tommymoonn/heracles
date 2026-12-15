@@ -34,20 +34,12 @@ for (const viewport of timerViewports) {
       await startWorkout(page)
       await completeSet(page, 1)
 
-      const log = page.getByRole('complementary', { name: 'Current session' })
-      const openLog = page.getByRole('button', { name: 'Open set log' })
-      if (viewport.width <= 820) {
-        await expect(log).toBeHidden()
-        await openLog.click()
-        const dialog = page.getByRole('dialog', { name: 'Set log' })
-        await expect(
-          dialog.getByRole('listitem', { name: 'Set 1' }),
-        ).toBeVisible()
-        await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-      } else {
-        await expect(log.getByRole('listitem', { name: 'Set 1' })).toBeVisible()
-        await expect(openLog).toBeHidden()
-      }
+      await page.getByRole('button', { name: 'Open set log' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Set log' })
+      await expect(
+        dialog.getByRole('listitem', { name: 'Set 1' }),
+      ).toBeVisible()
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click()
       await expectNoHorizontalOverflow(page)
     },
   )

@@ -84,9 +84,8 @@ describe('WorkoutTimer finish review', () => {
     expect(
       screen.getByRole('button', { name: 'Save session' }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('complementary', { name: 'Current session' }),
-    ).toBeInTheDocument()
+    // Zero sets: there is nothing to log, so no log trigger.
+    expect(screen.queryByRole('button', { name: 'Open set log' })).toBeNull()
   })
 
   it('keeps internal post-set timing out of review and Continue restores live rest exactly', async () => {

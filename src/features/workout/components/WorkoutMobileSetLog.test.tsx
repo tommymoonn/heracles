@@ -47,7 +47,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('mobile Set Log Timer surface', () => {
+describe('Set log sheet', () => {
   it('opens as a dialog and Close restores the exact runtime state without dispatching an event', () => {
     const resting = buildRestingState()
     const controller = createController(resting)
@@ -111,29 +111,5 @@ describe('mobile Set Log Timer surface', () => {
     })
 
     expect(within(surface).getByText('00:10')).toBeInTheDocument()
-  })
-
-  it('exposes Set Log from workout start and opens a coherent zero-set state', () => {
-    const active = transitionWorkout(initialWorkoutState, {
-      type: 'workoutStarted',
-      atMs: 1_000,
-      sessionId: 'session-no-log-yet',
-    })
-    const runtime = new WorkoutRuntime(createController(active), {
-      now: () => 2_000,
-    })
-
-    render(<WorkoutTimer now={() => 2_000} runtime={runtime} />)
-
-    const trigger = screen.getByRole('button', { name: 'Open set log' })
-    fireEvent.click(trigger)
-
-    expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('dialog', { name: 'Set log' })).getByText(
-        'No sets yet.',
-      ),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Close dialog' })).toHaveFocus()
   })
 })

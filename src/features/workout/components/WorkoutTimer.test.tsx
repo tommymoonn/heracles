@@ -62,8 +62,8 @@ describe('WorkoutTimer', () => {
       await screen.findByRole('button', { name: 'Complete set' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull()
-    expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
-    expect(screen.getByText(/No sets yet/)).toBeInTheDocument()
+    // Nothing to log yet, so the clock is the only surface.
+    expect(screen.queryByRole('button', { name: 'Open set log' })).toBeNull()
     expect(controller.dispatch).toHaveBeenCalledWith({
       type: 'workoutStarted',
       atMs: 5_000,

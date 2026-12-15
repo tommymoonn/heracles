@@ -20,7 +20,6 @@ import { getCurrentSessionLogRows } from '../model/currentSessionLog'
 import { getFinishReviewSummary } from '../model/finishReview'
 import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
 import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
-import { CurrentSessionRegion } from './CurrentSessionRegion'
 import { DiscardWorkoutConfirmation } from './DiscardWorkoutConfirmation'
 import { FinishReview } from './FinishReview'
 import { MobileSetLog } from './MobileSetLog'
@@ -393,7 +392,8 @@ export function WorkoutTimer({
     }
 
     restoreSetLogFocusRef.current = false
-    setLogTriggerRef.current?.focus()
+    // Undoing the only set removes the trigger; the clock takes focus instead.
+    ;(setLogTriggerRef.current ?? liveHeadingRef.current)?.focus()
   }, [surface])
 
   useEffect(() => {
@@ -494,11 +494,14 @@ export function WorkoutTimer({
     />
   )
 
+  // The log is reference, not something to act on mid-set, so it stays one
+  // tap away instead of sharing the screen with the clock. The trigger only
+  // appears once there is a set to show.
   const setLogTrigger =
-    state.status !== 'idle' ? (
+    state.status !== 'idle' && setCount > 0 ? (
       <button
         aria-label="Open set log"
-        className="press hidden h-10 items-center gap-1.5 pointer-coarse:h-11 rounded-control border-0 bg-transparent px-2.5 text-[13px] font-button text-muted tabular-nums hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus tablet-down:inline-flex"
+        className="press inline-flex h-10 items-center gap-1.5 pointer-coarse:h-11 rounded-control border-0 bg-transparent px-2.5 text-[13px] font-button text-muted tabular-nums hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus"
         onClick={() => {
           setSetLogInitialFocus('back')
           setSurface('set-log')
@@ -543,28 +546,20 @@ export function WorkoutTimer({
     />
   ) : null
 
-  const renderFrame = (content: ReactNode, withSetLog = false) => (
+  const renderFrame = (content: ReactNode) => (
     <>
       {/* The navigation already names this page; the heading stays for
           assistive technology and gives the clock all the vertical room. */}
       <h1 className="sr-only">Timer</h1>
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_340px] items-stretch gap-4 wide-down:grid-cols-1 mobile-down:-mt-5">
-        <div
-          aria-hidden={surface === 'set-log' ? true : undefined}
-          className="relative min-w-0 rounded-control border border-line bg-surface mobile-down:rounded-none mobile-down:border-0 mobile-down:bg-transparent forced-colors:border-[CanvasText]"
-          data-timer-frame
-          ref={frameRef}
-        >
-          {content}
-        </div>
-        {surface !== 'set-log' ? (
-          <CurrentSessionRegion
-            onUndoRequested={withSetLog ? requestSetUndo : undefined}
-            rows={currentSessionRows}
-            undoDisabled={pending}
-            undoTriggerRef={setUndoTriggerRef}
-          />
-        ) : null}
+      {/* One column in every phase: the clock is the only thing on screen
+          and never moves when the workout starts or a set is logged. */}
+      <div
+        aria-hidden={surface === 'set-log' ? true : undefined}
+        className="relative w-full min-w-0 rounded-control border border-line bg-surface mobile-down:-mt-5 mobile-down:rounded-none mobile-down:border-0 mobile-down:bg-transparent forced-colors:border-[CanvasText]"
+        data-timer-frame
+        ref={frameRef}
+      >
+        {content}
       </div>
       {surface === 'set-log' && canShowSetLog ? (
         <MobileSetLog
@@ -663,7 +658,6 @@ export function WorkoutTimer({
             }
           : {})}
       />,
-      true,
     )
   }
 
@@ -696,7 +690,6 @@ export function WorkoutTimer({
         restTarget={restMetric}
         summary={getFinishReviewSummary(state)}
       />,
-      true,
     )
   }
 
@@ -794,7 +787,6 @@ export function WorkoutTimer({
         status="Paused"
         title="Resume when ready"
       />,
-      true,
     )
   }
 
@@ -840,7 +832,6 @@ export function WorkoutTimer({
         status="Working"
         title="Set in progress"
       />,
-      true,
     )
   }
 
@@ -942,6 +933,5 @@ export function WorkoutTimer({
       status={overtime ? 'Over target' : 'Resting'}
       title={overtime ? 'Rest target passed' : 'Next set when ready'}
     />,
-    true,
   )
 }

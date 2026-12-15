@@ -82,7 +82,7 @@ The Preview dock, Preview dialog and selector, fixture records, fixed timestamps
 | `error`                        | `RecordsDestination`                         | The real records loader rejected; retry calls the loader again                                                      |
 | `settings`                     | `SettingsSurface`                            | Persisted preferences from `ThemePreferenceController` and `SettingsStorage`                                        |
 
-The shared header and navigation belong to `AppShell`. The desktop set log belongs to `CurrentSessionRegion`; the mobile log belongs to `MobileSetLog`. Workout confirmations and menus use the existing workout components and shared UI controls. The Preview state names are visual coverage cases, not new domain states.
+The shared header and navigation belong to `AppShell`. The Timer is a single stage on every viewport; the set log is an on-demand sheet owned by `MobileSetLog`, opened from the stage once a set exists. Workout confirmations and menus use the existing workout components and shared UI controls. The Preview state names are visual coverage cases, not new domain states.
 
 ### Canonical state ownership
 
