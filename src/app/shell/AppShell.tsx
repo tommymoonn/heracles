@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 import { LucideIcon } from '../../shared/ui'
 
@@ -50,6 +50,24 @@ export function AppShell({
     previousDestinationRef.current = activeDestination
   }, [activeDestination])
 
+  // A live countdown in the tab title, so rest stays visible from another
+  // tab or app switcher.
+  const liveTitle = activeWorkoutStatus?.desktopText ?? null
+  useEffect(() => {
+    document.title = liveTitle ? `${liveTitle} · Heracles` : 'Heracles'
+  }, [liveTitle])
+  useEffect(
+    () => () => {
+      document.title = 'Heracles'
+    },
+    [],
+  )
+
+  // On Timer the stage already shows the live state; the header copy would
+  // repeat it. It keeps its reserved width so the header never shifts.
+  const showHeaderStatus =
+    activeWorkoutStatus !== null && activeDestination !== 'timer'
+
   const resetPageScroll = () => {
     window.scrollTo(0, 0)
   }
@@ -88,14 +106,14 @@ export function AppShell({
         <div className="mx-auto flex h-full w-[calc(100%-48px)] max-w-[1144px] items-center gap-[40px] wide-down:gap-[28px] tablet-down:w-[calc(100%-40px)] mobile-down:w-[calc(100%-32px)] mobile-down:gap-[10px]">
           <button
             aria-label="Heracles, Timer"
-            className="inline-flex flex-none items-center gap-[11px] border-0 bg-transparent p-0 text-[17px] font-bold tracking-[-0.065em] text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[4px] mobile-down:text-[17px]"
+            className="press inline-flex flex-none items-center gap-[11px] rounded-control border-0 bg-transparent p-0 text-[14px] font-semibold tracking-[0.08em] text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[4px]"
             disabled={interactionDisabled}
             onClick={() => navigate('timer')}
             type="button"
           >
             <span
               aria-hidden="true"
-              className="inline-flex size-[29px] flex-none items-center justify-center rounded-[2px] border-2 border-current pb-[1px] pr-[2px] text-[15px] font-bold leading-none tracking-[-0.12em] mobile-down:size-[27px] mobile-down:text-[14px]"
+              className="inline-flex size-7 flex-none items-center justify-center rounded-[3px] border-2 border-current text-[13px] font-bold leading-none tracking-normal"
             >
               H
             </span>
@@ -142,7 +160,7 @@ export function AppShell({
               disabled={interactionDisabled}
               onReturnToTimer={returnToTimer}
               returnToTimerEnabled={activeDestination !== 'timer'}
-              status={activeWorkoutStatus}
+              status={showHeaderStatus ? activeWorkoutStatus : null}
             />
 
             <button
@@ -165,9 +183,9 @@ export function AppShell({
           </nav>
 
           <span
-            aria-hidden={activeWorkoutStatus === null}
+            aria-hidden={!showHeaderStatus}
             className={`ml-auto hidden w-[90px] min-w-[90px] flex-none overflow-hidden text-right text-[12px] font-semibold tabular-nums text-warn mobile-down:block ${
-              activeWorkoutStatus ? '' : 'invisible'
+              showHeaderStatus ? '' : 'invisible'
             }`}
           >
             {activeWorkoutStatus?.mobileText ?? 'Working'}

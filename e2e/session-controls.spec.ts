@@ -214,7 +214,9 @@ test(
 
     await startWorkout(page)
     await page.clock.fastForward(5_000)
-    await expect(status).toBeVisible()
+    // On Timer the stage carries the live state; the header stays quiet.
+    await expect(status).toBeHidden()
+    await expect(page).toHaveTitle(/^Active 00:0\d · Heracles$/)
     await page.setViewportSize({ width: 390, height: 480 })
     await page.evaluate(() =>
       window.scrollTo(0, document.documentElement.scrollHeight),

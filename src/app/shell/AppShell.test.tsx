@@ -191,7 +191,7 @@ describe('AppShell', () => {
     expect(timer).toHaveFocus()
   })
 
-  it('keeps the live status visible on Timer without turning it into a return action', () => {
+  it('leaves the live status to the Timer stage instead of repeating it in the header', () => {
     render(
       <AppShell
         activeDestination="timer"
@@ -207,12 +207,13 @@ describe('AppShell', () => {
       </AppShell>,
     )
 
-    expect(screen.getByText('Active 00:05')).toBeInTheDocument()
+    expect(screen.queryByText('Active 00:05')).toBeNull()
     expect(
       screen.queryByRole('button', {
         name: 'Workout active · 00:05, return to Timer',
       }),
     ).toBeNull()
+    expect(document.title).toBe('Active 00:05 · Heracles')
   })
 
   it('keeps focus on the primary navigation control when leaving Settings', () => {
