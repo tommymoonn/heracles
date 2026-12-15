@@ -151,7 +151,7 @@ export function RecordsDestination({
       </header>
       <section aria-label="Records content" className="min-w-0">
         {loadState.status === 'loading' ? (
-          <div className="max-w-[760px]" role="status">
+          <div role="status">
             {/* Same geometry as the loaded list so nothing moves when the
                 sessions arrive. */}
             <p className="sr-only">Loading local records…</p>
@@ -250,7 +250,7 @@ export function RecordsDestination({
         representation === 'list' ? (
           <section
             aria-label="Completed sessions"
-            className="grid max-w-[760px] gap-8"
+            className="grid grid-cols-1 gap-8"
           >
             {groups.map(([month, monthRows]) => (
               <div key={month}>

@@ -27,9 +27,7 @@ test('backup download and import distinguish duplicates, conflicts and new sessi
   await expect(
     page.getByRole('status').filter({ hasText: 'Backup result' }),
   ).toContainText('1 conflicts left unchanged')
-  await expect(
-    page.getByRole('radio', { name: 'System', exact: true }),
-  ).toBeChecked()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await chooseBackup(page, 'Import', '{invalid-json')
   await expect(page.getByRole('alert')).toContainText(
     'Unable to import backup. Try again.',
@@ -126,9 +124,7 @@ test('destructive restore always confirms, Cancel is safe and accepted backup re
     await dialog.accept()
   })
   await chooseBackup(page, 'Restore', original)
-  await expect(
-    page.getByRole('radio', { name: 'Dark', exact: true }),
-  ).toBeChecked()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(
     page.getByRole('switch', {
       name: 'Confirm destructive actions',

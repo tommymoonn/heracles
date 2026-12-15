@@ -10,25 +10,13 @@ import {
   type BackupRestoreMutationLifecycle,
 } from '../../data/backupRestore'
 
-import type { AppSettings, AppTheme } from '../../../storage/settingsStorage'
+import type { AppSettings } from '../../../storage/settingsStorage'
 import { formatDuration } from '../../../shared/lib/duration'
-import {
-  Button,
-  Field,
-  LucideIcon,
-  SegmentedControl,
-  Switch,
-} from '../../../shared/ui'
+import { Button, Field, LucideIcon, Switch } from '../../../shared/ui'
 import type {
   ThemePreferenceControllerContract,
   WorkoutPreferences,
 } from '../themePreference'
-
-const THEME_OPTIONS = [
-  { value: 'system', label: 'System' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'light', label: 'Light' },
-] as const
 
 const REST_PRESETS = [60, 90, 120, 180] as const
 
@@ -120,16 +108,6 @@ export function SettingsSurface({
       mountedRef.current = false
     }
   }, [])
-
-  const changeTheme = (nextTheme: AppTheme) => {
-    try {
-      themePreferenceController.setPreference(nextTheme)
-      setSettings((current) => ({ ...current, theme: nextTheme }))
-      setSaveError(null)
-    } catch {
-      setSaveError('Unable to save theme preference. Try again.')
-    }
-  }
 
   const changeWorkoutPreferences = (next: WorkoutPreferences) => {
     try {
@@ -511,33 +489,6 @@ export function SettingsSurface({
                       })
                     }
                   />
-                </div>
-              </div>
-            </section>
-
-            <section className="border-t border-line pt-[23px] pb-7 mobile-down:pt-[21px]">
-              <h2 className="mb-4 text-section font-semibold leading-[1.3] tracking-[-0.025em] text-balance">
-                Appearance
-              </h2>
-              <div className="flex min-h-[70px] min-w-0 items-center justify-between gap-[14px] border-b border-line py-[14px] narrow-down:flex-col narrow-down:items-stretch narrow-down:gap-3 compact-down:items-stretch">
-                <div className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold leading-[1.4]">
-                    Theme
-                  </span>
-                  <p className="mt-[5px] mb-0 max-w-[60ch] text-support leading-[1.55] text-muted mobile-down:text-[13px] mobile-down:leading-[1.5]">
-                    Choose the app&apos;s appearance.
-                  </p>
-                </div>
-                <div className="min-w-0 flex-none narrow-down:w-full">
-                  <div className="narrow-down:w-full [&>fieldset]:w-full [&>fieldset>label]:flex-1 [&>fieldset>label>span]:px-2">
-                    <SegmentedControl
-                      label="Theme"
-                      name="theme"
-                      onChange={changeTheme}
-                      options={THEME_OPTIONS}
-                      value={settings.theme}
-                    />
-                  </div>
                 </div>
               </div>
             </section>

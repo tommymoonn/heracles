@@ -531,15 +531,12 @@ describe('App theme Settings', () => {
   it('opens Settings as secondary access without disposing the Timer runtime and returns through primary navigation', async () => {
     const runtime = runtimeWithState()
     const dispose = vi.spyOn(runtime, 'dispose')
-    let preference: 'system' | 'light' | 'dark' = 'system'
     let settings: AppSettings = { ...DEFAULT_APP_SETTINGS }
     const themePreferenceController = {
       applyInitialTheme: vi.fn(),
-      dispose: vi.fn(),
-      getPreference: () => preference,
+      getPreference: () => 'light' as const,
       getSettings: () => settings,
       setPreference: vi.fn((next: 'system' | 'light' | 'dark') => {
-        preference = next
         settings = { ...settings, theme: next }
       }),
       setConfirmationPreference: vi.fn((required: boolean) => {
@@ -550,7 +547,6 @@ describe('App theme Settings', () => {
         settings = { ...settings, ...next }
         return settings
       }),
-      start: vi.fn(),
     }
 
     render(
@@ -572,7 +568,21 @@ describe('App theme Settings', () => {
     fireEvent.click(settingsButton)
 
     expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus()
-    expect(screen.getByLabelText('System')).toBeChecked()
+    expect(screen.queryByText('Appearance')).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Switch to dark theme' }),
+    )
+    expect(settings.theme).toBe('dark')
+    themePreferenceController.setPreference.mockImplementationOnce(() => {
+      throw new Error('storage unavailable')
+    })
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Switch to light theme' }),
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Unable to save theme preference',
+    )
+    expect(settings.theme).toBe('dark')
     const timerSurface = screen.getByRole('button', {
       name: 'Start workout',
       hidden: true,
@@ -597,8 +607,8 @@ describe('App Timer and Sound Settings', () => {
     let settings: AppSettings = { ...DEFAULT_APP_SETTINGS, ...overrides }
     return {
       applyInitialTheme: vi.fn(),
-      dispose: vi.fn(),
-      getPreference: () => settings.theme,
+      getPreference: (): 'light' | 'dark' =>
+        settings.theme === 'dark' ? 'dark' : 'light',
       getSettings: () => settings,
       setPreference: vi.fn((theme: AppTheme) => {
         settings = { ...settings, theme }
@@ -611,7 +621,6 @@ describe('App Timer and Sound Settings', () => {
         settings = { ...settings, ...next }
         return settings
       }),
-      start: vi.fn(),
     }
   }
 
@@ -713,8 +722,8 @@ describe('App Confirmation and Data Settings', () => {
     let settings: AppSettings = { ...DEFAULT_APP_SETTINGS, ...overrides }
     return {
       applyInitialTheme: vi.fn(),
-      dispose: vi.fn(),
-      getPreference: () => settings.theme,
+      getPreference: (): 'light' | 'dark' =>
+        settings.theme === 'dark' ? 'dark' : 'light',
       getSettings: () => settings,
       setPreference: vi.fn((theme: AppTheme) => {
         settings = { ...settings, theme }
@@ -727,7 +736,6 @@ describe('App Confirmation and Data Settings', () => {
         settings = { ...settings, ...next }
         return settings
       }),
-      start: vi.fn(),
     }
   }
 

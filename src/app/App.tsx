@@ -274,8 +274,7 @@ export function App({
   const navigationStatus = useWorkoutNavigationStatus(runtime, now, true)
 
   useEffect(() => {
-    themeController.start()
-    return () => themeController.dispose()
+    themeController.applyInitialTheme()
   }, [themeController])
 
   const openRuntime = useCallback(
@@ -603,6 +602,7 @@ export function App({
 
   return (
     <AppShell
+      themeController={themeController}
       activeDestination={activeDestination}
       activeWorkoutStatus={navigationStatus}
       interactionDisabled={restoreExclusive}

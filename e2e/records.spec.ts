@@ -38,6 +38,12 @@ test('Recent and Calendar retain origin, selected day, focus, and real session i
   const listRow = list.getByRole('button').first()
   expect(accessibleName).not.toBeNull()
   await expect(listRow).toHaveAttribute('aria-label', accessibleName ?? '')
+  const contentWidth = await page
+    .locator('main')
+    .evaluate((el) => el.clientWidth)
+  expect(
+    await listRow.evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeGreaterThanOrEqual(contentWidth - 2)
   await listRow.click()
   await page
     .getByRole('button', { name: 'Back to Records', exact: true })

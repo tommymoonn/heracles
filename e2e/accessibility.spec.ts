@@ -8,30 +8,29 @@ import {
 } from './fixtures'
 import { importFixture, selectFixtureDay } from './support/backupFixture'
 
-test('theme preferences persist, System tracks device changes, and Repeat dependency is accessible', async ({
+test('theme toggle persists independently of device changes and Repeat dependency is accessible', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  for (const theme of ['Dark', 'Light'] as const) {
-    await page.getByRole('radio', { name: theme, exact: true }).check()
-    await expect(page.locator('html')).toHaveAttribute(
-      'data-theme',
-      theme.toLowerCase(),
-    )
-    await page.reload()
-    await expect(
-      page.getByRole('radio', { name: theme, exact: true }),
-    ).toBeChecked()
-    await expect(page.locator('html')).toHaveAttribute(
-      'data-theme',
-      theme.toLowerCase(),
-    )
-  }
-  await page.getByRole('radio', { name: 'System', exact: true }).check()
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await page.emulateMedia({ colorScheme: 'light' })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  for (const theme of ['dark', 'light'] as const) {
+    await page.getByRole('button', { name: `Switch to ${theme} theme` }).click()
+    for (const reload of [false, true]) {
+      if (reload) await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      const icon = `./favicon-${theme}.svg`
+      await expect(page.locator('#heracles-favicon')).toHaveAttribute(
+        'href',
+        icon,
+      )
+      await expect(page.locator('header img')).toHaveAttribute('src', icon)
+      await expect(
+        page.locator(`[data-lucide="${theme === 'dark' ? 'sun' : 'moon'}"]`),
+      ).toBeVisible()
+    }
+  }
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const sound = page.getByRole('switch', {
     name: 'Rest-end alert',
     exact: true,
@@ -137,7 +136,8 @@ for (const theme of ['Light', 'Dark'] as const) {
     }
 
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('radio', { name: theme, exact: true }).check()
+    if (theme === 'Dark')
+      await page.getByRole('button', { name: 'Switch to dark theme' }).click()
     await expect(page.locator('html')).toHaveAttribute(
       'data-theme',
       theme.toLowerCase(),

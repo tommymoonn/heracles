@@ -6,40 +6,13 @@ import {
   SettingsStorage,
   type AppSettings,
 } from '../../storage/settingsStorage'
-import {
-  ThemePreferenceController,
-  type SystemThemeMediaQuery,
-} from './themePreference'
-
-class FakeSystemThemeMediaQuery implements SystemThemeMediaQuery {
-  matches: boolean
-  private listeners = new Set<() => void>()
-
-  constructor(matches: boolean) {
-    this.matches = matches
-  }
-
-  addEventListener(_type: 'change', listener: () => void) {
-    this.listeners.add(listener)
-  }
-
-  removeEventListener(_type: 'change', listener: () => void) {
-    this.listeners.delete(listener)
-  }
-
-  setMatches(matches: boolean) {
-    this.matches = matches
-    for (const listener of this.listeners) {
-      listener()
-    }
-  }
-}
+import { ThemePreferenceController } from './themePreference'
 
 const savedSettings: AppSettings = {
   defaultRestDurationMs: 120_000,
   restSoundEnabled: false,
   repeatRestAlertEnabled: true,
-  theme: 'system',
+  theme: 'light',
   confirmLowRiskDestructiveActions: false,
 }
 
@@ -49,17 +22,16 @@ beforeEach(() => {
 })
 
 describe('ThemePreferenceController', () => {
-  it('updates the tab icon for explicit and system theme changes', () => {
+  it('updates the tab icon for the initial theme and explicit changes', () => {
     const favicon = document.createElement('link')
     favicon.id = 'heracles-favicon'
     favicon.rel = 'icon'
     document.head.append(favicon)
 
-    const mediaQuery = new FakeSystemThemeMediaQuery(false)
     const controller = new ThemePreferenceController({
       root: document.documentElement,
       settingsStorage: new SettingsStorage(localStorage),
-      systemThemeMediaQuery: mediaQuery,
+      systemPrefersDark: false,
     })
 
     controller.applyInitialTheme()
@@ -68,25 +40,16 @@ describe('ThemePreferenceController', () => {
     controller.setPreference('dark')
     expect(favicon.getAttribute('href')).toBe('./favicon-dark.svg')
 
-    controller.setPreference('system')
-    controller.start()
-    expect(favicon.getAttribute('href')).toBe('./favicon-light.svg')
-
-    mediaQuery.setMatches(true)
-    expect(favicon.getAttribute('href')).toBe('./favicon-dark.svg')
-
-    controller.dispose()
     favicon.remove()
   })
 
   it('applies the persisted theme before mounting and preserves other settings when switching themes', () => {
     const storage = new SettingsStorage(localStorage)
     storage.save({ ...savedSettings, theme: 'dark' })
-    const mediaQuery = new FakeSystemThemeMediaQuery(false)
     const controller = new ThemePreferenceController({
       root: document.documentElement,
       settingsStorage: storage,
-      systemThemeMediaQuery: mediaQuery,
+      systemPrefersDark: false,
     })
 
     expect(document.documentElement.dataset.theme).toBe('pending')
@@ -98,10 +61,6 @@ describe('ThemePreferenceController', () => {
     controller.setPreference('light')
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(storage.load()).toEqual({ ...savedSettings, theme: 'light' })
-
-    controller.setPreference('system')
-    expect(document.documentElement.dataset.theme).toBe('light')
-    expect(storage.load()).toEqual({ ...savedSettings, theme: 'system' })
   })
 
   it.each([
@@ -117,41 +76,28 @@ describe('ThemePreferenceController', () => {
       const controller = new ThemePreferenceController({
         root: document.documentElement,
         settingsStorage: storage,
-        systemThemeMediaQuery: new FakeSystemThemeMediaQuery(systemPrefersDark),
+        systemPrefersDark,
       })
 
       controller.applyInitialTheme()
       expect(document.documentElement.dataset.theme).toBe(resolved)
-
-      controller.start()
-      expect(document.documentElement.dataset.theme).toBe(resolved)
+      expect(storage.load()).toEqual({ ...savedSettings, theme: resolved })
     },
   )
 
-  it('follows runtime system changes only while System is selected', () => {
-    const mediaQuery = new FakeSystemThemeMediaQuery(false)
-    const controller = new ThemePreferenceController({
+  it('saves the first system theme and keeps it on later visits', () => {
+    const settingsStorage = new SettingsStorage(localStorage)
+    const options = {
       root: document.documentElement,
-      settingsStorage: new SettingsStorage(localStorage),
-      systemThemeMediaQuery: mediaQuery,
-    })
-
-    controller.applyInitialTheme()
-    controller.start()
-    expect(controller.getPreference()).toBe('system')
-    expect(document.documentElement.dataset.theme).toBe('light')
-
-    mediaQuery.setMatches(true)
-    expect(document.documentElement.dataset.theme).toBe('dark')
-
-    controller.setPreference('light')
-    mediaQuery.setMatches(false)
-    mediaQuery.setMatches(true)
-    expect(document.documentElement.dataset.theme).toBe('light')
-
-    controller.dispose()
-    controller.setPreference('system')
-    mediaQuery.setMatches(false)
+      settingsStorage,
+      systemPrefersDark: true,
+    }
+    new ThemePreferenceController(options).applyInitialTheme()
+    expect(settingsStorage.load()?.theme).toBe('dark')
+    new ThemePreferenceController({
+      ...options,
+      systemPrefersDark: false,
+    }).applyInitialTheme()
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
@@ -163,17 +109,16 @@ describe('ThemePreferenceController', () => {
         settings: { ...savedSettings, theme: 'sepia' },
       }),
     )
-    const mediaQuery = new FakeSystemThemeMediaQuery(true)
     const storage = new SettingsStorage(localStorage)
     const controller = new ThemePreferenceController({
       root: document.documentElement,
       settingsStorage: storage,
-      systemThemeMediaQuery: mediaQuery,
+      systemPrefersDark: true,
     })
 
     controller.applyInitialTheme()
 
-    expect(controller.getPreference()).toBe('system')
+    expect(controller.getPreference()).toBe('dark')
     expect(document.documentElement.dataset.theme).toBe('dark')
 
     controller.setPreference('light')
@@ -191,14 +136,14 @@ describe('ThemePreferenceController', () => {
     const controller = new ThemePreferenceController({
       root: document.documentElement,
       settingsStorage,
-      systemThemeMediaQuery: new FakeSystemThemeMediaQuery(false),
+      systemPrefersDark: false,
     })
     controller.applyInitialTheme()
 
     expect(() => controller.setPreference('dark')).toThrow(
       'storage unavailable',
     )
-    expect(controller.getPreference()).toBe('system')
+    expect(controller.getPreference()).toBe('light')
     expect(document.documentElement.dataset.theme).toBe('light')
   })
 
@@ -208,7 +153,7 @@ describe('ThemePreferenceController', () => {
     const controller = new ThemePreferenceController({
       root: document.documentElement,
       settingsStorage: storage,
-      systemThemeMediaQuery: new FakeSystemThemeMediaQuery(false),
+      systemPrefersDark: false,
     })
 
     expect(controller.getSettings()).toEqual(savedSettings)
@@ -240,7 +185,7 @@ describe('ThemePreferenceController', () => {
     const controller = new ThemePreferenceController({
       root: document.documentElement,
       settingsStorage,
-      systemThemeMediaQuery: new FakeSystemThemeMediaQuery(false),
+      systemPrefersDark: false,
     })
 
     expect(() =>
@@ -259,7 +204,7 @@ describe('ThemePreferenceController', () => {
     const controller = new ThemePreferenceController({
       root: document.documentElement,
       settingsStorage: storage,
-      systemThemeMediaQuery: new FakeSystemThemeMediaQuery(false),
+      systemPrefersDark: false,
     })
 
     const nextSettings = controller.setConfirmationPreference(false)
@@ -282,7 +227,7 @@ describe('ThemePreferenceController', () => {
           throw new Error('storage unavailable')
         }),
       },
-      systemThemeMediaQuery: new FakeSystemThemeMediaQuery(false),
+      systemPrefersDark: false,
     })
 
     expect(() => controller.setConfirmationPreference(true)).toThrow(

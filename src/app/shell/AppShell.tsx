@@ -1,5 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 
+import type { ThemePreferenceControllerContract } from '../../features/settings/themePreference'
 import { LucideIcon } from '../../shared/ui'
 
 import {
@@ -11,6 +18,10 @@ export type AppPrimaryDestination = 'timer' | 'records'
 export type AppShellDestination = AppPrimaryDestination | 'settings'
 
 export interface AppShellProps {
+  themeController: Pick<
+    ThemePreferenceControllerContract,
+    'getPreference' | 'setPreference'
+  >
   children: ReactNode
   activeDestination: AppShellDestination
   activeWorkoutStatus?: ActiveWorkoutPresentation | null
@@ -20,6 +31,7 @@ export interface AppShellProps {
 }
 
 export function AppShell({
+  themeController,
   children,
   activeDestination,
   activeWorkoutStatus = null,
@@ -27,6 +39,18 @@ export function AppShell({
   onNavigate,
   onOpenSettings,
 }: AppShellProps) {
+  const [theme, setTheme] = useState(() => themeController.getPreference())
+  const [themeError, setThemeError] = useState(false)
+  const nextTheme = theme === 'dark' ? 'light' : 'dark'
+  const toggleTheme = () => {
+    try {
+      themeController.setPreference(nextTheme)
+      setTheme(nextTheme)
+      setThemeError(false)
+    } catch {
+      setThemeError(true)
+    }
+  }
   const settingsTriggerRef = useRef<HTMLButtonElement | null>(null)
   const timerButtonRef = useRef<HTMLButtonElement | null>(null)
   const returnToTimerFocusRef = useRef(false)
@@ -103,7 +127,7 @@ export function AppShell({
       </a>
 
       <header className="relative z-10 h-[66px] shrink-0 border-b border-line bg-top tablet-down:h-[60px] mobile-down:h-[54px]">
-        <div className="mx-auto flex h-full w-[calc(100%-48px)] max-w-[1144px] items-center gap-[40px] wide-down:gap-[28px] tablet-down:w-[calc(100%-40px)] mobile-down:w-[calc(100%-32px)] mobile-down:gap-[10px]">
+        <div className="mx-auto flex h-full w-[calc(100%-48px)] max-w-[1144px] items-center gap-[40px] wide-down:gap-[28px] tablet-down:gap-4 tablet-down:w-[calc(100%-40px)] mobile-down:w-[calc(100%-32px)] mobile-down:gap-[10px]">
           <button
             aria-label="Heracles, Timer"
             className="press inline-flex flex-none items-center gap-[11px] rounded-control border-0 bg-transparent p-0 text-[14px] font-semibold tracking-[0.08em] text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[4px]"
@@ -111,18 +135,17 @@ export function AppShell({
             onClick={() => navigate('timer')}
             type="button"
           >
-            <span
-              aria-hidden="true"
-              className="inline-flex size-7 flex-none items-center justify-center rounded-[3px] border-2 border-current text-[13px] font-bold leading-none tracking-normal"
-            >
-              H
-            </span>
+            <img
+              alt=""
+              className="size-7 flex-none"
+              src={`./favicon-${theme}.svg`}
+            />
             <span>HERACLES</span>
           </button>
 
           <nav
             aria-label="Primary navigation"
-            className="flex h-full min-w-0 flex-1 items-stretch gap-[28px] mobile-down:fixed mobile-down:inset-x-0 mobile-down:bottom-0 mobile-down:z-20 mobile-down:h-[calc(62px+env(safe-area-inset-bottom))] mobile-down:w-full mobile-down:flex-none mobile-down:items-stretch mobile-down:justify-center mobile-down:gap-0 mobile-down:border-t mobile-down:border-line mobile-down:bg-top mobile-down:pb-[env(safe-area-inset-bottom)]"
+            className="flex h-full min-w-0 flex-1 items-stretch gap-[28px] tablet-down:gap-3 mobile-down:fixed mobile-down:inset-x-0 mobile-down:bottom-0 mobile-down:z-20 mobile-down:h-[calc(62px+env(safe-area-inset-bottom))] mobile-down:w-full mobile-down:flex-none mobile-down:items-stretch mobile-down:justify-center mobile-down:gap-0 mobile-down:border-t mobile-down:border-line mobile-down:bg-top mobile-down:pb-[env(safe-area-inset-bottom)]"
           >
             {navigationItems.map(({ destination, label, icon }) => {
               const selected = activeDestination === destination
@@ -163,23 +186,39 @@ export function AppShell({
               status={showHeaderStatus ? activeWorkoutStatus : null}
             />
 
-            <button
-              aria-current={
-                activeDestination === 'settings' ? 'page' : undefined
-              }
-              aria-label="Settings"
-              className="inline-flex size-[40px] min-w-[40px] flex-none self-center items-center justify-center rounded-control border border-transparent bg-transparent text-muted press hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none [@media(hover:none)_and_(pointer:coarse)_and_(min-width:601px)]:size-11 mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
-              disabled={interactionDisabled}
-              onClick={(event) => openSettings(event.currentTarget)}
-              type="button"
-            >
-              <LucideIcon
-                className="size-[18px] flex-none"
-                name="settings"
-                size={18}
-              />
-              <span className="hidden mobile-down:inline">Settings</span>
-            </button>
+            <div className="flex items-center gap-1 mobile-down:contents">
+              <button
+                aria-label={`Switch to ${nextTheme} theme`}
+                title={`Switch to ${nextTheme} theme`}
+                className="press inline-flex size-10 flex-none items-center justify-center rounded-control text-muted hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:opacity-[0.48] motion-reduce:transition-none pointer-coarse:size-11 mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
+                disabled={interactionDisabled}
+                onClick={toggleTheme}
+                type="button"
+              >
+                <LucideIcon
+                  name={theme === 'dark' ? 'sun' : 'moon'}
+                  size={18}
+                />
+                <span className="hidden mobile-down:inline">Theme</span>
+              </button>
+              <button
+                aria-current={
+                  activeDestination === 'settings' ? 'page' : undefined
+                }
+                aria-label="Settings"
+                className="inline-flex size-[40px] min-w-[40px] flex-none self-center items-center justify-center rounded-control border border-transparent bg-transparent text-muted press hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] motion-reduce:transition-none [@media(hover:none)_and_(pointer:coarse)_and_(min-width:601px)]:size-11 mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
+                disabled={interactionDisabled}
+                onClick={(event) => openSettings(event.currentTarget)}
+                type="button"
+              >
+                <LucideIcon
+                  className="size-[18px] flex-none"
+                  name="settings"
+                  size={18}
+                />
+                <span className="hidden mobile-down:inline">Settings</span>
+              </button>
+            </div>
           </nav>
 
           <span
@@ -191,6 +230,14 @@ export function AppShell({
             {activeWorkoutStatus?.mobileText ?? 'Working'}
           </span>
         </div>
+        {themeError ? (
+          <p
+            role="alert"
+            className="absolute top-full right-4 rounded-control border border-line bg-surface p-3 text-sm"
+          >
+            Unable to save theme preference. Try again.
+          </p>
+        ) : null}
       </header>
 
       <main

@@ -4,6 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AppShell, type AppShellDestination } from './AppShell'
 
+const themeController = {
+  getPreference: () => 'light' as const,
+  setPreference: vi.fn(),
+}
+
 describe('AppShell', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -18,6 +23,7 @@ describe('AppShell', () => {
 
     render(
       <AppShell
+        themeController={themeController}
         activeDestination="timer"
         onNavigate={onNavigate}
         onOpenSettings={onOpenSettings}
@@ -40,6 +46,7 @@ describe('AppShell', () => {
   it('uses one navigation model for Timer, Records, and Settings', () => {
     const view = render(
       <AppShell
+        themeController={themeController}
         activeDestination="timer"
         onNavigate={vi.fn()}
         onOpenSettings={vi.fn()}
@@ -59,7 +66,7 @@ describe('AppShell', () => {
           (button) =>
             button.getAttribute('aria-label') ?? button.textContent?.trim(),
         ),
-    ).toEqual(['Timer', 'Records', 'Settings'])
+    ).toEqual(['Timer', 'Records', 'Switch to dark theme', 'Settings'])
     expect(screen.getByRole('button', { name: /^Timer$/ })).toHaveAttribute(
       'aria-current',
       'page',
@@ -73,6 +80,7 @@ describe('AppShell', () => {
 
     view.rerender(
       <AppShell
+        themeController={themeController}
         activeDestination="records"
         onNavigate={vi.fn()}
         onOpenSettings={vi.fn()}
@@ -88,6 +96,7 @@ describe('AppShell', () => {
 
     view.rerender(
       <AppShell
+        themeController={themeController}
         activeDestination="settings"
         onNavigate={vi.fn()}
         onOpenSettings={vi.fn()}
@@ -111,6 +120,7 @@ describe('AppShell', () => {
   it('locks all navigation entry points while application interaction is blocked', () => {
     render(
       <AppShell
+        themeController={themeController}
         activeDestination="timer"
         interactionDisabled
         onNavigate={vi.fn()}
@@ -132,6 +142,7 @@ describe('AppShell', () => {
     const onNavigate = vi.fn()
     render(
       <AppShell
+        themeController={themeController}
         activeDestination="records"
         activeWorkoutStatus={{
           desktopText: 'Paused',
@@ -164,6 +175,7 @@ describe('AppShell', () => {
 
       return (
         <AppShell
+          themeController={themeController}
           activeDestination={destination}
           activeWorkoutStatus={{
             desktopText: 'Active 00:05',
@@ -194,6 +206,7 @@ describe('AppShell', () => {
   it('leaves the live status to the Timer stage instead of repeating it in the header', () => {
     render(
       <AppShell
+        themeController={themeController}
         activeDestination="timer"
         activeWorkoutStatus={{
           desktopText: 'Active 00:05',
@@ -223,6 +236,7 @@ describe('AppShell', () => {
 
       return (
         <AppShell
+          themeController={themeController}
           activeDestination={destination}
           onNavigate={setDestination}
           onOpenSettings={() => setDestination('settings')}
@@ -253,6 +267,7 @@ describe('AppShell', () => {
   it('keeps the skip link, primary navigation, and main content landmarks available', () => {
     render(
       <AppShell
+        themeController={themeController}
         activeDestination="timer"
         onNavigate={vi.fn()}
         onOpenSettings={vi.fn()}

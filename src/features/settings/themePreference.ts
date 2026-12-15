@@ -14,20 +14,6 @@ export type WorkoutPreferences = Readonly<
   >
 >
 
-type SystemThemeChangeListener = () => void
-
-export interface SystemThemeMediaQuery {
-  readonly matches: boolean
-  addEventListener: (
-    type: 'change',
-    listener: SystemThemeChangeListener,
-  ) => void
-  removeEventListener: (
-    type: 'change',
-    listener: SystemThemeChangeListener,
-  ) => void
-}
-
 export interface ThemePreferenceSettingsStorage {
   load: () => AppSettings | null
   save: (settings: AppSettings) => void
@@ -35,11 +21,9 @@ export interface ThemePreferenceSettingsStorage {
 
 export interface ThemePreferenceControllerContract {
   applyInitialTheme: () => void
-  start: () => void
-  dispose: () => void
-  getPreference: () => AppTheme
+  getPreference: () => ResolvedAppTheme
   getSettings: () => AppSettings
-  setPreference: (preference: AppTheme) => void
+  setPreference: (preference: ResolvedAppTheme) => void
   setConfirmationPreference: (required: boolean) => AppSettings
   setWorkoutPreferences: (preferences: WorkoutPreferences) => AppSettings
 }
@@ -47,7 +31,7 @@ export interface ThemePreferenceControllerContract {
 export interface ThemePreferenceControllerOptions {
   root: HTMLElement
   settingsStorage: ThemePreferenceSettingsStorage
-  systemThemeMediaQuery: SystemThemeMediaQuery
+  systemPrefersDark: boolean
 }
 
 export function resolveAppTheme(
@@ -61,68 +45,42 @@ export function resolveAppTheme(
   return preference
 }
 
-function loadSettingsOrDefaults(
-  settingsStorage: ThemePreferenceSettingsStorage,
-): AppSettings {
-  try {
-    return settingsStorage.load() ?? DEFAULT_APP_SETTINGS
-  } catch {
-    return DEFAULT_APP_SETTINGS
-  }
-}
-
 export class ThemePreferenceController implements ThemePreferenceControllerContract {
   private settings: AppSettings
-  private started = false
-
-  private readonly handleSystemThemeChange = () => {
-    if (this.settings.theme === 'system') {
-      this.applyCurrentTheme()
-    }
-  }
+  private shouldSaveInitialTheme = false
 
   constructor(private readonly options: ThemePreferenceControllerOptions) {
-    this.settings = loadSettingsOrDefaults(options.settingsStorage)
+    try {
+      this.settings = options.settingsStorage.load() ?? DEFAULT_APP_SETTINGS
+      this.shouldSaveInitialTheme = this.settings.theme === 'system'
+    } catch {
+      // Leave unreadable settings intact until the user makes a change.
+      this.settings = DEFAULT_APP_SETTINGS
+    }
+    this.settings = { ...this.settings, theme: this.getPreference() }
   }
 
   applyInitialTheme() {
     this.applyCurrentTheme()
-  }
-
-  start() {
-    if (this.started) {
-      return
+    if (this.shouldSaveInitialTheme) {
+      this.shouldSaveInitialTheme = false
+      try {
+        this.options.settingsStorage.save(this.settings)
+      } catch {
+        // Keep the initial theme in memory when storage is unavailable.
+      }
     }
-
-    this.started = true
-    this.options.systemThemeMediaQuery.addEventListener(
-      'change',
-      this.handleSystemThemeChange,
-    )
-    this.applyCurrentTheme()
-  }
-
-  dispose() {
-    if (!this.started) {
-      return
-    }
-
-    this.started = false
-    this.options.systemThemeMediaQuery.removeEventListener(
-      'change',
-      this.handleSystemThemeChange,
-    )
   }
 
   getPreference() {
-    return this.settings.theme
+    return resolveAppTheme(this.settings.theme, this.options.systemPrefersDark)
   }
 
   getSettings() {
     return this.settings
   }
 
-  setPreference(preference: AppTheme) {
+  setPreference(preference: ResolvedAppTheme) {
     const nextSettings: AppSettings = {
       ...this.settings,
       theme: preference,
@@ -156,10 +114,7 @@ export class ThemePreferenceController implements ThemePreferenceControllerContr
   }
 
   private applyCurrentTheme() {
-    const theme = resolveAppTheme(
-      this.settings.theme,
-      this.options.systemThemeMediaQuery.matches,
-    )
+    const theme = this.getPreference()
     this.options.root.dataset.theme = theme
     this.options.root.ownerDocument
       .getElementById('heracles-favicon')
@@ -167,37 +122,11 @@ export class ThemePreferenceController implements ThemePreferenceControllerContr
   }
 }
 
-function createSystemThemeMediaQuery(): SystemThemeMediaQuery {
-  if (
-    typeof window === 'undefined' ||
-    typeof window.matchMedia !== 'function'
-  ) {
-    return {
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }
-  }
-
-  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-  return {
-    get matches() {
-      return mediaQuery.matches
-    },
-    addEventListener: (_type, listener) => {
-      mediaQuery.addEventListener('change', listener)
-    },
-    removeEventListener: (_type, listener) => {
-      mediaQuery.removeEventListener('change', listener)
-    },
-  }
-}
-
 export function createThemePreferenceController(): ThemePreferenceController {
   return new ThemePreferenceController({
     root: document.documentElement,
     settingsStorage: new SettingsStorage(),
-    systemThemeMediaQuery: createSystemThemeMediaQuery(),
+    systemPrefersDark:
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
   })
 }

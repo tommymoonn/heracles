@@ -13,14 +13,11 @@ import { SettingsSurface } from './SettingsSurface'
 
 function controller(initial: AppTheme = 'system') {
   let settings: AppSettings = { ...DEFAULT_APP_SETTINGS, theme: initial }
-  let preference = initial
   const contract: ThemePreferenceControllerContract = {
     applyInitialTheme: vi.fn(),
-    dispose: vi.fn(),
-    getPreference: () => preference,
+    getPreference: () => (settings.theme === 'dark' ? 'dark' : 'light'),
     getSettings: vi.fn(() => settings),
     setPreference: vi.fn((next: AppTheme) => {
-      preference = next
       settings = { ...settings, theme: next }
     }),
     setConfirmationPreference: vi.fn((required: boolean) => {
@@ -31,7 +28,6 @@ function controller(initial: AppTheme = 'system') {
       settings = { ...settings, ...next }
       return settings
     }),
-    start: vi.fn(),
   }
   return contract
 }
@@ -53,22 +49,8 @@ describe('SettingsSurface', () => {
       screen
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent),
-    ).toEqual([
-      'Timer',
-      'Alerts',
-      'Appearance',
-      'Data and backup',
-      'Safety and restore',
-    ])
+    ).toEqual(['Timer', 'Alerts', 'Data and backup', 'Safety and restore'])
 
-    expect(screen.getAllByRole('radio')).toEqual([
-      screen.getByRole('radio', { name: 'System' }),
-      screen.getByRole('radio', { name: 'Dark' }),
-      screen.getByRole('radio', { name: 'Light' }),
-    ])
-    expect(screen.getByLabelText('System')).toBeChecked()
-    expect(screen.getByLabelText('Dark')).not.toBeChecked()
-    expect(screen.getByLabelText('Light')).not.toBeChecked()
     expect(screen.getByLabelText('Minutes')).toHaveValue(1)
     expect(screen.getByLabelText('Seconds')).toHaveValue(30)
 
@@ -76,25 +58,6 @@ describe('SettingsSurface', () => {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
-  })
-
-  it('persists the theme preference and keeps the selected option when storage fails', () => {
-    const themeController = controller('light')
-    render(<SettingsSurface themePreferenceController={themeController} />)
-
-    fireEvent.click(screen.getByLabelText('Dark'))
-    expect(themeController.setPreference).toHaveBeenCalledWith('dark')
-    expect(screen.getByLabelText('Dark')).toBeChecked()
-
-    vi.mocked(themeController.setPreference).mockImplementation(() => {
-      throw new Error('write failed')
-    })
-    fireEvent.click(screen.getByLabelText('System'))
-
-    expect(screen.getByLabelText('Dark')).toBeChecked()
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Unable to save theme preference. Try again.',
-    )
   })
 
   it('saves the split rest target and preserves millisecond precision until the draft changes', () => {
@@ -286,7 +249,7 @@ describe('SettingsSurface', () => {
     expect(
       screen.getByRole('switch', { name: 'Confirm destructive actions' }),
     ).not.toBeChecked()
-    expect(screen.getByLabelText('Dark')).toBeChecked()
+    expect(themeController.getSettings().theme).toBe('dark')
   })
 
   it('routes Export, Import, and Restore through the supplied actions and reports their results', async () => {
@@ -407,7 +370,6 @@ describe('SettingsSurface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     expect(onRestoreMutationStarting).toHaveBeenCalledOnce()
     expect(screen.getByLabelText('Minutes')).toBeDisabled()
-    expect(screen.getByLabelText('Dark')).toBeDisabled()
     expect(
       screen.getByRole('switch', { name: 'Rest-end alert' }),
     ).toBeDisabled()
