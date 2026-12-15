@@ -28,7 +28,7 @@ export function Field({
   const numericInput = nativeInputProps.type === 'number'
 
   return (
-    <div className="ui-field grid min-w-0 gap-[7px]" data-ui="field">
+    <div className="grid min-w-0 gap-[7px]" data-ui="field">
       <label
         className="block text-compact font-semibold leading-[1.4] text-muted"
         htmlFor={id}
