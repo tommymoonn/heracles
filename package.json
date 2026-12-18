@@ -46,9 +46,9 @@
     "zip:repo": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/zip-project.ps1 --mode repo"
   },
   "dependencies": {
-    "@fontsource/dm-sans": "5.2.5",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
+    "@fontsource/dm-sans": "5.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-router-dom": "6.30.1"
   },
   "devDependencies": {
@@ -60,8 +60,8 @@
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "16.3.2",
     "@types/node": "26.4.1",
-    "@types/react": "19.2.18",
-    "@types/react-dom": "19.2.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.0",
     "eslint": "10.9.1",
     "eslint-plugin-react-hooks": "7.1.1",
