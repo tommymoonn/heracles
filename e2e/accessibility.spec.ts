@@ -65,6 +65,9 @@ test('primary navigation follows the route and restores keyboard focus after Set
     name: 'Records',
     exact: true,
   })
+  const theme = navigation.getByRole('button', {
+    name: /^Switch to (light|dark) theme$/,
+  })
   const settings = navigation.getByRole('button', {
     name: 'Settings',
     exact: true,
@@ -74,6 +77,8 @@ test('primary navigation follows the route and restores keyboard focus after Set
   await timer.focus()
   await page.keyboard.press('Tab')
   await expect(records).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(theme).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(settings).toBeFocused()
 
