@@ -19,10 +19,11 @@ Open the local address shown in the terminal.
 
 ## Using Heracles
 
-1. Select **Start workout** to begin a session.
-2. Select **Complete set** when the first set ends. During rest, use **−10s** or **+10s** to adjust the target.
-3. Select **Complete next set** after another set, and repeat as needed.
-4. Select **Finish workout** and save the session when you're done.
+1. Set your rest length with **−10 sec** and **+10 sec**, then select **Start workout**.
+2. Select **Set 1 done** when the first set ends, or press Space. The screen fills with clay, which
+   drains as your rest runs out. Use **−10 sec** or **+10 sec** to change the rest under way.
+3. When the clay is gone, do the next set. Select **Set 2 done** after it, and repeat as needed.
+4. Select **Finish**, then **Save workout** when you're done.
 5. Open **Records** to review saved sessions in a calendar or list.
 
 In **Settings**, you can change the default rest duration, sound alerts, and theme. You can also

@@ -48,11 +48,27 @@ Completed sessions and active workout state use IndexedDB through `src/storage/w
 
 Browser storage is scoped to the site origin. A development server and a deployed Pages site therefore use separate data stores, even in the same browser.
 
+## Timer stage
+
+The Timer follows its own design, which supersedes V10 for that screen. `TimerStage` renders every phase: one large figure, one sentence, the set tally, and the controls. The figure is the time left while rest remains and the set to do otherwise. Past the rest target the screen moves on to the next set; `resting-overtime` is a model state, not something the interface counts at the user.
+
+| Part                    | Location                  | Notes                                                                                                                                         |
+| ----------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout and figure sizes | `timerStage.css`          | Stacked on phones and tablets, side by side on wide or short viewports.                                                                       |
+| Rest clay               | `RestClay.tsx`            | One fixed layer blended over the whole page. It moves by transform, as a single animation per rest, and re-syncs if it drifts from the clock. |
+| Set tally               | `SetTally.tsx`            | One stroke per set, twelve to a row, spaced by the active time between sets.                                                                  |
+| Page chrome             | `app.css`, "Timer chrome" | On Timer the header and navigation share the stage's ground. While clay shows, text and controls take a single color.                         |
+| Screen wake lock        | `useScreenWakeLock.ts`    | Held while a workout runs and Timer is open. It ends ten minutes into an unattended set.                                                      |
+
+The clay depends on exact colors. In the dark theme it uses `mix-blend-mode: difference`, which swaps ground and figure only while `--clay-wash` equals `--canvas` plus `--clay`, channel by channel. Change the three together. The light theme uses `multiply` and is provisional: it works and meets contrast requirements, but it has not been designed.
+
+Anything that opens over the stage must sit above the clay and restate the palette, as dialogs and menus do.
+
 ## Approved redesign and migration contract
 
 ### V10 is the approved design
 
-`.project/experiments/ui-redesign/heracles-redesign-v10.html` is the final approved visual and interaction design. Earlier V1 to V9 files are historical iterations, not alternative implementation authorities.
+`.project/experiments/ui-redesign/heracles-redesign-v10.html` is the final approved visual and interaction design for every screen except the Timer (see [Timer stage](#timer-stage)). Earlier V1 to V9 files are historical iterations, not alternative implementation authorities.
 
 Use `.project/experiments/ui-redesign/DESIGN.md` as the supporting design-system specification. V10 takes precedence if the two disagree. Existing workout, storage, routing, records, settings, and backup contracts remain authoritative for real product behavior. The implementation plan defines the migration sequence and engineering constraints.
 
@@ -82,7 +98,7 @@ The Preview dock, Preview dialog and selector, fixture records, fixed timestamps
 | `error`                        | `RecordsDestination`                         | The real records loader rejected; retry calls the loader again                                                      |
 | `settings`                     | `SettingsSurface`                            | Persisted preferences from `ThemePreferenceController` and `SettingsStorage`                                        |
 
-The shared header and navigation belong to `AppShell`. The Timer is a single stage on every viewport; the set log is an on-demand sheet owned by `MobileSetLog`, opened from the stage once a set exists. Workout confirmations and menus use the existing workout components and shared UI controls. The Preview state names are visual coverage cases, not new domain states.
+The shared header and navigation belong to `AppShell`. The V10 presentation of the Timer states above is historical; their owners and production states still apply. The Timer is a single stage on every viewport; the set log is an on-demand sheet owned by `MobileSetLog`, opened from the stage once a set exists. Workout confirmations and menus use the existing workout components and shared UI controls. The Preview state names are visual coverage cases, not new domain states.
 
 ### Canonical state ownership
 
