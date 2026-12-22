@@ -45,6 +45,8 @@ function formatTotal(durationMs: number) {
 
 export type RecordsDestinationProps = Readonly<{
   loadSessions: RecordsSessionLoader
+  /** Changes whenever stored sessions changed elsewhere; reloads the list. */
+  revision?: number
   onOpenSession: (sessionId: string, context: RecordsOpenSessionContext) => void
   onStartWorkout?: () => void
   formatDateTime?: (timestamp: number) => string
@@ -56,6 +58,7 @@ export type RecordsDestinationProps = Readonly<{
 
 export function RecordsDestination({
   loadSessions,
+  revision = 0,
   onOpenSession,
   onStartWorkout,
   formatDateTime = (timestamp) => rowDate.format(timestamp),
@@ -86,7 +89,7 @@ export function RecordsDestination({
     return () => {
       active = false
     }
-  }, [loadAttempt, loadSessions])
+  }, [loadAttempt, loadSessions, revision])
 
   const rows = useMemo(
     () =>

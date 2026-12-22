@@ -271,6 +271,9 @@ export function App({
   const [restoreExclusive, setRestoreExclusive] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
+  // Records stays mounted behind Settings, so an import has to tell it that
+  // the stored sessions changed.
+  const [recordsRevision, setRecordsRevision] = useState(0)
   const navigationStatus = useWorkoutNavigationStatus(runtime, now, true)
 
   useEffect(() => {
@@ -380,10 +383,11 @@ export function App({
     [],
   )
 
-  const coordinatedImportBackup = useCallback(
-    () => runDataMutation(importBackup),
-    [importBackup, runDataMutation],
-  )
+  const coordinatedImportBackup = useCallback(async () => {
+    const result = await runDataMutation(importBackup)
+    if (result !== null) setRecordsRevision((revision) => revision + 1)
+    return result
+  }, [importBackup, runDataMutation])
   const coordinatedSavedSessionDeleter = useCallback(
     (sessionId: string) =>
       runDataMutation(() => savedSessionDeleter(sessionId)),
@@ -526,6 +530,7 @@ export function App({
             }
           : {})}
         loadSessions={recordsLoader}
+        revision={recordsRevision}
         onStartWorkout={() => navigate('/timer')}
         onOpenSession={(sessionId, recordsOrigin) =>
           navigate('/records', {

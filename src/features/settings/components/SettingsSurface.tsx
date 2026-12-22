@@ -515,7 +515,7 @@ export function SettingsSurface({
                     <strong className="block text-[13px] font-semibold">
                       {dataFeedback.title}
                     </strong>
-                    <p className="mt-1 mb-0 text-[13px] leading-[1.5] text-muted">
+                    <p className="mt-1 mb-0 text-[13px] leading-[1.5] whitespace-pre-line text-muted">
                       {dataFeedback.message}
                     </p>
                   </div>

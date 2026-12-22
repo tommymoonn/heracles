@@ -328,6 +328,45 @@ describe('App', () => {
     expect(restoredRows[0]).not.toHaveFocus()
   })
 
+  it('shows imported sessions in Records that was already open behind Settings', async () => {
+    const runtime = runtimeWithState()
+    let stored = [completedSession('existing', 1_000, 61_000)]
+    const importBackup = vi.fn(async () => {
+      stored = [...stored, completedSession('imported', 100_000, 160_000)]
+      return {
+        sessionsAdded: 1,
+        duplicatesSkipped: 0,
+        conflictsLeftUnchanged: 0,
+        conflictSessionIds: [],
+      }
+    })
+
+    render(
+      <App
+        importBackup={importBackup}
+        recordsLoader={async () => stored}
+        runtimeFactory={async () => runtime}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    expect(
+      await screen.findAllByRole('button', { name: /workout/ }),
+    ).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    await screen.findByText(/1 sessions added/)
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: /workout/ })).toHaveLength(
+        2,
+      ),
+    )
+  })
+
   it('falls back to the Records heading when the originating session is missing on return', async () => {
     const runtime = runtimeWithState()
     const recordsLoader = vi
