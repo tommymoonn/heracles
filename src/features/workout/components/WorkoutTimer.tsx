@@ -22,6 +22,7 @@ import { getCurrentSessionLogRows } from '../model/currentSessionLog'
 import { getFinishReviewSummary } from '../model/finishReview'
 import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
 import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
+import { useScreenWakeLock } from '../hooks/useScreenWakeLock'
 import { DiscardWorkoutConfirmation } from './DiscardWorkoutConfirmation'
 import { FinishReview } from './FinishReview'
 import { MobileSetLog } from './MobileSetLog'
@@ -37,6 +38,8 @@ const REST_ADJUSTMENT_MS = 10_000
 const MIN_REST_TARGET_MS = 10_000
 const SAVE_SUCCESS_DURATION_MS = 1_400
 const PHASE_SWAP_MS = 180
+/** A forgotten workout must not keep the screen on all day. */
+const KEEP_AWAKE_MS = 10 * 60_000
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 
 /**
@@ -350,6 +353,10 @@ export function WorkoutTimer({
   }, [setCorrectionConfirmation])
 
   const restTiming = getRestTiming(state, renderNowMs)
+  const waitingMs = restTiming
+    ? restTiming.overtimeMs
+    : getActiveDurationMs(state, renderNowMs)
+  useScreenWakeLock(isLiveState(state) && waitingMs < KEEP_AWAKE_MS)
 
   const frameRef = useRef<HTMLDivElement>(null)
   const previousPhaseRef = useRef<WorkoutState['status'] | null>(null)
