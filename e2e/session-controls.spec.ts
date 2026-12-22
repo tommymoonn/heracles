@@ -116,11 +116,11 @@ test(
     const indicator = page.getByRole('button', { name: /return to Timer/ })
     await expect(navigation).toBeVisible()
     await expect(indicator).toHaveAccessibleName(
-      'Workout active · 00:05, return to Timer',
+      'Workout active · 0:05, return to Timer',
     )
     await page.clock.fastForward(3_000)
     await expect(indicator).toHaveAccessibleName(
-      'Workout active · 00:08, return to Timer',
+      'Workout active · 0:08, return to Timer',
     )
     await indicator.click()
     await page
@@ -132,7 +132,7 @@ test(
     await page.getByRole('button', { name: 'Records', exact: true }).click()
     await page.clock.fastForward(30_000)
     await expect(indicator).toHaveAccessibleName(
-      'Workout paused · 00:08, return to Timer',
+      'Workout paused · 0:08, return to Timer',
     )
     await indicator.focus()
     await page.keyboard.press('Enter')
@@ -216,7 +216,7 @@ test(
     await page.clock.fastForward(5_000)
     // On Timer the stage carries the live state; the header stays quiet.
     await expect(status).toBeHidden()
-    await expect(page).toHaveTitle(/^Active 00:0\d · Heracles$/)
+    await expect(page).toHaveTitle(/^Active 0:0\d · Heracles$/)
     await page.setViewportSize({ width: 390, height: 480 })
     await page.evaluate(() =>
       window.scrollTo(0, document.documentElement.scrollHeight),

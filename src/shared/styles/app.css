@@ -34,6 +34,21 @@
 }
 
 /*
+ * Big Shoulders carries the timer's large numerals and nothing else. The
+ * file has an optical-size axis: at display sizes it narrows by itself. Its
+ * digits sit in fixed-width cells, so a late swap cannot move the layout.
+ */
+@font-face {
+  font-family: 'Big Shoulders';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/big-shoulders/files/big-shoulders-latin-opsz-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0000-00FF;
+}
+
+/*
  * Fallbacks measured against Arial (regular for 400/500, bold for 600/700)
  * and Courier New (same 0.6em advance as Geist Mono). Ascent and descent are
  * Geist's 1.01/0.30 em divided by each size-adjust.
@@ -146,6 +161,7 @@
   --color-action: var(--action);
   --color-on-action: var(--on-action);
   --color-action-hover: var(--action-hover);
+  --color-clay: var(--clay);
   --color-warn: var(--warn);
   --color-success: var(--success);
   --color-danger: var(--danger);
@@ -160,6 +176,7 @@
   --font-mono:
     'Geist Mono', 'Geist Mono Fallback', ui-monospace, 'SFMono-Regular', Menlo,
     Consolas, monospace;
+  --font-numeral: 'Big Shoulders', 'Arial Narrow', Impact, sans-serif;
   /* Geist is variable, but the fallbacks are matched at these four weights,
      so the tokens stay on them. */
   --font-weight-medium: 500;
@@ -223,10 +240,10 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Shape */
-  --radius-control: 4px;
-  --radius-sheet: 14px;
-  --radius-dialog: 6px;
-  --radius-segment: 2px;
+  --radius-control: 12px;
+  --radius-sheet: 24px;
+  --radius-dialog: 18px;
+  --radius-segment: 9px;
   --radius-switch: 100px;
 
   /* Approved V10 depth treatments */
@@ -260,45 +277,47 @@
 :root {
   color-scheme: dark;
 
-  --canvas: #101214;
-  --surface: #181b1d;
-  --raised: #222629;
-  --raised-hover: #2a3032;
-  --line: #34393b;
-  --text: #f0f0ea;
-  --muted: #b1b4af;
-  --subtle: #929994;
-  --action: #dfddd3;
-  --on-action: #171b1d;
-  --action-hover: #f0eee4;
-  --warn: #d6b785;
+  --canvas: #14110f;
+  --surface: #1d1916;
+  --raised: #28231f;
+  --raised-hover: #332d28;
+  --line: #3d3630;
+  --text: #ece6dc;
+  --muted: #b8afa3;
+  --subtle: #a0968a;
+  --action: #ece6dc;
+  --on-action: #14110f;
+  --action-hover: #f8f3ea;
+  --clay: #d26a3f;
+  --warn: #e2875f;
   --success: #9dc7ad;
   --danger: #eea09b;
-  --top: #121516;
-  --shade: rgb(0 0 0 / 66%);
-  --focus: #e5c990;
+  --top: #14110f;
+  --shade: rgb(8 6 5 / 72%);
+  --focus: #f0c9a8;
 }
 
 html[data-theme='dark'] {
   color-scheme: dark;
 
-  --canvas: #101214;
-  --surface: #181b1d;
-  --raised: #222629;
-  --raised-hover: #2a3032;
-  --line: #34393b;
-  --text: #f0f0ea;
-  --muted: #b1b4af;
-  --subtle: #929994;
-  --action: #dfddd3;
-  --on-action: #171b1d;
-  --action-hover: #f0eee4;
-  --warn: #d6b785;
+  --canvas: #14110f;
+  --surface: #1d1916;
+  --raised: #28231f;
+  --raised-hover: #332d28;
+  --line: #3d3630;
+  --text: #ece6dc;
+  --muted: #b8afa3;
+  --subtle: #a0968a;
+  --action: #ece6dc;
+  --on-action: #14110f;
+  --action-hover: #f8f3ea;
+  --clay: #d26a3f;
+  --warn: #e2875f;
   --success: #9dc7ad;
   --danger: #eea09b;
-  --top: #121516;
-  --shade: rgb(0 0 0 / 66%);
-  --focus: #e5c990;
+  --top: #14110f;
+  --shade: rgb(8 6 5 / 72%);
+  --focus: #f0c9a8;
 }
 
 html[data-theme='light'] {
@@ -315,7 +334,8 @@ html[data-theme='light'] {
   --action: #242b2b;
   --on-action: #f7f6f0;
   --action-hover: #3b4543;
-  --warn: #835a23;
+  --clay: #d26a3f;
+  --warn: #9a431c;
   --success: #2e6750;
   --danger: #9e403d;
   --top: #f7f6f2;

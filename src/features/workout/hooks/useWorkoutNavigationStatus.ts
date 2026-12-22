@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useSyncExternalStore } from 'react'
 
-import { formatDuration } from '../../../shared/lib/duration'
+import { formatClock, formatCountdown } from '../../../shared/lib/duration'
 import { getActiveDurationMs, getRestTiming } from '../model/workoutTiming'
 import { initialWorkoutState } from '../model/workoutState'
 import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
@@ -56,7 +56,7 @@ export function useWorkoutNavigationStatus(
     return null
   }
 
-  const elapsed = formatDuration(getActiveDurationMs(state, now()))
+  const elapsed = formatClock(getActiveDurationMs(state, now()))
   const accessiblePhase = state.status === 'paused' ? 'paused' : 'active'
   const accessibleLabel = `Workout ${accessiblePhase} · ${elapsed}, return to Timer`
 
@@ -70,16 +70,17 @@ export function useWorkoutNavigationStatus(
     case 'resting': {
       const rest = getRestTiming(state, now())
       return {
-        desktopText: `Rest ${formatDuration(rest?.remainingMs ?? 0)}`,
+        desktopText: `Rest ${formatCountdown(rest?.remainingMs ?? 0)}`,
         mobileText: 'Resting',
         accessibleLabel,
       }
     }
     case 'resting-overtime': {
-      const rest = getRestTiming(state, now())
+      // The rest is over: the next set is on, not a target being missed.
+      const nextSet = `set ${state.session.sets.length + 1}`
       return {
-        desktopText: `Over +${formatDuration(rest?.overtimeMs ?? 0)}`,
-        mobileText: 'Over target',
+        desktopText: `Go, ${nextSet}`,
+        mobileText: `Go, ${nextSet}`,
         accessibleLabel,
       }
     }

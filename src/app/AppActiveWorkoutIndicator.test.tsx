@@ -94,7 +94,7 @@ describe('App active-workout indicator', () => {
 
   it.each([
     [1_938_000, '32:18'],
-    [3_723_000, '01:02:03'],
+    [3_723_000, '1:02:03'],
   ])(
     'shows active duration after %i ms outside Timer',
     async (elapsedMs, formatted) => {
@@ -116,11 +116,11 @@ describe('App active-workout indicator', () => {
     const { activeListeners, controllerDispatch, runtime, runtimeFactory } =
       await renderApp()
     const initialState = runtime.getState()
-    expect(indicator()).toHaveTextContent('Active 00:58')
+    expect(indicator()).toHaveTextContent('Active 0:58')
 
     await advanceTime(3_000)
 
-    expect(indicator()).toHaveTextContent('Active 01:01')
+    expect(indicator()).toHaveTextContent('Active 1:01')
     expect(runtime.getState()).toBe(initialState)
     expect(controllerDispatch).not.toHaveBeenCalled()
     expect(runtimeFactory).toHaveBeenCalledTimes(1)
@@ -136,22 +136,22 @@ describe('App active-workout indicator', () => {
     })
     expect(indicator()).toHaveTextContent('Paused')
     expect(indicator()).toHaveAccessibleName(
-      /Workout paused · (01:05|00:42), return to Timer/,
+      /Workout paused · (1:05|0:42), return to Timer/,
     )
     expect(vi.getTimerCount()).toBe(0)
 
     await advanceTime(30_000)
     expect(indicator()).toHaveTextContent('Paused')
     expect(indicator()).toHaveAccessibleName(
-      /Workout paused · (01:05|00:42), return to Timer/,
+      /Workout paused · (1:05|0:42), return to Timer/,
     )
 
     await act(async () => {
       await runtime.dispatch({ type: 'workoutResumed', atMs: Date.now() })
     })
-    expect(indicator()).toHaveTextContent('Active 01:05')
+    expect(indicator()).toHaveTextContent('Active 1:05')
     await advanceTime(2_000)
-    expect(indicator()).toHaveTextContent('Active 01:07')
+    expect(indicator()).toHaveTextContent('Active 1:07')
   })
 
   it('includes rest and overtime in active duration while away from Timer', async () => {
@@ -163,12 +163,12 @@ describe('App active-workout indicator', () => {
     })
     vi.setSystemTime(STARTED_AT_MS + 10_000)
     const { runtime } = await renderApp(resting)
-    expect(indicator()).toHaveTextContent('Rest 00:02')
+    expect(indicator()).toHaveTextContent('Rest 0:02')
 
     await advanceTime(3_000)
 
     expect(runtime.getState().status).toBe('resting-overtime')
-    expect(indicator()).toHaveTextContent('Over +00:01')
+    expect(indicator()).toHaveTextContent('Go, set 2')
   })
 
   it('returns to Timer and releases the indicator subscription and tick', async () => {
@@ -197,7 +197,7 @@ describe('App active-workout indicator', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Records' }))
     })
-    expect(indicator()).toHaveTextContent('Active 00:15')
+    expect(indicator()).toHaveTextContent('Active 0:15')
     expect(activeListeners.size).toBe(1)
     expect(vi.getTimerCount()).toBe(1)
     expect(runtimeFactory).toHaveBeenCalledTimes(1)
@@ -224,12 +224,12 @@ describe('App active-workout indicator', () => {
     ).toBeInTheDocument()
     expect(indicator()).toHaveTextContent('Paused')
     expect(indicator()).toHaveAccessibleName(
-      /Workout paused · (01:05|00:42), return to Timer/,
+      /Workout paused · (1:05|0:42), return to Timer/,
     )
     await advanceTime(5_000)
     expect(indicator()).toHaveTextContent('Paused')
     expect(indicator()).toHaveAccessibleName(
-      /Workout paused · (01:05|00:42), return to Timer/,
+      /Workout paused · (1:05|0:42), return to Timer/,
     )
 
     await act(async () => {
@@ -249,13 +249,13 @@ describe('App active-workout indicator', () => {
     })
     expect(indicator()).toHaveTextContent('Finish review')
     expect(indicator()).toHaveAccessibleName(
-      'Workout finishing · 00:17, return to Timer',
+      'Workout finishing · 0:17, return to Timer',
     )
     expect(vi.getTimerCount()).toBe(0)
     await advanceTime(3_000)
     expect(indicator()).toHaveTextContent('Finish review')
     expect(indicator()).toHaveAccessibleName(
-      'Workout finishing · 00:17, return to Timer',
+      'Workout finishing · 0:17, return to Timer',
     )
 
     await act(async () => {
@@ -277,9 +277,9 @@ describe('App active-workout indicator', () => {
         sessionId: 'new-indicator-session',
       })
     })
-    expect(indicator()).toHaveTextContent('Active 00:00')
+    expect(indicator()).toHaveTextContent('Active 0:00')
     await advanceTime(1_000)
-    expect(indicator()).toHaveTextContent('Active 00:01')
+    expect(indicator()).toHaveTextContent('Active 0:01')
 
     await act(async () => {
       await runtime.dispatch({ type: 'workoutDiscarded' })

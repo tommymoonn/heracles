@@ -97,9 +97,9 @@ describe('useWorkoutNavigationStatus', () => {
     const initialState = runtime.getState()
 
     expect(result.current).toEqual({
-      desktopText: 'Active 00:00',
+      desktopText: 'Active 0:00',
       mobileText: 'Working',
-      accessibleLabel: 'Workout active · 00:00, return to Timer',
+      accessibleLabel: 'Workout active · 0:00, return to Timer',
     })
     expect(runtime.listenerCount()).toBe(1)
 
@@ -107,9 +107,9 @@ describe('useWorkoutNavigationStatus', () => {
       vi.advanceTimersByTime(2_000)
     })
 
-    expect(result.current?.desktopText).toBe('Active 00:02')
+    expect(result.current?.desktopText).toBe('Active 0:02')
     expect(result.current?.accessibleLabel).toBe(
-      'Workout active · 00:02, return to Timer',
+      'Workout active · 0:02, return to Timer',
     )
     expect(runtime.getState()).toBe(initialState)
     expect(runtime.runtime.dispatch).not.toHaveBeenCalled()
@@ -119,7 +119,7 @@ describe('useWorkoutNavigationStatus', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('shows remaining rest time and switches to overtime from the runtime state', () => {
+  it('counts remaining rest down and announces the next set from the runtime state', () => {
     const resting = transitionWorkout(startedWorkout(), {
       type: 'setCompleted',
       atMs: 2_000,
@@ -132,13 +132,13 @@ describe('useWorkoutNavigationStatus', () => {
       useWorkoutNavigationStatus(runtime.runtime, Date.now, true),
     )
 
-    expect(result.current?.desktopText).toBe('Rest 00:02')
+    expect(result.current?.desktopText).toBe('Rest 0:03')
     expect(result.current?.mobileText).toBe('Resting')
 
     act(() => {
       vi.advanceTimersByTime(1_000)
     })
-    expect(result.current?.desktopText).toBe('Rest 00:01')
+    expect(result.current?.desktopText).toBe('Rest 0:02')
 
     const overtime = transitionWorkout(resting, {
       type: 'restTargetReached',
@@ -149,8 +149,8 @@ describe('useWorkoutNavigationStatus', () => {
       runtime.update(overtime)
     })
 
-    expect(result.current?.desktopText).toBe('Over +00:01')
-    expect(result.current?.mobileText).toBe('Over target')
+    expect(result.current?.desktopText).toBe('Go, set 2')
+    expect(result.current?.mobileText).toBe('Go, set 2')
   })
 
   it('freezes the navigation status while paused and does not run a display interval', () => {
@@ -167,7 +167,7 @@ describe('useWorkoutNavigationStatus', () => {
     expect(result.current).toEqual({
       desktopText: 'Paused',
       mobileText: 'Paused',
-      accessibleLabel: 'Workout paused · 00:02, return to Timer',
+      accessibleLabel: 'Workout paused · 0:02, return to Timer',
     })
     expect(vi.getTimerCount()).toBe(0)
 
@@ -175,7 +175,7 @@ describe('useWorkoutNavigationStatus', () => {
       vi.advanceTimersByTime(30_000)
     })
     expect(result.current?.accessibleLabel).toBe(
-      'Workout paused · 00:02, return to Timer',
+      'Workout paused · 0:02, return to Timer',
     )
   })
 
@@ -193,7 +193,7 @@ describe('useWorkoutNavigationStatus', () => {
     expect(result.current).toEqual({
       desktopText: 'Finish review',
       mobileText: 'Finish review',
-      accessibleLabel: 'Workout finishing · 00:03, return to Timer',
+      accessibleLabel: 'Workout finishing · 0:03, return to Timer',
     })
     expect(vi.getTimerCount()).toBe(0)
   })

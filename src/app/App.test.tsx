@@ -216,9 +216,9 @@ describe('App', () => {
     expect(within(primaryNavigation).queryByLabelText('List')).toBeNull()
 
     const activeWorkoutReturn = screen.getByRole('button', {
-      name: 'Workout active · 00:02, return to Timer',
+      name: 'Workout active · 0:02, return to Timer',
     })
-    expect(activeWorkoutReturn).toHaveTextContent('Over +00:00')
+    expect(activeWorkoutReturn).toHaveTextContent('Go, set 2')
     expect(activeWorkoutReturn).not.toHaveTextContent(/pause|resume/i)
 
     fireEvent.click(activeWorkoutReturn)
