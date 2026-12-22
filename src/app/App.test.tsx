@@ -718,6 +718,24 @@ describe('App Timer and Sound Settings', () => {
     })
   })
 
+  it('keeps a rest length chosen on the start screen in Settings', async () => {
+    const themePreferenceController = settingsController({
+      defaultRestDurationMs: 90_000,
+    })
+    render(
+      <App
+        runtimeFactory={async () => runtimeWithState()}
+        themePreferenceController={themePreferenceController}
+      />,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: '+10 sec' }))
+    expect(screen.getByRole('heading', { name: '1:40' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(screen.getByLabelText('Minutes')).toHaveValue(1)
+    expect(screen.getByLabelText('Seconds')).toHaveValue(40)
+  })
+
   it('updates current rest-alert options without recreating or resetting the workout runtime', async () => {
     const runtime = runtimeWithState()
     const updateRestAlertSettings = vi.spyOn(runtime, 'updateRestAlertSettings')

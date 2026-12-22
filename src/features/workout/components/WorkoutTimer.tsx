@@ -33,6 +33,8 @@ import { TimerStage } from './TimerStage'
 const DEFAULT_REST_TARGET_MS = 90_000
 const DISPLAY_TICK_MS = 1_000
 const REST_ADJUSTMENT_MS = 10_000
+/** Buttons stop here; Settings still accepts any length. */
+const MIN_REST_TARGET_MS = 10_000
 const SAVE_SUCCESS_DURATION_MS = 1_400
 const PHASE_SWAP_MS = 180
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
@@ -64,7 +66,8 @@ export type WorkoutTimerProps = Readonly<{
   now?: () => number
   restTargetMs?: number
   lowRiskConfirmationRequired?: boolean
-  onOpenRestSettings?: () => void
+  /** Saves the rest length for coming sets. Throws when it cannot. */
+  onRestTargetChange?: (restTargetMs: number) => void
   onOpenSavedSession?: (sessionId: string) => void
 }>
 
@@ -187,7 +190,7 @@ export function WorkoutTimer({
   now = Date.now,
   restTargetMs = DEFAULT_REST_TARGET_MS,
   lowRiskConfirmationRequired = true,
-  onOpenRestSettings,
+  onRestTargetChange,
   onOpenSavedSession,
 }: WorkoutTimerProps) {
   const mountedRef = useRef(true)
@@ -709,14 +712,46 @@ export function WorkoutTimer({
   }
 
   if (state.status === 'idle') {
+    const changeRestTarget = (nextMs: number) => {
+      try {
+        onRestTargetChange?.(nextMs)
+        setError(null)
+        setAnnouncement(`Rest between sets: ${formatClock(nextMs)}.`)
+      } catch {
+        setError('Unable to save your rest length. Try again.')
+      }
+    }
+
     return renderFrame(
       <TimerStage
-        error={visibleError}
-        footerActions={
-          <Button disabled={!onOpenRestSettings} onClick={onOpenRestSettings}>
-            Rest settings
-          </Button>
+        adjustments={
+          onRestTargetChange ? (
+            <>
+              <Button
+                disabled={pending || restTargetMs <= MIN_REST_TARGET_MS}
+                onClick={() =>
+                  changeRestTarget(
+                    Math.max(
+                      MIN_REST_TARGET_MS,
+                      restTargetMs - REST_ADJUSTMENT_MS,
+                    ),
+                  )
+                }
+              >
+                −10 sec
+              </Button>
+              <Button
+                disabled={pending}
+                onClick={() =>
+                  changeRestTarget(restTargetMs + REST_ADJUSTMENT_MS)
+                }
+              >
+                +10 sec
+              </Button>
+            </>
+          ) : null
         }
+        error={visibleError}
         line="rest between sets"
         numeral={{ time: formatClock(restTargetMs) }}
         numeralRef={idleHeadingRef}

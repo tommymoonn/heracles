@@ -180,6 +180,50 @@ describe('WorkoutTimer', () => {
     )
   })
 
+  it('sets the rest length for coming sets on the start screen', () => {
+    const runtime = new WorkoutRuntime(createController(initialWorkoutState))
+    const onRestTargetChange = vi.fn()
+    const { rerender } = render(
+      <WorkoutTimer
+        onRestTargetChange={onRestTargetChange}
+        restTargetMs={20_000}
+        runtime={runtime}
+      />,
+    )
+
+    expect(screen.getByRole('heading', { name: '0:20' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '+10 sec' }))
+    expect(onRestTargetChange).toHaveBeenLastCalledWith(30_000)
+    fireEvent.click(screen.getByRole('button', { name: '−10 sec' }))
+    expect(onRestTargetChange).toHaveBeenLastCalledWith(10_000)
+
+    rerender(
+      <WorkoutTimer
+        onRestTargetChange={onRestTargetChange}
+        restTargetMs={10_000}
+        runtime={runtime}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '−10 sec' })).toBeDisabled()
+  })
+
+  it('says so when the rest length cannot be saved', () => {
+    render(
+      <WorkoutTimer
+        onRestTargetChange={() => {
+          throw new Error('storage is full')
+        }}
+        runtime={new WorkoutRuntime(createController(initialWorkoutState))}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '+10 sec' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Unable to save your rest length. Try again.',
+    )
+    expect(screen.getByRole('heading', { name: '1:30' })).toBeInTheDocument()
+  })
+
   it('shows Resume instead of Start for an existing paused workout', async () => {
     const active = activeAt()
     const paused = transitionWorkout(active, {

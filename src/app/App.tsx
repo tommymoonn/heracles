@@ -366,6 +366,15 @@ export function App({
     workoutPreferences.restSoundEnabled,
   ])
 
+  const changeRestTarget = useCallback(
+    (defaultRestDurationMs: number) => {
+      const next = { ...workoutPreferences, defaultRestDurationMs }
+      themeController.setWorkoutPreferences(next)
+      setWorkoutPreferences(next)
+    },
+    [themeController, workoutPreferences],
+  )
+
   const runDataMutation = useCallback(
     <T,>(mutation: () => Promise<T>): Promise<T> => {
       if (restoreExclusiveRef.current) {
@@ -547,7 +556,7 @@ export function App({
     destinationContent = (
       <WorkoutTimer
         lowRiskConfirmationRequired={confirmationRequired}
-        onOpenRestSettings={openSettings}
+        onRestTargetChange={changeRestTarget}
         onOpenSavedSession={(sessionId) =>
           navigate('/records', {
             state: {
