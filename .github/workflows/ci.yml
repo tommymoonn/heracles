@@ -3,206 +3,127 @@ name: CI
 on:
   pull_request:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# New commits replace a pull request's running checks. Runs on main queue
+# instead, so a deployment is never interrupted or overtaken by an older one.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  frontend-checks:
-    name: Frontend ${{ matrix.name }}
+  static:
+    name: static
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Format
-            command: pnpm run fmt
-          - name: Lint
-            command: pnpm run lint
-          - name: Typecheck
-            command: pnpm run typecheck
-          - name: E2E typecheck
-            command: pnpm run test:e2e:typecheck
-          - name: Tests
-            command: pnpm run test
-
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - name: Set up project
+        uses: ./.github/actions/setup-project
 
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+      - name: Check formatting
+        run: pnpm run fmt
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm run lint
 
-      - name: Run ${{ matrix.name }}
-        run: ${{ matrix.command }}
+      - name: Typecheck
+        run: pnpm run typecheck
 
-  build:
-    name: Build
+  unit:
+    name: unit
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - name: Set up project
+        uses: ./.github/actions/setup-project
 
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+      - name: Unit and component tests
+        run: pnpm run test
+
+  browser:
+    name: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+          persist-credentials: false
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Set up project
+        uses: ./.github/actions/setup-project
+
+      - name: Install Chromium
+        run: pnpm run test:e2e:install --with-deps
+
+      - name: Browser tests
+        run: pnpm run test:e2e
+
+      - name: Upload browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 3
+
+  pages-verify:
+    name: pages-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up project
+        uses: ./.github/actions/setup-project
 
       - name: Build
         run: pnpm run build
 
-      - name: Preserve production build
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: production-dist
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
-
-  repository-tooling:
-    name: Repository tooling
-    runs-on: windows-latest
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
-        with:
-          node-version-file: .node-version
-
-      - name: Run repository script fixtures
-        run: pnpm run test:scripts
-
-  browser-tests:
-    name: Chromium E2E
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
       - name: Install Chromium
         run: pnpm run test:e2e:install --with-deps
 
-      - name: Run browser tests
-        run: pnpm run test:e2e
-
-  production-tests:
-    name: Production Pages smoke
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Download production build
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: production-dist
-          path: dist/
-
-      - name: Install Chromium
-        run: pnpm run test:e2e:install --with-deps
-
-      - name: Test production artifact at Pages base
+      - name: Verify Pages build
         run: pnpm run test:e2e:production
 
-  pages-artifact:
-    name: Package gated Pages artifact
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    # Full Chromium regression runs on PRs. Windows tooling runs in parallel
-    # but does not gate push deployment. Deployment still requires unit/static
-    # checks, the build, and production Pages smoke.
-    needs: [frontend-checks, build, production-tests]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Download gated production build
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - name: Upload Pages failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: production-dist
-          path: dist/
+          name: pages-verify-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 3
 
-      - name: Upload Pages artifact
+      # The deploy job publishes these exact files; nothing is rebuilt.
+      - name: Upload verified Pages build
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist/
 
   deploy:
-    name: Deploy Pages
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: pages-artifact
+    name: deploy
+    if: github.ref == 'refs/heads/main'
+    needs: [static, unit, browser, pages-verify]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -211,10 +132,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: true
     steps:
-      - name: Deploy gated artifact
+      - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -8,9 +8,10 @@ that directory to GitHub Pages.
 
 ## Deployment flow
 
-`.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It checks frontend code,
-runs repository tooling tests on Windows, builds the app, and runs both browser suites. The Pages
-artifact and deployment jobs run only for a push to `main` after their required jobs pass.
+`.github/workflows/ci.yml` runs on pull requests, pushes to `main`, and manual dispatch. The
+`static`, `unit`, `browser`, and `pages-verify` jobs run in parallel. On `main`, `deploy` publishes
+the build that `pages-verify` tested, but only after all four jobs pass. Runs on `main` queue rather
+than cancel each other, so a newer push does not interrupt a deployment.
 
 The build uses relative asset URLs. Production Playwright tests serve the build at `/heracles/`,
 which represents the expected Pages repository path.

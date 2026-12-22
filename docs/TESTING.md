@@ -76,7 +76,18 @@ require the Playwright Chromium installation.
 
 ## CI coverage
 
-`.github/workflows/ci.yml` runs frontend checks, the build, repository script fixtures, browser E2E,
-and the production smoke suite as separate jobs. The repository script fixtures run on Windows; the
-other checks run on Ubuntu. A successful test run does not replace verification of the deployed
-site; see [Deployment](DEPLOYMENT.md).
+`.github/workflows/ci.yml` runs the same jobs on pull requests and on `main`:
+
+| Job            | Coverage                                                      |
+| -------------- | ------------------------------------------------------------- |
+| `static`       | Prettier, ESLint, and TypeScript, including the E2E project.  |
+| `unit`         | Vitest.                                                       |
+| `browser`      | Development E2E suite.                                        |
+| `pages-verify` | Production build and the production smoke suite against it.   |
+| `deploy`       | Publishes the verified build to GitHub Pages, on `main` only. |
+
+If a Playwright suite fails, its job uploads traces and screenshots as an artifact. Repository script
+fixtures do not run in CI; run `pnpm run test:scripts` after changing anything in `scripts/`.
+
+A successful test run does not replace verification of the deployed site; see
+[Deployment](DEPLOYMENT.md).

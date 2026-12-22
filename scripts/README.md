@@ -139,4 +139,4 @@ transactionally, and `release:check` also requires a dated changelog entry. Use
 ## Testing
 
 The PowerShell fixtures live in `tests/repository-scripts.ps1`. Use `pnpm run test:scripts` to run
-them, or see [Testing](../docs/TESTING.md) for test coverage and CI details.
+them, or see [Testing](../docs/TESTING.md) for test coverage.
