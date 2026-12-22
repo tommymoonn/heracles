@@ -109,12 +109,12 @@ describe('WorkoutTimer safe discard', () => {
     const dialog = screen.getByRole('dialog', { name: 'Discard workout?' })
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
     expect(screen.queryByRole('menu', { name: 'Workout actions' })).toBeNull()
-    expect(screen.getByRole('heading', { name: '00:04' })).toBeInTheDocument()
+    expect(screen.getByText('0:04 total')).toBeInTheDocument()
     expect(runtime.getState()).toEqual(initial)
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    expect(await screen.findByText('Set in progress')).toBeInTheDocument()
+    expect(await screen.findByText('First set. Go.')).toBeInTheDocument()
     expect(runtime.getState()).toEqual(initial)
     expect(controller.dispatch).not.toHaveBeenCalledWith({
       type: 'workoutDiscarded',
@@ -168,7 +168,7 @@ describe('WorkoutTimer safe discard', () => {
       type: 'workoutDiscarded',
     })
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: '00:00' })).toHaveFocus()
+      expect(screen.getByRole('heading', { name: '1:30' })).toHaveFocus()
       expect(screen.getByRole('status')).toHaveTextContent('Workout discarded.')
     })
   })
@@ -180,7 +180,7 @@ describe('WorkoutTimer safe discard', () => {
 
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
     expect(
-      screen.getByRole('heading', { name: 'Save this workout?' }),
+      screen.getByRole('heading', { name: /Save this workout\?$/ }),
     ).toBeInTheDocument()
 
     fireEvent.click(
@@ -191,7 +191,7 @@ describe('WorkoutTimer safe discard', () => {
     expect(
       screen.getByRole('dialog', { name: 'Discard workout?' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Save this workout?')).toBeInTheDocument()
+    expect(screen.getByText(/Save this workout\?$/)).toBeInTheDocument()
   })
 
   it('allows the future lower-risk preference to suppress only this confirmation', async () => {

@@ -15,11 +15,11 @@ test('workout loop saves exactly one completed session and clears the active wor
   await page.clock.fastForward(5_000)
   await completeSet(page, 1)
   await expect(
-    page.getByRole('heading', { name: '01:30', exact: true }),
+    page.getByRole('heading', { name: '1:30', exact: true }),
   ).toBeVisible()
   await page.clock.fastForward(95_000)
   await expect(
-    page.getByRole('heading', { name: '+00:05', exact: true }),
+    page.getByText('Go. Rest ended 0:05 ago', { exact: true }),
   ).toBeVisible()
   const overtimeLog = await openSetLog(page)
   await expect(
@@ -30,7 +30,7 @@ test('workout loop saves exactly one completed session and clears the active wor
   ).toHaveCount(0)
   await returnFromSetLog(page)
   await expect(
-    page.getByRole('heading', { name: '+00:05', exact: true }),
+    page.getByText('Go. Rest ended 0:05 ago', { exact: true }),
   ).toBeVisible()
   await completeSet(page, 2)
   await page.clock.fastForward(5_000)
@@ -38,13 +38,13 @@ test('workout loop saves exactly one completed session and clears the active wor
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
   await expect(
-    page.getByRole('heading', { name: 'Save this workout?', exact: true }),
+    page.getByRole('heading', { name: /Save this workout\?$/ }),
   ).toBeVisible()
   await expect(page.getByText(/rest interval/i)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Save session', exact: true }).click()
+  await page.getByRole('button', { name: 'Save workout', exact: true }).click()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Saved locally.' }),
-  ).toContainText('Saved locally.')
+    page.getByRole('status').filter({ hasText: 'Session saved to Records.' }),
+  ).toContainText('Session saved to Records.')
   await page.clock.fastForward(1_400)
   await expect(
     page.getByRole('button', { name: 'Start workout', exact: true }),
@@ -81,9 +81,7 @@ test('workout loop saves exactly one completed session and clears the active wor
     page.getByRole('button', { name: 'Open set log', exact: true }),
   ).toHaveCount(0)
   await expect(
-    page.getByRole('group', { name: 'Session summary' }).getByText('0', {
-      exact: true,
-    }),
+    page.getByRole('img', { name: 'No sets done yet' }),
   ).toBeVisible()
 })
 
@@ -98,37 +96,25 @@ for (const fromRest of [false, true]) {
       .getByRole('button', { name: 'Pause workout', exact: true })
       .click()
     await expect(
-      page.getByText('Resume when ready', { exact: true }),
+      page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
     ).toBeVisible()
     await expect(
-      page.getByRole('button', { name: /^Complete (next )?set$/ }),
+      page.getByRole('button', { name: /^Set \d+ done$/ }),
     ).toHaveCount(0)
-    await expect(
-      page
-        .getByRole('group', { name: 'Session summary' })
-        .getByText('00:05', { exact: true }),
-    ).toBeVisible()
+    await expect(page.getByText('0:05 total', { exact: true })).toBeVisible()
     await page.clock.fastForward(30_000)
-    await expect(
-      page
-        .getByRole('group', { name: 'Session summary' })
-        .getByText('00:05', { exact: true }),
-    ).toBeVisible()
+    await expect(page.getByText('0:05 total', { exact: true })).toBeVisible()
     await page
       .getByRole('button', { name: 'Resume workout', exact: true })
       .click()
     await expect(
       page.getByRole('heading', {
-        name: fromRest ? '01:25' : '00:05',
+        name: fromRest ? '1:25' : 'Set 1',
         exact: true,
       }),
     ).toBeVisible()
     await page.clock.fastForward(2_000)
-    await expect(
-      page
-        .getByRole('group', { name: 'Session summary' })
-        .getByText('00:07', { exact: true }),
-    ).toBeVisible()
+    await expect(page.getByText('0:07 total', { exact: true })).toBeVisible()
   })
 
   test(`reload ${fromRest ? 'rest' : 'active'} recovers paused and resumes the preserved context`, async ({
@@ -140,25 +126,25 @@ for (const fromRest of [false, true]) {
     // with a periodic snapshot or assumptions about time not yet persisted.
     await page.reload()
     await expect(
-      page.getByText('Resume when ready', { exact: true }),
+      page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
     ).toBeVisible()
     await expect(
-      page
-        .getByText(fromRest ? 'Set 1 done' : 'Set 1', { exact: true })
-        .first(),
+      page.getByRole('img', {
+        name: fromRest ? '1 set done' : 'No sets done yet',
+      }),
     ).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Start workout', exact: true }),
     ).toHaveCount(0)
     await expect(
-      page.getByRole('button', { name: /^Complete (next )?set$/ }),
+      page.getByRole('button', { name: /^Set \d+ done$/ }),
     ).toHaveCount(0)
     await page
       .getByRole('button', { name: 'Resume workout', exact: true })
       .click()
     await expect(
       page.getByRole('heading', {
-        name: fromRest ? '01:30' : '00:00',
+        name: fromRest ? '1:30' : 'Set 1',
         exact: true,
       }),
     ).toBeVisible()
@@ -172,22 +158,16 @@ test('Finish Continue restores the same rest and set context', async ({
   await completeSet(page, 1)
   await page.clock.fastForward(7_000)
   await expect(
-    page.getByRole('heading', { name: '01:23', exact: true }),
+    page.getByRole('heading', { name: '1:23', exact: true }),
   ).toBeVisible()
   await page
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
   await page.clock.fastForward(20_000)
-  await page
-    .getByRole('button', { name: 'Continue workout', exact: true })
-    .click()
-  await expect(page.getByText('Set 1 done', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Keep going', exact: true }).click()
+  await expect(page.getByRole('img', { name: '1 set done' })).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: '01:23', exact: true }),
+    page.getByRole('heading', { name: '1:23', exact: true }),
   ).toBeVisible()
-  await expect(
-    page
-      .getByRole('group', { name: 'Session summary' })
-      .getByText('00:07', { exact: true }),
-  ).toBeVisible()
+  await expect(page.getByText('0:07 total', { exact: true })).toBeVisible()
 })

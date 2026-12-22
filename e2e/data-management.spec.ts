@@ -53,10 +53,10 @@ test('a short workout exports v2 and edited v1 import cannot mutate sessions', a
   await page
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
-  await page.getByRole('button', { name: 'Save session', exact: true }).click()
+  await page.getByRole('button', { name: 'Save workout', exact: true }).click()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Saved locally.' }),
-  ).toContainText('Saved locally.')
+    page.getByRole('status').filter({ hasText: 'Session saved to Records.' }),
+  ).toContainText('Session saved to Records.')
   await page.clock.fastForward(1_400)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
 
@@ -117,7 +117,7 @@ test('destructive restore always confirms, Cancel is safe and accepted backup re
   ).toBeEnabled()
   await page.getByRole('button', { name: 'Timer', exact: true }).click()
   await expect(
-    page.getByRole('button', { name: 'Complete set', exact: true }),
+    page.getByRole('button', { name: 'Set 1 done', exact: true }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   page.once('dialog', async (dialog) => {

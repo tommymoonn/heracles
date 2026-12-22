@@ -71,6 +71,19 @@ export function AppShell({
       setThemeError(true)
     }
   }
+  // The Timer gives up the reserved scrollbar gutter so its clay can reach the
+  // edge; the shell pads by the same width so nothing moves between pages.
+  useLayoutEffect(() => {
+    const probe = document.createElement('div')
+    probe.style.cssText =
+      'position:absolute;visibility:hidden;width:50px;height:50px;overflow:scroll'
+    document.body.append(probe)
+    document.documentElement.style.setProperty(
+      '--scrollbar-width',
+      `${probe.offsetWidth - probe.clientWidth}px`,
+    )
+    probe.remove()
+  }, [])
   // Below the mobile breakpoint these buttons sit in the bottom bar with
   // their names written out, so a tooltip would only repeat them.
   const bottomNavigation = useMediaQuery('(max-width: 600px)')
@@ -200,7 +213,11 @@ export function AppShell({
 
   return (
     <TooltipProvider>
-      <div className="flex min-h-dvh flex-col bg-canvas text-text antialiased">
+      <div
+        className="isolate flex min-h-dvh flex-col bg-canvas text-text antialiased"
+        data-app-shell
+        data-destination={activeDestination}
+      >
         <a
           className="sr-only fixed left-2 top-2 z-[90] bg-action px-3 py-2 text-on-action focus:not-sr-only focus:outline-2 focus:outline-focus focus:outline-offset-2"
           href="#main"

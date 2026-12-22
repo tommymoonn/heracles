@@ -128,7 +128,7 @@ test(
     const stage = page.locator('[data-timer-stage]')
     await expect(stage).toBeVisible()
     const primary = page.getByRole('button', {
-      name: 'Complete set',
+      name: 'Set 1 done',
       exact: true,
     })
     const before = await page.evaluate(() => ({

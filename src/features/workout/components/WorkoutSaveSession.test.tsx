@@ -73,19 +73,15 @@ describe('WorkoutTimer save session', () => {
 
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
 
-    const save = screen.getByRole('button', { name: 'Save session' })
+    const save = screen.getByRole('button', { name: 'Save workout' })
 
     fireEvent.click(save)
 
-    const successStatus = await screen.findByText(
-      'Saved locally. View it in Records.',
-      { selector: '[role="status"]' },
-    )
-    const successHeading = screen.getByRole('heading', {
-      name: 'Workout recorded',
+    const successHeading = await screen.findByRole('heading', {
+      name: 'Saved to Records',
     })
-    expect(successStatus).toHaveTextContent(
-      'Saved locally. View it in Records.',
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Session saved to Records.',
     )
     expect(successHeading).not.toHaveFocus()
     expect(successHeading).not.toHaveAttribute('tabindex')
@@ -96,10 +92,9 @@ describe('WorkoutTimer save session', () => {
       throw new Error('Expected completed workout')
     }
     expect(completed.session.sets).toHaveLength(0)
-    expect(screen.getByText('Saved to Records')).toBeInTheDocument()
   })
 
-  it('renders the V10 saved stage with a read-only set log and functional navigation', () => {
+  it('renders the saved stage with a read-only set log and functional navigation', () => {
     const completed = transitionWorkout(
       finishingState(restingState(), 32_000),
       { type: 'sessionSaved' },
@@ -116,12 +111,7 @@ describe('WorkoutTimer save session', () => {
     )
 
     expect(
-      screen.getByRole('heading', { name: 'Workout recorded' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Saved locally. View it in Records.', {
-        selector: '[role="status"]',
-      }),
+      screen.getByRole('heading', { name: 'Saved to Records' }),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
     const mobileLog = screen.getByRole('dialog', { name: 'Set log' })
@@ -133,7 +123,7 @@ describe('WorkoutTimer save session', () => {
     ).toBeDisabled()
     fireEvent.click(within(mobileLog).getByRole('button', { name: 'Close' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'View saved session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'View workout' }))
     expect(onOpenSavedSession).toHaveBeenCalledExactlyOnceWith(
       'session-save-ui',
     )
@@ -144,9 +134,9 @@ describe('WorkoutTimer save session', () => {
     const runtime = new WorkoutRuntime(controller)
 
     render(<WorkoutTimer now={() => 32_000} runtime={runtime} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Save session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save workout' }))
 
-    await screen.findByRole('heading', { name: 'Workout recorded' })
+    await screen.findByRole('heading', { name: 'Saved to Records' })
     const completed = runtime.getState()
     expect(completed.status).toBe('completed')
     if (completed.status !== 'completed') {
@@ -171,7 +161,7 @@ describe('WorkoutTimer save session', () => {
     const runtime = new WorkoutRuntime(controller)
 
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
-    const save = screen.getByRole('button', { name: 'Save session' })
+    const save = screen.getByRole('button', { name: 'Save workout' })
     save.focus()
     fireEvent.click(save)
 
@@ -179,10 +169,10 @@ describe('WorkoutTimer save session', () => {
       'Unable to save workout. Your workout is still available.',
     )
     expect(
-      screen.getByRole('heading', { name: 'Save this workout?' }),
+      screen.getByRole('heading', { name: /Save this workout\?$/ }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { name: 'Workout recorded' }),
+      screen.queryByRole('heading', { name: 'Saved to Records' }),
     ).toBeNull()
     expect(runtime.getState().status).toBe('finishing')
     expect(save).toHaveFocus()
@@ -207,7 +197,7 @@ describe('WorkoutTimer save session', () => {
     const runtime = new WorkoutRuntime(controller)
 
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
-    const save = screen.getByRole('button', { name: 'Save session' })
+    const save = screen.getByRole('button', { name: 'Save workout' })
 
     fireEvent.click(save)
     fireEvent.click(save)
@@ -216,12 +206,12 @@ describe('WorkoutTimer save session', () => {
       dispatch.mock.calls.filter(([event]) => event.type === 'sessionSaved'),
     ).toHaveLength(1)
     expect(
-      screen.queryByRole('heading', { name: 'Workout recorded' }),
+      screen.queryByRole('heading', { name: 'Saved to Records' }),
     ).toBeNull()
 
     pendingSave.resolve(state)
     expect(
-      await screen.findByRole('heading', { name: 'Workout recorded' }),
+      await screen.findByRole('heading', { name: 'Saved to Records' }),
     ).toBeInTheDocument()
   })
 
@@ -231,15 +221,17 @@ describe('WorkoutTimer save session', () => {
     const runtime = new WorkoutRuntime(controller)
 
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Save session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save workout' }))
 
     await act(async () => {
       await Promise.resolve()
     })
     expect(
-      screen.getByRole('heading', { name: 'Workout recorded' }),
+      screen.getByRole('heading', { name: 'Saved to Records' }),
     ).toBeInTheDocument()
-    expect(screen.getAllByRole('status')).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Session saved to Records.',
+    )
     expect(runtime.getState().status).toBe('completed')
 
     await act(async () => {
@@ -250,7 +242,7 @@ describe('WorkoutTimer save session', () => {
     expect(
       screen.getByRole('button', { name: 'Start workout' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '00:00' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: '1:30' })).toHaveFocus()
     expect(controller.dispatch).toHaveBeenCalledWith({
       type: 'completionAcknowledged',
     })

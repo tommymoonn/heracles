@@ -167,14 +167,14 @@ describe('WorkoutTimer latest-set correction', () => {
     requestLatestSetUndo(1)
 
     // The sheet stays open over the stage, which is aria-hidden meanwhile.
-    await screen.findByRole('button', { name: 'Complete set', hidden: true })
+    await screen.findByRole('button', { name: 'Set 1 done', hidden: true })
     expect(runtime.getState().status).toBe('active-set')
     const region = screen.getByRole('region', { name: 'Set log' })
     expect(within(region).getByText(/No sets yet/)).toBeInTheDocument()
     expect(within(region).queryByRole('listitem', { name: 'Set 1' })).toBeNull()
   })
 
-  it('restores overtime presentation when the previous set is already beyond its target', async () => {
+  it('restores the next set when the previous set is already beyond its target', async () => {
     const controller = createController(buildTwoSetState(5_000))
     const runtime = new WorkoutRuntime(controller, { now: () => 8_000 })
 
@@ -187,7 +187,7 @@ describe('WorkoutTimer latest-set correction', () => {
     )
     requestLatestSetUndo(2)
 
-    await screen.findByRole('heading', { name: '+00:01', hidden: true })
+    await screen.findByRole('heading', { name: 'Set 2', hidden: true })
     expect(runtime.getState().status).toBe('resting-overtime')
     const region = screen.getByRole('region', { name: 'Set log' })
     expect(within(region).getByText('Rest target')).toBeInTheDocument()
@@ -212,7 +212,7 @@ describe('WorkoutTimer latest-set correction', () => {
     requestLatestSetUndo(2)
 
     await waitFor(() => expect(runtime.getState().status).toBe('paused'))
-    expect(screen.getByText('Resume when ready')).toBeInTheDocument()
+    expect(screen.getByText('Paused')).toBeInTheDocument()
     const region = screen.getByRole('region', { name: 'Set log' })
     expect(within(region).queryByRole('listitem', { name: 'Set 2' })).toBeNull()
     expect(

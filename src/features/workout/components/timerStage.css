@@ -1,0 +1,380 @@
+/*
+ * The timer stage. One large figure, one sentence, the tally, the controls.
+ *
+ * Phones stack them; tablets do the same with more room; wide or short
+ * viewports put the controls beside the tally. Sizes derive from the stage's
+ * width and from the height left once everything else has its space, so the
+ * figure is as large as it can be without pushing the controls off screen.
+ */
+[data-timer-stage] {
+  --stage-width: calc(100vw - 32px);
+  --stage-spare-height: calc(100svh - 500px);
+  --tally-base: 1px;
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: calc(
+    100svh - 70px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  padding-top: 8px;
+}
+
+[data-stage-top] {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+[data-stage-center] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 16px;
+}
+
+[data-timer-clock] {
+  outline-offset: 12px;
+  font-family: var(--font-numeral);
+  font-size: max(
+    96px,
+    min(
+      var(--stage-width) * var(--numeral-ratio),
+      var(--stage-spare-height) / 0.8
+    )
+  );
+  font-weight: 900;
+  line-height: 0.8;
+  /* The digits' text boxes are taller than the digits. They would take the
+     clicks meant for the controls above. */
+  pointer-events: none;
+}
+
+[data-numeral-scale='short'] {
+  --numeral-ratio: 0.555;
+}
+
+[data-numeral-scale='medium'] {
+  --numeral-ratio: 0.43;
+}
+
+[data-numeral-scale='long'] {
+  --numeral-ratio: 0.27;
+}
+
+[data-numeral] {
+  display: flex;
+  align-items: baseline;
+  /* Optical: the first digit's side bearing would indent it. */
+  margin-left: -0.025em;
+  white-space: nowrap;
+}
+
+[data-cell] {
+  flex: none;
+  width: 0.505em;
+  text-align: center;
+}
+
+[data-cell='colon'] {
+  width: 0.25em;
+}
+
+[data-numeral-word] {
+  margin-right: 0.14em;
+  font-size: 0.42em;
+  letter-spacing: -0.01em;
+}
+
+[data-phase='paused'] [data-numeral] {
+  opacity: 0.55;
+}
+
+[data-stage-line] {
+  min-height: 28px;
+  margin-top: 26px;
+  outline: none;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+[data-stage-error] {
+  max-width: 48ch;
+  margin-top: 8px;
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+[data-stage-tally] {
+  min-height: calc(var(--tally-base) * 104);
+  margin-top: 26px;
+}
+
+[data-set-tally] {
+  --tally-unit: var(--tally-base);
+
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tally-unit) * 12);
+}
+
+/* Long workouts: strokes shrink so the space they take stays the same. */
+[data-set-tally][data-rows='3'] {
+  --tally-unit: calc(var(--tally-base) * 0.62);
+}
+
+[data-set-tally]:not(
+  [data-rows='0'],
+  [data-rows='1'],
+  [data-rows='2'],
+  [data-rows='3']
+) {
+  --tally-unit: calc(var(--tally-base) * 0.45);
+}
+
+[data-tally-row] {
+  display: flex;
+  height: calc(var(--tally-unit) * 46);
+}
+
+[data-stroke] {
+  flex: none;
+  width: calc(var(--tally-unit) * 9);
+  margin-left: calc(var(--tally-unit) * var(--gap, 0));
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 4%, 68% 100%, 34% 97%);
+}
+
+[data-stroke='next'] {
+  opacity: 0.28;
+}
+
+[data-stage-row] {
+  display: flex;
+  min-height: 46px;
+  gap: 8px;
+}
+
+[data-stage-row='adjust'] {
+  margin-bottom: 8px;
+}
+
+[data-stage-row='footer'] {
+  margin-top: 8px;
+}
+
+[data-stage-row] > [data-ui='button'] {
+  min-width: 0;
+  height: 46px;
+  flex: 1;
+  padding-inline: 12px;
+  font-size: 15px;
+}
+
+[data-stage-primary] > [data-ui='button'] {
+  width: 100%;
+  height: 64px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+[data-stage-shortcut] {
+  display: none;
+}
+
+/* Tablets */
+@media (min-width: 601px) and (min-height: 601px) {
+  [data-timer-stage] {
+    --stage-width: calc(100vw - 48px);
+    --stage-spare-height: calc(100svh - 690px);
+    --tally-base: 1.7px;
+
+    min-height: calc(100svh - 60px - 28px);
+  }
+
+  [data-stage-top] {
+    font-size: 17px;
+  }
+
+  [data-stage-line] {
+    min-height: 45px;
+    margin-top: 40px;
+    font-size: 36px;
+  }
+
+  [data-stage-tally] {
+    margin-top: 36px;
+  }
+
+  [data-stage-actions] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  [data-stage-row] {
+    display: contents;
+  }
+
+  [data-stage-row] > [data-ui='button'] {
+    height: 60px;
+    flex: 1 1 20%;
+    font-size: 18px;
+  }
+
+  [data-stage-primary] {
+    flex: 0 0 100%;
+    order: -1;
+  }
+
+  [data-stage-primary] > [data-ui='button'] {
+    height: 88px;
+    font-size: 26px;
+  }
+}
+
+/* Wide, or too short to stack */
+@media (min-width: 900px), (min-width: 601px) and (max-height: 600px) {
+  [data-timer-stage] {
+    --stage-width: min(100vw - 48px, 1144px);
+    --stage-spare-height: calc(100svh - 420px);
+    --tally-base: 1.25px;
+
+    display: grid;
+    min-height: calc(100svh - 66px - 40px);
+    grid-template:
+      'top top' auto
+      'figure figure' minmax(0, 1fr)
+      'foot actions' auto / minmax(0, 1fr) minmax(280px, 380px);
+    column-gap: 48px;
+  }
+
+  [data-stage-top] {
+    grid-area: top;
+    font-size: 15px;
+  }
+
+  [data-stage-center] {
+    display: contents;
+  }
+
+  [data-timer-clock] {
+    align-self: center;
+    margin-block: 12px 32px;
+    grid-area: figure;
+  }
+
+  [data-stage-foot] {
+    min-width: 0;
+    align-self: end;
+    grid-area: foot;
+  }
+
+  [data-stage-line] {
+    min-height: 40px;
+    margin-top: 0;
+    font-size: 32px;
+  }
+
+  [data-stage-tally] {
+    margin-top: 22px;
+  }
+
+  /* Two rows of twelve fit side by side; the wide gap keeps them apart. */
+  [data-set-tally] {
+    flex-flow: row wrap;
+    column-gap: calc(var(--tally-unit) * 52);
+  }
+
+  [data-stage-actions] {
+    display: block;
+    align-self: end;
+    grid-area: actions;
+  }
+
+  [data-stage-row] {
+    display: flex;
+    min-height: 50px;
+  }
+
+  [data-stage-row] > [data-ui='button'] {
+    height: 50px;
+    flex: 1;
+    font-size: 15px;
+  }
+
+  [data-stage-primary] > [data-ui='button'] {
+    height: 72px;
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 601px) and (max-height: 600px) {
+  [data-timer-stage] {
+    --stage-spare-height: calc(100svh - 330px);
+    --tally-base: 0.7px;
+  }
+
+  [data-stage-line] {
+    font-size: 24px;
+  }
+
+  [data-timer-clock] {
+    margin-block: 0 16px;
+  }
+}
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  [data-stage-shortcut] {
+    display: inline-block;
+    margin-left: 4px;
+    font: 500 14px var(--font-sans);
+  }
+}
+
+/* The header already carries the name wherever it is visible. */
+@media (min-width: 601px) {
+  [data-stage-brand] {
+    visibility: hidden;
+  }
+}
+
+/*
+ * Rest clay. A single layer blended over the whole page, header included.
+ *
+ * Dark: `difference` with ground + figure swaps the two exactly, so clay on
+ * ink above the level reads as ink on clay below it.
+ * Light: `multiply` turns the pale ground to clay and leaves ink as ink.
+ */
+[data-rest-clay] {
+  position: fixed;
+  z-index: 40;
+  background: var(--clay-wash);
+  inset: 0;
+  mix-blend-mode: var(--clay-blend);
+  pointer-events: none;
+  transform: translateY(100%);
+}
+
+@media (forced-colors: active) {
+  [data-rest-clay] {
+    display: none;
+  }
+
+  [data-stroke] {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react'
 
-import { Button, LucideIcon } from '../../../shared/ui'
+import { Button } from '../../../shared/ui'
 import { TimerStage } from './TimerStage'
 
 export type SaveSuccessProps = Readonly<{
   duration: string
-  completedSets: number
-  restTarget: string
+  completedAtMs: readonly number[]
   onStartNewWorkout: () => void
   onViewSavedSession?: () => void
   controls?: ReactNode
@@ -14,46 +13,27 @@ export type SaveSuccessProps = Readonly<{
 
 export function SaveSuccess({
   duration,
-  completedSets,
-  restTarget,
+  completedAtMs,
   onStartNewWorkout,
   onViewSavedSession,
   controls,
 }: SaveSuccessProps) {
   return (
     <TimerStage
-      celebrate
-      phase="saved"
-      status="Saved"
-      context="SESSION DURATION"
-      clock={duration}
-      title="Workout recorded"
-      titleAsHeading
-      titleId="save-success-title"
-      caption="Saved locally. View it in Records."
-      completedSets={completedSets}
-      elapsed={duration}
-      restTarget={restTarget}
+      completedAtMs={completedAtMs}
       controls={controls}
-      adjustments={
-        <span className="text-xs text-success">Saved to Records</span>
-      }
+      footerActions={<Button onClick={onStartNewWorkout}>New workout</Button>}
+      line="Saved to Records"
+      lineAsHeading
+      numeral={{ time: duration }}
+      phase="saved"
       primaryAction={
         <Button
           disabled={!onViewSavedSession}
-          fullWidth
           onClick={onViewSavedSession}
-          size="large"
           variant="primary"
         >
-          View saved session
-          <LucideIcon name="arrow-right" size={18} />
-        </Button>
-      }
-      footerActions={
-        <Button onClick={onStartNewWorkout} variant="quiet">
-          <LucideIcon name="plus" size={15} />
-          Start new workout
+          View workout
         </Button>
       }
     />

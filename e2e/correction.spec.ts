@@ -21,7 +21,7 @@ for (const paused of [false, true]) {
         .getByRole('button', { name: 'Pause workout', exact: true })
         .click()
       await expect(
-        page.getByText('Resume when ready', { exact: true }),
+        page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
       ).toBeVisible()
       await page.clock.fastForward(20_000)
     }
@@ -52,29 +52,25 @@ for (const paused of [false, true]) {
     await expect(log.getByText(/(?:rest|live|paused) interval/i)).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
     await returnFromSetLog(page)
-    await expect(page.getByText('Set 1 done', { exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: '1 set done' })).toBeVisible()
     if (paused) {
       await expect(
-        page.getByText('Resume when ready', { exact: true }),
+        page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
       ).toBeVisible()
       await expect(
-        page.getByRole('button', { name: 'Complete next set', exact: true }),
+        page.getByRole('button', { name: 'Set 2 done', exact: true }),
       ).toHaveCount(0)
       await page
         .getByRole('button', { name: 'Resume workout', exact: true })
         .click()
     }
     await expect(
-      page.getByRole('heading', { name: '01:25', exact: true }),
+      page.getByRole('heading', { name: '1:25', exact: true }),
     ).toBeVisible()
-    await expect(
-      page
-        .getByRole('group', { name: 'Session summary' })
-        .getByText('00:05', { exact: true }),
-    ).toBeVisible()
+    await expect(page.getByText('0:05 total', { exact: true })).toBeVisible()
     await page.reload()
     await expect(
-      page.getByText('Resume when ready', { exact: true }),
+      page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
     ).toBeVisible()
     const restoredLog = await openSetLog(page)
     await expect(restoredLog.getByRole('listitem')).toHaveCount(1)

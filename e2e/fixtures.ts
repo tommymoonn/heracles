@@ -34,22 +34,22 @@ export { expect }
 export async function startWorkout(page: Page) {
   await page.getByRole('button', { name: 'Start workout', exact: true }).click()
   await expect(
-    page.getByRole('button', { name: 'Complete set', exact: true }),
+    page.getByRole('button', { name: 'Set 1 done', exact: true }),
   ).toBeEnabled()
 }
 
 export async function completeSet(page: Page, number: number) {
   await page
-    .getByRole('button', {
-      name: number === 1 ? 'Complete set' : 'Complete next set',
-      exact: true,
-    })
+    .getByRole('button', { name: `Set ${number} done`, exact: true })
     .click()
   await expect(
-    page.getByText(`Set ${number} done`, { exact: true }),
+    page.getByRole('img', {
+      name: `${number} ${number === 1 ? 'set' : 'sets'} done`,
+      exact: true,
+    }),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: 'Complete next set', exact: true }),
+    page.getByRole('button', { name: `Set ${number + 1} done`, exact: true }),
   ).toBeEnabled()
 }
 

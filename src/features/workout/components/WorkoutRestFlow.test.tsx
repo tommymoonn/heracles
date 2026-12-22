@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -72,7 +72,7 @@ describe('WorkoutTimer rest loop', () => {
     vi.useRealTimers()
   })
 
-  it('presents rest as the live surface with target adjustments and Complete next set', async () => {
+  it('presents rest as the live surface with target adjustments and the next set', async () => {
     let nowMs = 32_000
     const controller = createController(restingState())
     const alertService = createAlertService()
@@ -89,29 +89,21 @@ describe('WorkoutTimer rest loop', () => {
       />,
     )
 
-    expect(screen.getByText(/set 1 done/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '01:00' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '1 set done' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '1:00' })).toBeInTheDocument()
+    expect(screen.getByText('then set 2')).toBeInTheDocument()
     expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '01:30',
-      ),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Complete next set' }),
+      screen.getByRole('button', { name: 'Set 2 done' }),
     ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '−10s' }))
+    fireEvent.click(screen.getByRole('button', { name: '−10 sec' }))
     await flushAsyncWork()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '01:20',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '0:50' })).toBeInTheDocument()
 
     nowMs = 42_000
-    fireEvent.click(screen.getByRole('button', { name: 'Complete next set' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Set 2 done' }))
     await flushAsyncWork()
-    expect(screen.getByText(/set 2 done/i)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '2 sets done' })).toBeInTheDocument()
 
     const state = controller.getState()
     expect(state.status).toBe('resting')
@@ -122,7 +114,7 @@ describe('WorkoutTimer rest loop', () => {
     expect(state.session.sets[0]?.restTargetMs).toBe(80_000)
   })
 
-  it('enters measurable overtime from the timestamp deadline even when callback delivery is delayed', async () => {
+  it('moves on to the next set from the timestamp deadline even when callback delivery is delayed', async () => {
     let nowMs = 2_000
     const alertService = createAlertService()
     const runtime = new WorkoutRuntime(createController(restingState(30_000)), {
@@ -131,7 +123,7 @@ describe('WorkoutTimer rest loop', () => {
     })
 
     render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
-    expect(screen.getByText(/set 1 done/i)).toBeInTheDocument()
+    expect(screen.getByText('then set 2')).toBeInTheDocument()
 
     nowMs = 47_000
     await act(async () => {
@@ -139,12 +131,10 @@ describe('WorkoutTimer rest loop', () => {
     })
     await flushAsyncWork()
 
-    expect(screen.getByRole('heading', { name: '+00:15' })).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:30',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Set 2' })).toBeInTheDocument()
+    expect(screen.getByText('Go. Rest ended 0:15 ago')).toBeInTheDocument()
+    // More rest is no longer on offer; the next set is.
+    expect(screen.queryByRole('button', { name: '+10 sec' })).toBeNull()
     expect(alertService.activate).toHaveBeenCalledWith(
       'set-1',
       expect.objectContaining({ soundEnabled: true, repeatEnabled: false }),
@@ -166,30 +156,21 @@ describe('WorkoutTimer rest loop', () => {
 
     render(<WorkoutTimer now={() => nowMs} runtime={runtime} />)
 
-    expect(screen.getByRole('heading', { name: '+00:05' })).toBeInTheDocument()
+    expect(screen.getByText('Go. Rest ended 0:05 ago')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Pause workout' }))
     await flushAsyncWork()
 
-    expect(screen.getByText('Resume when ready')).toBeInTheDocument()
+    expect(screen.getByText('Paused')).toBeInTheDocument()
     expect(alertService.stop).toHaveBeenCalled()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:30',
-      ),
-    ).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:36',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText('0:36 total')).toBeInTheDocument()
 
     nowMs = 97_000
     fireEvent.click(screen.getByRole('button', { name: 'Resume workout' }))
     await flushAsyncWork()
-    expect(screen.getByRole('heading', { name: '+00:05' })).toBeInTheDocument()
+    expect(screen.getByText('Go. Rest ended 0:05 ago')).toBeInTheDocument()
   })
 
-  it('Complete next set stops the overtime alert and records the post-set interval immediately', async () => {
+  it('completing the next set stops the overtime alert and records the post-set interval immediately', async () => {
     let nowMs = 37_000
     const overtime = transitionWorkout(restingState(30_000), {
       type: 'restTargetReached',
@@ -212,7 +193,7 @@ describe('WorkoutTimer rest loop', () => {
     )
 
     nowMs = 40_000
-    fireEvent.click(screen.getByRole('button', { name: 'Complete next set' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Set 2 done' }))
     await flushAsyncWork()
 
     expect(alertService.stop).toHaveBeenCalled()
@@ -250,9 +231,7 @@ describe('WorkoutTimer rest loop', () => {
     expect(audio.stop).toHaveBeenCalled()
     expect(runtime.getState()).toBe(before)
     expect(screen.queryByRole('button', { name: 'Stop alert' })).toBeNull()
-    expect(
-      screen.getByRole('button', { name: 'Complete next set' }),
-    ).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Set 2 done' })).toHaveFocus()
     act(() => {
       runtime.updateRestAlertSettings({
         soundEnabled: false,

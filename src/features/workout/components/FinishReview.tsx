@@ -1,13 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-import { Button, LucideIcon } from '../../../shared/ui'
+import { formatClock } from '../../../shared/lib/duration'
+import { Button } from '../../../shared/ui'
 import type { FinishReviewSummary } from '../model/finishReview'
 import { TimerStage } from './TimerStage'
 
 export type FinishReviewProps = Readonly<{
   summary: FinishReviewSummary
-  formatDuration: (ms: number) => string
-  restTarget: string
+  completedAtMs: readonly number[]
   controls?: ReactNode
   onContinue: () => void
   onSave: () => void
@@ -18,8 +18,7 @@ export type FinishReviewProps = Readonly<{
 
 export function FinishReview({
   summary,
-  formatDuration,
-  restTarget,
+  completedAtMs,
   controls,
   onContinue,
   onSave,
@@ -27,49 +26,35 @@ export function FinishReview({
   saving = false,
   error = null,
 }: FinishReviewProps) {
-  const titleRef = useRef<HTMLHeadingElement>(null)
+  const lineRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
-    titleRef.current?.focus()
+    lineRef.current?.focus()
   }, [])
+
+  const sets =
+    summary.setCount === 0
+      ? 'No sets'
+      : `${summary.setCount} ${summary.setCount === 1 ? 'set' : 'sets'}`
 
   return (
     <TimerStage
-      phase="finishing"
-      status="Finish review"
-      context="SESSION DURATION"
-      clock={formatDuration(summary.workoutDurationMs)}
-      title="Save this workout?"
-      titleId="finish-review-title"
-      titleAsHeading
-      titleRef={titleRef}
-      caption="You can continue the session instead."
-      completedSets={summary.setCount}
-      elapsed={formatDuration(summary.workoutDurationMs)}
-      restTarget={restTarget}
+      completedAtMs={completedAtMs}
       controls={controls}
-      adjustments={
-        <span className="text-xs text-subtle">
-          {summary.setCount} {summary.setCount === 1 ? 'set' : 'sets'} completed
-        </span>
-      }
       error={error}
-      primaryAction={
-        <Button
-          disabled={pending}
-          fullWidth
-          onClick={onSave}
-          size="large"
-          variant="primary"
-        >
-          {saving ? 'Saving…' : 'Save session'}
-          {!saving && <LucideIcon name="check" size={18} />}
+      footerActions={
+        <Button disabled={pending} onClick={onContinue}>
+          Keep going
         </Button>
       }
-      footerActions={
-        <Button disabled={pending} onClick={onContinue} variant="quiet">
-          <LucideIcon name="arrow-left" size={15} />
-          Continue workout
+      line={`${sets}. Save this workout?`}
+      lineAsHeading
+      lineRef={lineRef}
+      numeral={{ time: formatClock(summary.workoutDurationMs) }}
+      phase="finishing"
+      primaryAction={
+        <Button disabled={pending} onClick={onSave} variant="primary">
+          {saving ? 'Saving…' : 'Save workout'}
         </Button>
       }
     />

@@ -11,16 +11,13 @@ import {
 import {
   BlockingConfirmation,
   Button,
+  IconButton,
   LucideIcon,
-  Tip,
 } from '../../../shared/ui'
-import { formatDuration } from '../../../shared/lib/duration'
+import { formatClock, formatCountdown } from '../../../shared/lib/duration'
+import { prefersReducedMotion } from '../../../shared/lib/reducedMotion'
 import { createStableId } from '../../../shared/lib/stableId'
-import {
-  type LiveWorkoutState,
-  type WorkoutEvent,
-  type WorkoutState,
-} from '../model/workoutState'
+import { type WorkoutEvent, type WorkoutState } from '../model/workoutState'
 import { getCurrentSessionLogRows } from '../model/currentSessionLog'
 import { getFinishReviewSummary } from '../model/finishReview'
 import type { WorkoutRuntimeContract } from '../runtime/workoutRuntime'
@@ -30,7 +27,8 @@ import { FinishReview } from './FinishReview'
 import { MobileSetLog } from './MobileSetLog'
 import { WorkoutActionsMenu } from './WorkoutActionsMenu'
 import { SaveSuccess } from './SaveSuccess'
-import { TimerStage, type RestProgress } from './TimerStage'
+import { RestClay } from './RestClay'
+import { TimerStage } from './TimerStage'
 
 const DEFAULT_REST_TARGET_MS = 90_000
 const DISPLAY_TICK_MS = 1_000
@@ -39,46 +37,26 @@ const SAVE_SUCCESS_DURATION_MS = 1_400
 const PHASE_SWAP_MS = 180
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 
-function prefersReducedMotion() {
-  try {
-    return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  } catch {
-    return false
-  }
-}
-
 /**
- * When the phase changes, the clock means something different. The stage
- * centre (lead) and the primary action's label (together, same timing
- * family) fade in from a slight blur so the swap reads as one change rather
+ * When the phase changes, the figure means something different. The stage
+ * centre fades in from a slight blur so the swap reads as one change rather
  * than two overlapping states.
  */
 function playPhaseSwap(frame: HTMLElement | null) {
-  const center = frame?.querySelector<HTMLElement>('[data-stage-center]')
+  const center = frame?.querySelector<HTMLElement>('[data-numeral]')
   if (!center || typeof center.animate !== 'function') return
 
-  const reduce = prefersReducedMotion()
   center.animate(
-    reduce
-      ? [{ opacity: 0.35 }, { opacity: 1 }]
-      : [
-          { opacity: 0.35, filter: 'blur(2px)' },
-          { opacity: 1, filter: 'blur(0px)' },
-        ],
+    prefersReducedMotion()
+      ? [{ opacity: 0.35 }, {}]
+      : [{ opacity: 0.35, filter: 'blur(4px)' }, { filter: 'blur(0px)' }],
     { duration: PHASE_SWAP_MS, easing: EASE_OUT },
   )
-
-  const primary = frame?.querySelector<HTMLElement>(
-    '[data-stage-primary] > button',
-  )
-  if (primary) {
-    const color = getComputedStyle(primary).color
-    primary.animate([{ color: 'transparent' }, { color }], {
-      duration: PHASE_SWAP_MS,
-      easing: EASE_OUT,
-    })
-  }
 }
+
+/** Keys pressed on these already mean something else. */
+const SPACE_OWNERS =
+  'a, button, input, select, textarea, dialog, [role="menu"], [contenteditable]'
 
 export type WorkoutTimerProps = Readonly<{
   runtime: WorkoutRuntimeContract
@@ -122,15 +100,6 @@ function hasWorkoutSession(state: WorkoutState) {
   return state.status !== 'idle' && state.status !== 'completed'
 }
 
-function getLiveContextLabel(state: LiveWorkoutState) {
-  if (state.status === 'active-set') {
-    return `Set ${state.session.sets.length + 1}`
-  }
-
-  const owningSet = state.session.sets[state.session.sets.length - 1]
-  return owningSet ? `Set ${owningSet.setNumber} done` : 'Rest'
-}
-
 function getWorkoutStateAnnouncement(
   previousState: WorkoutState | null,
   nextState: WorkoutState,
@@ -151,7 +120,7 @@ function getWorkoutStateAnnouncement(
   }
 
   if (isLiveState(previousState) && nextState.status === 'finishing') {
-    return 'Finish workout review. Save session or continue workout.'
+    return 'Finish workout review. Save workout or keep going.'
   }
 
   if (previousState.status === 'finishing' && isLiveState(nextState)) {
@@ -179,7 +148,7 @@ function getWorkoutStateAnnouncement(
     nextSetCount > previousSetCount &&
     (nextState.status === 'resting' || nextState.status === 'resting-overtime')
   ) {
-    return `Set ${nextSetCount} complete. Rest started for ${formatDuration(nextState.rest.targetDurationMs)}.`
+    return `Set ${nextSetCount} complete. Rest started for ${formatClock(nextState.rest.targetDurationMs)}.`
   }
 
   if (nextSetCount < previousSetCount) {
@@ -197,8 +166,8 @@ function getWorkoutStateAnnouncement(
     if (!rest) return 'Rest adjusted.'
     const remaining =
       rest.remainingMs < 0
-        ? `Over target by ${formatDuration(rest.overtimeMs)}`
-        : `${formatDuration(rest.remainingMs)} remaining`
+        ? 'Rest over'
+        : `${formatCountdown(rest.remainingMs)} remaining`
     return `Rest adjusted. ${remaining}.`
   }
 
@@ -206,7 +175,7 @@ function getWorkoutStateAnnouncement(
     previousState.status === 'resting' &&
     nextState.status === 'resting-overtime'
   ) {
-    return 'Rest target reached. Overtime started.'
+    return `Rest over. Go, set ${nextSetCount + 1}.`
   }
 
   return null
@@ -253,15 +222,17 @@ export function WorkoutTimer({
     useState<SetCorrectionRequest | null>(null)
   const setLogTriggerRef = useRef<HTMLButtonElement>(null)
   const setUndoTriggerRef = useRef<HTMLButtonElement>(null)
+  const stageUndoTriggerRef = useRef<HTMLButtonElement>(null)
   const workoutActionsTriggerRef = useRef<HTMLButtonElement>(null)
   const liveHeadingRef = useRef<HTMLHeadingElement>(null)
-  const completeNextSetRef = useRef<HTMLButtonElement>(null)
+  const completeSetButtonRef = useRef<HTMLButtonElement>(null)
   const idleHeadingRef = useRef<HTMLHeadingElement>(null)
   const restoreSetLogFocusRef = useRef(false)
   const restoreFinishFocusRef = useRef(false)
   const restoreIdleFocusRef = useRef(false)
   const restoreDiscardTriggerFocusRef = useRef(false)
   const restoreSetUndoTriggerFocusRef = useRef(false)
+  const focusNumeralAfterUndoRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -372,7 +343,7 @@ export function WorkoutTimer({
     }
 
     restoreSetUndoTriggerFocusRef.current = false
-    setUndoTriggerRef.current?.focus()
+    ;(setUndoTriggerRef.current ?? stageUndoTriggerRef.current)?.focus()
   }, [setCorrectionConfirmation])
 
   const restTiming = getRestTiming(state, renderNowMs)
@@ -390,6 +361,16 @@ export function WorkoutTimer({
   const upcomingSetNumber = setCount + 1
   const currentSessionRows = getCurrentSessionLogRows(state)
   const canShowSetLog = state.status !== 'idle'
+  const completedAtMs = currentSessionRows
+    .map((row) => row.completionElapsedMs)
+    .reverse()
+
+  useEffect(() => {
+    if (setCorrectionConfirmation || !focusNumeralAfterUndoRef.current) return
+
+    focusNumeralAfterUndoRef.current = false
+    liveHeadingRef.current?.focus()
+  }, [setCorrectionConfirmation, state])
 
   useEffect(() => {
     if (surface !== 'timer' || !restoreSetLogFocusRef.current) {
@@ -464,6 +445,8 @@ export function WorkoutTimer({
       return
     }
 
+    // From the stage, the button that asked now names another set or is gone.
+    focusNumeralAfterUndoRef.current = surface === 'timer'
     setSetLogInitialFocus('back')
     setSetCorrectionConfirmation(null)
   }
@@ -504,21 +487,31 @@ export function WorkoutTimer({
   // appears once there is a set to show.
   const setLogTrigger =
     state.status !== 'idle' && setCount > 0 ? (
-      <Tip label="Open set log">
-        <button
-          aria-label="Open set log"
-          className="press inline-flex h-10 items-center gap-1.5 pointer-coarse:h-11 rounded-control border-0 bg-transparent px-2.5 text-[13px] font-button text-muted tabular-nums hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus"
-          onClick={() => {
-            setSetLogInitialFocus('back')
-            setSurface('set-log')
-          }}
-          ref={setLogTriggerRef}
-          type="button"
-        >
-          <LucideIcon name="list" size={15} />
-          Log {setCount}
-        </button>
-      </Tip>
+      <IconButton
+        label="Open set log"
+        onClick={() => {
+          setSetLogInitialFocus('back')
+          setSurface('set-log')
+        }}
+        ref={setLogTriggerRef}
+      >
+        <LucideIcon name="list" size={18} />
+      </IconButton>
+    ) : null
+
+  const latestRow = currentSessionRows[0]
+  const undoTrigger =
+    isLiveState(state) && latestRow?.undoCompletionAvailable ? (
+      <Button
+        className="px-2.5"
+        disabled={pending}
+        onClick={() => requestSetUndo(latestRow.setId)}
+        ref={stageUndoTriggerRef}
+        size="small"
+        variant="quiet"
+      >
+        Undo set {latestRow.setNumber}
+      </Button>
     ) : null
 
   const blockingConfirmation = setCorrectionConfirmation ? (
@@ -558,15 +551,18 @@ export function WorkoutTimer({
       {/* The navigation already names this page; the heading stays for
           assistive technology and gives the clock all the vertical room. */}
       <h1 className="sr-only">Timer</h1>
-      {/* One column in every phase: the clock is the only thing on screen
-          and never moves when the workout starts or a set is logged. */}
       <div
         aria-hidden={surface === 'set-log' ? true : undefined}
-        className="relative w-full min-w-0 rounded-control border border-line bg-surface mobile-down:-mt-5 mobile-down:rounded-none mobile-down:border-0 mobile-down:bg-transparent forced-colors:border-[CanvasText]"
+        className="w-full min-w-0"
         data-timer-frame
         ref={frameRef}
       >
         {content}
+        <RestClay
+          remainingMs={restTiming?.remainingMs ?? 0}
+          running={state.status === 'resting'}
+          targetMs={restTiming?.targetMs ?? 0}
+        />
       </div>
       {surface === 'set-log' && canShowSetLog ? (
         <MobileSetLog
@@ -595,6 +591,7 @@ export function WorkoutTimer({
 
   const stageControls = (
     <>
+      {undoTrigger}
       {setLogTrigger}
       {workoutActions}
     </>
@@ -602,10 +599,11 @@ export function WorkoutTimer({
 
   const finishAction = (
     <Button
+      aria-label="Finish workout"
       disabled={pending}
       onClick={() => void dispatch({ type: 'finishRequested', atMs: now() })}
     >
-      Finish workout
+      Finish
     </Button>
   )
 
@@ -615,7 +613,6 @@ export function WorkoutTimer({
       disabled={pending}
       onClick={() => void dispatch({ type: 'workoutPaused', atMs: now() })}
     >
-      <LucideIcon name="pause" size={15} />
       Pause
     </Button>
   )
@@ -630,28 +627,40 @@ export function WorkoutTimer({
     })
   }
 
+  const canCompleteSet =
+    isLiveState(state) && surface === 'timer' && blockingConfirmation === null
+  const completeSetRef = useRef(completeSet)
+  useLayoutEffect(() => {
+    completeSetRef.current = completeSet
+  })
+
+  useEffect(() => {
+    if (!canCompleteSet) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== ' ' || event.repeat || event.defaultPrevented) return
+      if (event.ctrlKey || event.altKey || event.metaKey) return
+      if (event.target instanceof Element && event.target.closest(SPACE_OWNERS))
+        return
+      // The timer stays mounted, hidden, while Settings is open.
+      if (frameRef.current?.checkVisibility?.() === false) return
+
+      event.preventDefault()
+      completeSetRef.current()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [canCompleteSet])
+
   const visibleError = blockingConfirmation ? null : error
-  const restProgress: RestProgress | null = restTiming
-    ? {
-        ratio:
-          restTiming.targetMs > 0
-            ? restTiming.remainingMs / restTiming.targetMs
-            : 0,
-        over: restTiming.remainingMs < 0,
-      }
-    : null
-  const restMetric = formatDuration(restTiming?.targetMs ?? restTargetMs)
-  const elapsed = formatDuration(getActiveDurationMs(state, renderNowMs))
+  const total = formatClock(getActiveDurationMs(state, renderNowMs))
 
   if (state.status === 'completed') {
     return renderFrame(
       <SaveSuccess
-        duration={formatDuration(
-          getActiveDurationMs(state, state.finishedAtMs),
-        )}
-        completedSets={setCount}
-        restTarget={restMetric}
+        completedAtMs={completedAtMs}
         controls={setLogTrigger}
+        duration={formatClock(getActiveDurationMs(state, state.finishedAtMs))}
         onStartNewWorkout={() => {
           restoreIdleFocusRef.current = true
           void dispatch({ type: 'completionAcknowledged' })
@@ -671,8 +680,9 @@ export function WorkoutTimer({
   if (state.status === 'finishing') {
     return renderFrame(
       <FinishReview
+        completedAtMs={completedAtMs}
+        controls={stageControls}
         error={visibleError}
-        formatDuration={formatDuration}
         onContinue={() => {
           restoreFinishFocusRef.current = true
           void dispatch({ type: 'finishCancelled', atMs: now() }).then(() => {
@@ -693,8 +703,6 @@ export function WorkoutTimer({
         }}
         pending={pending}
         saving={saving}
-        controls={stageControls}
-        restTarget={restMetric}
         summary={getFinishReviewSummary(state)}
       />,
     )
@@ -703,27 +711,19 @@ export function WorkoutTimer({
   if (state.status === 'idle') {
     return renderFrame(
       <TimerStage
-        clock="00:00"
-        clockRef={idleHeadingRef}
-        completedSets={0}
-        context="SESSION TIMER"
-        elapsed="00:00"
+        error={visibleError}
         footerActions={
-          <Button
-            disabled={!onOpenRestSettings}
-            onClick={onOpenRestSettings}
-            variant="quiet"
-          >
-            <LucideIcon name="settings" size={15} />
+          <Button disabled={!onOpenRestSettings} onClick={onOpenRestSettings}>
             Rest settings
           </Button>
         }
-        idle
+        line="rest between sets"
+        numeral={{ time: formatClock(restTargetMs) }}
+        numeralRef={idleHeadingRef}
         phase="idle"
         primaryAction={
           <Button
             disabled={pending}
-            fullWidth
             onClick={() =>
               void dispatch({
                 type: 'workoutStarted',
@@ -731,35 +731,25 @@ export function WorkoutTimer({
                 sessionId: createId(),
               })
             }
-            size="large"
             variant="primary"
           >
             Start workout
-            <LucideIcon name="arrow-right" size={18} />
           </Button>
         }
-        restTarget={formatDuration(restTargetMs)}
-        status="Ready"
-        error={visibleError}
       />,
     )
   }
 
-  if (state.status === 'paused') {
-    const pausedRest =
-      state.previous.status !== 'active-set' && restTiming !== null
-    const pausedClock =
-      pausedRest && restTiming
-        ? `${restTiming.remainingMs < 0 ? '+' : ''}${formatDuration(Math.abs(restTiming.remainingMs))}`
-        : elapsed
+  const restRemains = restTiming !== null && restTiming.remainingMs > 0
+  const numeral = restRemains
+    ? { time: formatCountdown(restTiming.remainingMs) }
+    : { set: upcomingSetNumber }
 
+  if (state.status === 'paused') {
     return renderFrame(
       <TimerStage
-        clock={pausedClock}
-        completedSets={setCount}
-        context="TIMER STOPPED"
+        completedAtMs={completedAtMs}
         controls={stageControls}
-        elapsed={elapsed}
         error={visibleError}
         footerActions={
           <>
@@ -773,96 +763,38 @@ export function WorkoutTimer({
             </Button>
           </>
         }
+        line="Paused"
+        numeral={numeral}
         phase="paused"
-        restProgress={pausedRest ? restProgress : null}
         primaryAction={
           <Button
+            aria-label="Resume workout"
             disabled={pending}
-            fullWidth
             onClick={() =>
               void dispatch({ type: 'workoutResumed', atMs: now() })
             }
-            size="large"
             variant="primary"
           >
-            Resume workout
-            <LucideIcon name="play" size={18} />
+            Resume
           </Button>
         }
-        restTarget={restMetric}
-        setContext={getLiveContextLabel(state.previous)}
-        status="Paused"
-        title="Resume when ready"
+        showNextSet
+        total={total}
       />,
     )
   }
 
-  if (state.status === 'active-set') {
-    return renderFrame(
-      <TimerStage
-        clock={elapsed}
-        clockRef={liveHeadingRef}
-        completedSets={setCount}
-        context="SESSION TIME"
-        controls={stageControls}
-        elapsed={elapsed}
-        error={visibleError}
-        footerActions={
-          <>
-            {pauseAction}
-            {finishAction}
-          </>
-        }
-        phase="active"
-        primaryAction={
-          <Button
-            disabled={pending}
-            fullWidth
-            onClick={() => {
-              runtime.primeRestAlert()
-              void dispatch({
-                type: 'setCompleted',
-                atMs: now(),
-                setId: createId(),
-                restTargetMs,
-              })
-            }}
-            size="large"
-            variant="primary"
-          >
-            Complete set
-            <LucideIcon name="check" size={18} />
-          </Button>
-        }
-        restTarget={restMetric}
-        setContext={`Set ${upcomingSetNumber}`}
-        status="Working"
-        title="Set in progress"
-      />,
-    )
-  }
+  const resting = state.status === 'resting'
+  const line = !restTiming
+    ? 'First set. Go.'
+    : restRemains
+      ? `then set ${upcomingSetNumber}`
+      : `Go. Rest ended ${formatClock(restTiming.overtimeMs)} ago`
 
-  if (
-    (state.status !== 'resting' && state.status !== 'resting-overtime') ||
-    !restTiming
-  ) {
-    return blockingConfirmation
-  }
-
-  const currentSet = state.session.sets[state.session.sets.length - 1]
-  if (!currentSet) return blockingConfirmation
-
-  const overtime = state.status === 'resting-overtime'
-  const restDisplay = overtime
-    ? `+${formatDuration(restTiming.overtimeMs)}`
-    : formatDuration(Math.max(0, restTiming.remainingMs))
-
-  const adjustments = (
+  const adjustments = resting ? (
     <>
       <Button
-        aria-label="−10s"
-        className="min-w-[112px]"
-        disabled={pending || restTiming.targetMs === 0}
+        disabled={pending || restTiming?.targetMs === 0}
         onClick={() =>
           void dispatch({
             type: 'restTargetAdjusted',
@@ -871,12 +803,9 @@ export function WorkoutTimer({
           })
         }
       >
-        <LucideIcon name="minus" size={15} />
-        10 sec
+        −10 sec
       </Button>
       <Button
-        aria-label="+10s"
-        className="min-w-[112px]"
         disabled={pending}
         onClick={() =>
           void dispatch({
@@ -886,33 +815,25 @@ export function WorkoutTimer({
           })
         }
       >
-        <LucideIcon name="plus" size={15} />
-        10 sec
+        +10 sec
       </Button>
-      {alertActive ? (
-        <Button
-          className="px-3 text-danger"
-          onClick={() => {
-            runtime.stopRestAlert(currentSet.id)
-            completeNextSetRef.current?.focus()
-          }}
-          variant="quiet"
-        >
-          Stop alert
-        </Button>
-      ) : null}
     </>
-  )
+  ) : alertActive && latestRow ? (
+    <Button
+      onClick={() => {
+        runtime.stopRestAlert(latestRow.setId)
+        completeSetButtonRef.current?.focus()
+      }}
+    >
+      Stop alert
+    </Button>
+  ) : null
 
   return renderFrame(
     <TimerStage
       adjustments={adjustments}
-      clock={restDisplay}
-      clockRef={liveHeadingRef}
-      completedSets={setCount}
-      context={overtime ? 'REST OVERTIME' : 'REST REMAINING'}
+      completedAtMs={completedAtMs}
       controls={stageControls}
-      elapsed={elapsed}
       error={visibleError}
       footerActions={
         <>
@@ -920,25 +841,28 @@ export function WorkoutTimer({
           {finishAction}
         </>
       }
-      phase={overtime ? 'overtime' : 'rest'}
-      restProgress={restProgress}
+      line={line}
+      numeral={numeral}
+      numeralRef={liveHeadingRef}
+      phase={
+        state.status === 'active-set' ? 'active' : resting ? 'rest' : 'overtime'
+      }
       primaryAction={
         <Button
+          aria-keyshortcuts="Space"
           disabled={pending}
-          fullWidth
           onClick={completeSet}
-          ref={completeNextSetRef}
-          size="large"
+          ref={completeSetButtonRef}
           variant="primary"
         >
-          Complete next set
-          <LucideIcon name="check" size={18} />
+          Set {upcomingSetNumber} done
+          <span aria-hidden="true" data-stage-shortcut>
+            Space
+          </span>
         </Button>
       }
-      restTarget={restMetric}
-      setContext={getLiveContextLabel(state)}
-      status={overtime ? 'Over target' : 'Resting'}
-      title={overtime ? 'Rest target passed' : 'Next set when ready'}
+      showNextSet
+      total={total}
     />,
   )
 }

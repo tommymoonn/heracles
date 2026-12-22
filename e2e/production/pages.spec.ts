@@ -47,7 +47,7 @@ test('Pages artifact supports navigation, live correction, and saved records', a
   await expect(log.getByRole('listitem')).toHaveCount(1)
   await returnFromSetLog(page)
   await expect(
-    page.getByRole('heading', { name: '01:25', exact: true }),
+    page.getByRole('heading', { name: '1:25', exact: true }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   await expect(page).toHaveURL(/\/heracles\/#\/records$/)
@@ -59,30 +59,26 @@ test('Pages artifact supports navigation, live correction, and saved records', a
   const indicator = page.getByRole('button', { name: /return to Timer/ })
   if (!isMobile) {
     await expect(indicator).toHaveAccessibleName(
-      'Workout active · 00:05, return to Timer',
+      'Workout active · 0:05, return to Timer',
     )
   }
   await page.clock.fastForward(5_000)
   if (!isMobile) {
     await expect(indicator).toHaveAccessibleName(
-      'Workout active · 00:10, return to Timer',
+      'Workout active · 0:10, return to Timer',
     )
     await indicator.click()
   } else {
     await page.getByRole('button', { name: 'Timer', exact: true }).click()
   }
-  await expect(
-    page
-      .getByRole('group', { name: 'Session summary' })
-      .getByText('00:10', { exact: true }),
-  ).toBeVisible()
+  await expect(page.getByText('0:10 total', { exact: true })).toBeVisible()
   await page
     .getByRole('button', { name: 'Finish workout', exact: true })
     .click()
-  await page.getByRole('button', { name: 'Save session', exact: true }).click()
+  await page.getByRole('button', { name: 'Save workout', exact: true }).click()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Saved locally.' }),
-  ).toContainText('Saved locally.')
+    page.getByRole('status').filter({ hasText: 'Session saved to Records.' }),
+  ).toContainText('Session saved to Records.')
   await page.clock.fastForward(1_400)
   await expect(
     page.getByRole('button', { name: 'Start workout', exact: true }),

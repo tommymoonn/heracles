@@ -289,6 +289,9 @@
   --on-action: #14110f;
   --action-hover: #f8f3ea;
   --clay: #d26a3f;
+  /* canvas + clay: blending with `difference` swaps the two. */
+  --clay-wash: #e67b4e;
+  --clay-blend: difference;
   --warn: #e2875f;
   --success: #9dc7ad;
   --danger: #eea09b;
@@ -297,7 +300,9 @@
   --focus: #f0c9a8;
 }
 
-html[data-theme='dark'] {
+/* Overlays restate the palette: they open over a stage that recolors it. */
+html[data-theme='dark'],
+html[data-theme='dark'] :is([data-ui='dialog'], [data-ui='popover']) {
   color-scheme: dark;
 
   --canvas: #14110f;
@@ -312,6 +317,9 @@ html[data-theme='dark'] {
   --on-action: #14110f;
   --action-hover: #f8f3ea;
   --clay: #d26a3f;
+  /* canvas + clay: blending with `difference` swaps the two. */
+  --clay-wash: #e67b4e;
+  --clay-blend: difference;
   --warn: #e2875f;
   --success: #9dc7ad;
   --danger: #eea09b;
@@ -320,7 +328,8 @@ html[data-theme='dark'] {
   --focus: #f0c9a8;
 }
 
-html[data-theme='light'] {
+html[data-theme='light'],
+html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   color-scheme: light;
 
   --canvas: #f3f2ef;
@@ -335,6 +344,9 @@ html[data-theme='light'] {
   --on-action: #f7f6f0;
   --action-hover: #3b4543;
   --clay: #d26a3f;
+  /* clay / canvas: `multiply` turns the pale ground to clay. */
+  --clay-wash: #dc7043;
+  --clay-blend: multiply;
   --warn: #9a431c;
   --success: #2e6750;
   --danger: #9e403d;
@@ -638,5 +650,76 @@ html[data-theme='light'] {
     from {
       opacity: 0;
     }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Timer chrome. On Timer the header and navigation join the stage:    */
+/* same ground, no rules, so the rest clay covers one whole page.      */
+/* ------------------------------------------------------------------ */
+html:has([data-app-shell][data-destination='timer']) {
+  scrollbar-gutter: auto;
+}
+
+[data-app-shell][data-destination='timer'] {
+  --top: var(--canvas);
+
+  padding-right: var(--scrollbar-width, 0px);
+}
+
+[data-app-shell][data-destination='timer'] > header,
+[data-app-shell][data-destination='timer'] nav {
+  border-color: transparent;
+}
+
+[data-app-shell][data-destination='timer'] > main {
+  padding-top: 0;
+  padding-bottom: 40px;
+}
+
+[data-app-shell][data-destination='timer'] [data-ui='popover'] {
+  /* Above the clay, which would otherwise recolor it. */
+  z-index: 50;
+  color: var(--text);
+}
+
+[data-app-shell][data-destination='timer'] [data-ui='dialog'] {
+  color: var(--text);
+}
+
+/* While clay shows, everything on the stage is figure: one ink, no greys,
+   so it stays legible on either side of the level. */
+html[data-theme='dark']
+  [data-app-shell][data-destination='timer']:has(
+    [data-rest-clay][data-showing]
+  ) {
+  --text: var(--clay);
+  --action: var(--clay);
+  --action-hover: var(--clay);
+}
+
+[data-app-shell][data-destination='timer']:has([data-rest-clay][data-showing]) {
+  --muted: var(--text);
+  --subtle: var(--text);
+  --danger: var(--text);
+  --focus: var(--text);
+  --line: color-mix(in srgb, var(--text) 45%, var(--canvas));
+  /* Any stronger and hovered labels drop below 4.5:1. */
+  --raised: color-mix(in srgb, var(--text) 7%, var(--canvas));
+}
+
+@media (max-width: 600px) {
+  /* The stage has its own top line; the brand bar gives it the height. */
+  [data-app-shell][data-destination='timer'] > header {
+    height: 0;
+  }
+
+  [data-app-shell][data-destination='timer'] > header > div > :not(nav) {
+    display: none;
+  }
+
+  [data-app-shell][data-destination='timer'] > main {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(70px + env(safe-area-inset-bottom));
   }
 }

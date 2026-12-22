@@ -1,10 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -59,7 +53,7 @@ describe('WorkoutTimer', () => {
     fireEvent.click(start)
 
     expect(
-      await screen.findByRole('button', { name: 'Complete set' }),
+      await screen.findByRole('button', { name: 'Set 1 done' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull()
     // Nothing to log yet, so the clock is the only surface.
@@ -84,10 +78,10 @@ describe('WorkoutTimer', () => {
       ),
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Complete set' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Set 1 done' }))
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Set 1 complete. Rest started for 01:30.',
+        'Set 1 complete. Rest started for 1:30.',
       ),
     )
 
@@ -108,13 +102,11 @@ describe('WorkoutTimer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Finish workout review. Save session or continue workout.',
+        'Finish workout review. Save workout or keep going.',
       ),
     )
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Continue workout' }),
-    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep going' }))
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
         'Workout continued.',
@@ -122,7 +114,7 @@ describe('WorkoutTimer', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Save session' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save workout' }))
     await waitFor(() =>
       expect(
         screen.getByText('Session saved to Records.', {
@@ -144,16 +136,16 @@ describe('WorkoutTimer', () => {
     const runtime = new WorkoutRuntime(controller, { now: () => 5_000 })
 
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
-    fireEvent.click(screen.getByRole('button', { name: '+10s' }))
+    fireEvent.click(screen.getByRole('button', { name: '+10 sec' }))
 
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Rest adjusted. 01:37 remaining.',
+        'Rest adjusted. 1:37 remaining.',
       ),
     )
   })
 
-  it('announces overtime when the runtime reaches the rest target', async () => {
+  it('announces the next set when the runtime reaches the rest target', async () => {
     const controller = createController(
       transitionWorkout(activeAt(), {
         type: 'setCompleted',
@@ -183,7 +175,7 @@ describe('WorkoutTimer', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Rest target reached. Overtime started.',
+        'Rest over. Go, set 2.',
       ),
     )
   })
@@ -201,17 +193,13 @@ describe('WorkoutTimer', () => {
 
     const resume = screen.getByRole('button', { name: 'Resume workout' })
     expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Complete set' })).toBeNull()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:30',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set 1 done' })).toBeNull()
+    expect(screen.getByText('0:30 total')).toBeInTheDocument()
 
     fireEvent.click(resume)
 
     expect(
-      await screen.findByRole('button', { name: 'Complete set' }),
+      await screen.findByRole('button', { name: 'Set 1 done' }),
     ).toBeInTheDocument()
     expect(controller.dispatch).toHaveBeenCalledWith({
       type: 'workoutResumed',
@@ -226,15 +214,10 @@ describe('WorkoutTimer', () => {
 
     render(<WorkoutTimer now={() => 61_000} runtime={runtime} />)
 
-    expect(screen.getByText(/set 1/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '01:00' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Set 1' })).toBeInTheDocument()
+    expect(screen.getByText('1:00 total')).toBeInTheDocument()
     expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '01:00',
-      ),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Complete set' }),
+      screen.getByRole('button', { name: 'Set 1 done' }),
     ).toBeInTheDocument()
   })
 
@@ -250,15 +233,11 @@ describe('WorkoutTimer', () => {
     expect(
       await screen.findByRole('button', { name: 'Resume workout' }),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Complete set' })).toBeNull()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:30',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set 1 done' })).toBeNull()
+    expect(screen.getByText('0:30 total')).toBeInTheDocument()
   })
 
-  it('wires Complete set through the runtime with stable set identity', async () => {
+  it('wires the set button through the runtime with stable set identity', async () => {
     const controller = createController(activeAt())
     const runtime = new WorkoutRuntime(controller, { now: () => 11_000 })
 
@@ -271,7 +250,7 @@ describe('WorkoutTimer', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Complete set' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Set 1 done' }))
 
     await waitFor(() => {
       expect(controller.dispatch).toHaveBeenCalledWith({
@@ -281,7 +260,9 @@ describe('WorkoutTimer', () => {
         restTargetMs: 90_000,
       })
     })
-    expect(await screen.findByText(/^set 1 done$/i)).toBeInTheDocument()
+    expect(
+      await screen.findByRole('img', { name: '1 set done' }),
+    ).toBeInTheDocument()
   })
 
   it('wires secondary Finish through the supported finishing transition', async () => {
@@ -293,7 +274,7 @@ describe('WorkoutTimer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     expect(
-      await screen.findByRole('button', { name: 'Continue workout' }),
+      await screen.findByRole('button', { name: 'Keep going' }),
     ).toBeInTheDocument()
     expect(controller.dispatch).toHaveBeenCalledWith({
       type: 'finishRequested',

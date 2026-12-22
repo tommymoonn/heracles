@@ -250,7 +250,7 @@ describe('App', () => {
       />,
     )
 
-    await screen.findByRole('button', { name: 'Complete set' })
+    await screen.findByRole('button', { name: 'Set 1 done' })
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
     fireEvent.click(screen.getByLabelText('Recent'))
 
@@ -693,9 +693,7 @@ describe('App Timer and Sound Settings', () => {
     )
 
     expect(
-      within(
-        await screen.findByRole('group', { name: 'Session summary' }),
-      ).getByText('00:30'),
+      await screen.findByRole('heading', { name: '0:20' }),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.change(screen.getByLabelText('Minutes'), {
@@ -708,11 +706,9 @@ describe('App Timer and Sound Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Timer' }))
 
     expect(
-      within(
-        await screen.findByRole('group', { name: 'Session summary' }),
-      ).getByText('00:30'),
+      await screen.findByRole('heading', { name: '0:20' }),
     ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Complete next set' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Set 2 done' }))
 
     expect(dispatch).toHaveBeenCalledWith({
       type: 'setCompleted',
@@ -797,7 +793,7 @@ describe('App Confirmation and Data Settings', () => {
       />,
     )
 
-    await screen.findByRole('button', { name: 'Complete set' })
+    await screen.findByRole('button', { name: 'Set 1 done' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(
       screen.getByRole('switch', { name: 'Confirm destructive actions' }),
@@ -894,7 +890,7 @@ describe('App Confirmation and Data Settings', () => {
       />,
     )
 
-    await screen.findByRole('button', { name: 'Complete set' })
+    await screen.findByRole('button', { name: 'Set 1 done' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Export' }))
@@ -1057,7 +1053,7 @@ describe('App Confirmation and Data Settings', () => {
       />,
     )
 
-    await screen.findByRole('button', { name: 'Complete set' })
+    await screen.findByRole('button', { name: 'Set 1 done' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
 
@@ -1097,7 +1093,7 @@ describe('App Confirmation and Data Settings', () => {
       />,
     )
 
-    await screen.findByRole('button', { name: 'Complete set' })
+    await screen.findByRole('button', { name: 'Set 1 done' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect(restore).toHaveBeenCalledTimes(1))
@@ -1108,7 +1104,7 @@ describe('App Confirmation and Data Settings', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Timer' }))
     expect(
-      screen.getByRole('button', { name: 'Complete set' }),
+      screen.getByRole('button', { name: 'Set 1 done' }),
     ).toBeInTheDocument()
     expect(runtime.getState()).toBe(active)
   })
@@ -1138,7 +1134,7 @@ describe('App Confirmation and Data Settings', () => {
       />,
     )
 
-    await screen.findByRole('button', { name: 'Complete set' })
+    await screen.findByRole('button', { name: 'Set 1 done' })
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
 

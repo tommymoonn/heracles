@@ -84,7 +84,7 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
 
     const first = render(<WorkoutTimer runtime={runtime} now={() => 5_000} />)
     expect(
-      screen.getByRole('button', { name: 'Complete set' }),
+      screen.getByRole('button', { name: 'Set 1 done' }),
     ).toBeInTheDocument()
 
     first.unmount()
@@ -93,7 +93,7 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
 
     render(<WorkoutTimer runtime={runtime} now={() => 6_000} />)
     expect(
-      screen.getByRole('button', { name: 'Complete set' }),
+      screen.getByRole('button', { name: 'Set 1 done' }),
     ).toBeInTheDocument()
     expect(runtime.getState().status).toBe('active-set')
   })
@@ -105,12 +105,12 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
     })
 
     const first = render(<WorkoutTimer runtime={runtime} now={() => nowMs} />)
-    expect(screen.getByRole('heading', { name: '00:20' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '0:20' })).toBeInTheDocument()
     first.unmount()
 
     nowMs = 17_000
     render(<WorkoutTimer runtime={runtime} now={() => nowMs} />)
-    expect(screen.getByRole('heading', { name: '00:15' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '0:15' })).toBeInTheDocument()
     expect(runtime.getState().status).toBe('resting')
   })
 
@@ -141,7 +141,8 @@ describe('WorkoutRuntime presentation-independent lifecycle', () => {
     expect(alertService.stop).not.toHaveBeenCalled()
 
     render(<WorkoutTimer runtime={runtime} now={() => nowMs} />)
-    expect(screen.getByRole('heading', { name: '+00:15' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Set 2' })).toBeInTheDocument()
+    expect(screen.getByText('Go. Rest ended 0:15 ago')).toBeInTheDocument()
   })
 
   it('keeps the real repeat scheduler active when Timer presentation detaches', () => {

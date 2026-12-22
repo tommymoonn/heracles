@@ -60,16 +60,14 @@ describe('Set log sheet', () => {
     fireEvent.click(trigger)
 
     expect(screen.getByRole('heading', { name: 'Set log' })).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Complete next set' }),
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Set 2 done' })).toBeNull()
     expect(runtime.getState()).toBe(resting)
     expect(controller.dispatch).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: /^Close$/ }))
 
     expect(
-      screen.getByRole('button', { name: 'Complete next set' }),
+      screen.getByRole('button', { name: 'Set 2 done' }),
     ).toBeInTheDocument()
     expect(runtime.getState()).toBe(resting)
     expect(controller.dispatch).not.toHaveBeenCalled()

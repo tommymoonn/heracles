@@ -25,7 +25,7 @@ test('workout menu supports Escape and outside dismissal, and Discard Cancel is 
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await expect(menu).toBeFocused()
   await menu.click()
-  await page.getByText('Set in progress', { exact: true }).click()
+  await page.getByText('First set. Go.', { exact: true }).click()
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await menu.click()
   await page
@@ -46,7 +46,7 @@ test('workout menu supports Escape and outside dismissal, and Discard Cancel is 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(menu).toBeFocused()
   await expect(
-    page.getByRole('button', { name: 'Complete set', exact: true }),
+    page.getByRole('button', { name: 'Set 1 done', exact: true }),
   ).toBeEnabled()
   await menu.click()
   await page
@@ -92,7 +92,7 @@ test(
     ).toBeVisible()
     await expectNoHorizontalOverflow(page)
     await returnFromSetLog(page)
-    await expect(page.getByText('Set 2 done', { exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: '2 sets done' })).toBeVisible()
     await expectNoHorizontalOverflow(page)
   },
 )
@@ -137,7 +137,7 @@ test(
     await indicator.focus()
     await page.keyboard.press('Enter')
     await expect(
-      page.getByText('Resume when ready', { exact: true }),
+      page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
     ).toBeVisible()
   },
 )
@@ -156,7 +156,7 @@ test('Stop is truthful for repeat overtime, persists through settings sync, and 
   await expect(stop).toHaveCount(0)
   await page.clock.fastForward(2_000)
   await expect(
-    page.getByRole('heading', { name: '+00:01', exact: true }),
+    page.getByText('Go. Rest ended 0:01 ago', { exact: true }),
   ).toBeVisible()
   await expect(stop).toHaveCount(0)
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
@@ -167,11 +167,11 @@ test('Stop is truthful for repeat overtime, persists through settings sync, and 
   await page.keyboard.press('Enter')
   await expect(stop).toHaveCount(0)
   await expect(
-    page.getByRole('button', { name: 'Complete next set', exact: true }),
+    page.getByRole('button', { name: 'Set 2 done', exact: true }),
   ).toBeFocused()
   await page.clock.fastForward(7_000)
   await expect(
-    page.getByRole('heading', { name: '+00:08', exact: true }),
+    page.getByText('Go. Rest ended 0:08 ago', { exact: true }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page
@@ -238,9 +238,7 @@ test(
 
     await timer.click()
     await expect(timer).toHaveAttribute('aria-current', 'page')
-    await expect(
-      page.getByRole('button', { name: 'Complete set' }),
-    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Set 1 done' })).toBeVisible()
     await expectNoHorizontalOverflow(page)
   },
 )

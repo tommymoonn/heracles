@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -53,23 +53,20 @@ function renderState(state: WorkoutState, nowMs: number) {
 }
 
 describe('WorkoutTimer settled semantics', () => {
-  it('uses one canonical active-set context label', () => {
+  it('names the set to do, once, while a set is under way', () => {
     renderState(startedWorkout(), 5_000)
 
-    expect(screen.getByText(/^set 1$/i)).toBeInTheDocument()
-    expect(screen.getAllByText(/set 1/i)).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: '00:04' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Set 1' })).toBeInTheDocument()
+    expect(screen.getByText('0:04 total')).toBeInTheDocument()
     expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:04',
-      ),
+      screen.getByRole('img', { name: 'No sets done yet' }),
     ).toBeInTheDocument()
-    for (const name of ['Complete set', 'Pause workout', 'Finish workout']) {
+    for (const name of ['Set 1 done', 'Pause workout', 'Finish workout']) {
       expect(screen.getByRole('button', { name })).toBeEnabled()
     }
   })
 
-  it('derives paused active-set context from the previous live state', () => {
+  it('keeps the set on screen while paused during it', () => {
     const paused = transitionWorkout(startedWorkout(), {
       type: 'workoutPaused',
       atMs: 5_000,
@@ -77,17 +74,13 @@ describe('WorkoutTimer settled semantics', () => {
 
     renderState(paused, 10_000)
 
-    expect(screen.getByText(/^set 1$/i)).toBeInTheDocument()
-    expect(screen.getByText('Resume when ready')).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:04',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Set 1' })).toBeInTheDocument()
+    expect(screen.getByText('Paused')).toBeInTheDocument()
+    expect(screen.getByText('0:04 total')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Resume workout' })).toBeEnabled()
   })
 
-  it('keeps rest ownership when paused instead of advancing the set context', () => {
+  it('holds the rest that is left while paused during it', () => {
     const paused = transitionWorkout(restingWorkout(), {
       type: 'workoutPaused',
       atMs: 7_000,
@@ -95,69 +88,44 @@ describe('WorkoutTimer settled semantics', () => {
 
     renderState(paused, 12_000)
 
-    expect(screen.getByText(/^set 1 done$/i)).toBeInTheDocument()
-    expect(screen.queryByText(/set 2/i)).toBeNull()
-    expect(screen.getByText('Resume when ready')).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:30',
-      ),
-    ).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:06',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '0:25' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '1 set done' })).toBeInTheDocument()
+    expect(screen.getByText('Paused')).toBeInTheDocument()
+    expect(screen.getByText('0:06 total')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Resume workout' })).toBeEnabled()
-    expect(
-      within(screen.getByRole('region', { name: 'Workout timer' })).queryByText(
-        /rest interval/i,
-      ),
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Undo set 1' })).toBeNull()
   })
 
-  it('uses explicit Rest target copy in the live rest state', () => {
+  it('counts rest down and says which set follows', () => {
     renderState(restingWorkout(), 7_000)
 
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:30',
-      ),
-    ).toBeInTheDocument()
-    expect(screen.getAllByText(/^set 1 done$/i)).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: '00:25' })).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:06',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '0:25' })).toBeInTheDocument()
+    expect(screen.getByText('then set 2')).toBeInTheDocument()
+    expect(screen.getByText('0:06 total')).toBeInTheDocument()
     for (const name of [
-      'Complete next set',
+      'Set 2 done',
+      'Undo set 1',
       'Pause workout',
       'Finish workout',
-      '−10s',
-      '+10s',
+      '−10 sec',
+      '+10 sec',
     ]) {
       expect(screen.getByRole('button', { name })).toBeEnabled()
     }
   })
 
   it.each([
-    [0, '00:00'],
-    [999, '00:00'],
-    [59_999, '00:59'],
-    [60_000, '01:00'],
-    [3_599_999, '59:59'],
-    [3_600_000, '01:00:00'],
-    [3_661_999, '01:01:01'],
-  ])('preserves elapsed formatting at %i ms', (elapsedMs, expected) => {
+    [0, '0:00 total'],
+    [999, '0:00 total'],
+    [59_999, '0:59 total'],
+    [60_000, '1:00 total'],
+    [3_599_999, '59:59 total'],
+    [3_600_000, '1:00:00 total'],
+    [3_661_999, '1:01:01 total'],
+  ])('shows the session total at %i ms', (elapsedMs, expected) => {
     renderState(startedWorkout(), 1_000 + elapsedMs)
 
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        expected,
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText(expected)).toBeInTheDocument()
   })
 
   it.each([
@@ -190,7 +158,7 @@ describe('WorkoutTimer settled semantics', () => {
     },
   )
 
-  it('communicates overtime through the negative timer without a duplicate state heading', () => {
+  it('moves on to the next set once rest is over', () => {
     const overtime = transitionWorkout(restingWorkout(), {
       type: 'restTargetReached',
       atMs: 32_000,
@@ -198,26 +166,49 @@ describe('WorkoutTimer settled semantics', () => {
 
     renderState(overtime, 37_000)
 
-    expect(screen.getByText(/^set 1 done$/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '+00:05' })).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:30',
-      ),
-    ).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '00:36',
-      ),
-    ).toBeInTheDocument()
-    for (const name of [
-      'Complete next set',
-      'Pause workout',
-      'Finish workout',
-    ]) {
+    expect(screen.getByRole('heading', { name: 'Set 2' })).toBeInTheDocument()
+    expect(screen.getByText('Go. Rest ended 0:05 ago')).toBeInTheDocument()
+    expect(screen.getByText('0:36 total')).toBeInTheDocument()
+    for (const name of ['Set 2 done', 'Pause workout', 'Finish workout']) {
       expect(screen.getByRole('button', { name })).toBeEnabled()
     }
-    expect(screen.queryByText(/^overtime$/i)).toBeNull()
-    expect(screen.getByText('Over target')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+10 sec' })).toBeNull()
+    expect(screen.queryByText(/overtime|over target/i)).toBeNull()
+  })
+
+  it('completes the set on Space, except where Space already means something', async () => {
+    const runtime = renderState(startedWorkout(), 5_000)
+    const dispatch = vi.spyOn(runtime, 'dispatch')
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Pause workout' }), {
+      key: ' ',
+    })
+    fireEvent.keyDown(document.body, { key: ' ', repeat: true })
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(dispatch).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(document.body, { key: ' ' })
+    expect(
+      await screen.findByRole('button', { name: 'Set 2 done' }),
+    ).toBeEnabled()
+    expect(dispatch).toHaveBeenCalledOnce()
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'setCompleted' }),
+    )
+  })
+
+  it('undoes the latest set from the stage after confirmation', async () => {
+    const runtime = renderState(restingWorkout(), 7_000)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo set 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(runtime.getState().status).toBe('resting')
+    expect(screen.getByRole('button', { name: 'Undo set 1' })).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo set 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo set' }))
+    const figure = await screen.findByRole('heading', { name: 'Set 1' })
+    expect(runtime.getState().status).toBe('active-set')
+    await waitFor(() => expect(figure).toHaveFocus())
   })
 })

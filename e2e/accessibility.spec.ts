@@ -155,7 +155,9 @@ for (const theme of ['Light', 'Dark'] as const) {
     await completeSet(page, 1)
     // Keep the timer from updating the DOM while Axe inspects this state.
     await page.getByRole('button', { name: 'Pause workout' }).click()
-    await expect(page.getByText('Resume when ready')).toBeVisible()
+    await expect(
+      page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
+    ).toBeVisible()
     await audit('timer-paused-rest')
 
     await page.getByRole('button', { name: 'Records', exact: true }).click()
@@ -215,18 +217,18 @@ test('completion restores focus without stealing subsequent navigation', async (
   await expect(
     page.locator('[data-timer-stage][data-phase=finishing]'),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Save session', exact: true }).click()
+  await page.getByRole('button', { name: 'Save workout', exact: true }).click()
   const success = page.getByRole('status').filter({
-    hasText: 'Saved locally.',
+    hasText: 'Session saved to Records.',
   })
-  await expect(success).toContainText('Saved locally.')
+  await expect(success).toContainText('Session saved to Records.')
   await expect(
     page.locator('[data-timer-stage][data-phase=saved]'),
   ).toBeVisible()
   await expect(success.getByRole('button')).toHaveCount(0)
   await page.clock.fastForward(1_400)
   await expect(
-    page.getByRole('heading', { name: '00:00', exact: true }),
+    page.getByRole('heading', { name: '1:30', exact: true }),
   ).toBeFocused()
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   await page.clock.fastForward(5_000)
@@ -234,7 +236,7 @@ test('completion restores focus without stealing subsequent navigation', async (
     page.getByRole('heading', { name: 'Records', exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: '00:00', exact: true }),
+    page.getByRole('heading', { name: '1:30', exact: true }),
   ).toHaveCount(0)
   await expectNoHorizontalOverflow(page)
 })

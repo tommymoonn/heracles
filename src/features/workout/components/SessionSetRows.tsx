@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 
 import { formatDuration } from '../../../shared/lib/duration'
+import { prefersReducedMotion } from '../../../shared/lib/reducedMotion'
 import type { CurrentSessionSetLogRow } from '../model/currentSessionLog'
 
 export type SessionSetRowsProps = Readonly<{
@@ -9,14 +10,6 @@ export type SessionSetRowsProps = Readonly<{
 
 const ROW_ENTER_MS = 220
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
-
-function prefersReducedMotion() {
-  try {
-    return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  } catch {
-    return false
-  }
-}
 
 /**
  * Only a row that appears while the list is mounted animates in: it confirms

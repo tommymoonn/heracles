@@ -185,7 +185,7 @@ describe('App active-workout indicator', () => {
     })
 
     expect(
-      screen.getByRole('button', { name: 'Complete set' }),
+      screen.getByRole('button', { name: 'Set 1 done' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /return to Timer/ })).toBeNull()
     expect(resetScroll).toHaveBeenCalledWith(0, 0)

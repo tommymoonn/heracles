@@ -62,7 +62,7 @@ describe('Timer set log access', () => {
     expect(screen.queryByRole('complementary')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Open set log' })).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Complete set' }),
+      screen.getByRole('button', { name: 'Set 1 done' }),
     ).toBeInTheDocument()
   })
 

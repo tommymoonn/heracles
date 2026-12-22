@@ -1,10 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -69,20 +63,14 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Save this workout?' }),
+      await screen.findByRole('heading', { name: /Save this workout\?$/ }),
     ).toBeInTheDocument()
-    expect(screen.getByText('SESSION DURATION')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '00:20' })).toBeInTheDocument()
-    expect(screen.getByText('Completed')).toBeInTheDocument()
-    expect(
-      within(screen.getByRole('group', { name: 'Session summary' })).getByText(
-        '0',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '0:20' })).toBeInTheDocument()
+    expect(screen.getByText(/^No sets\./)).toBeInTheDocument()
     expect(screen.queryByText(/rest interval/i)).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Save session' }),
+      screen.getByRole('button', { name: 'Save workout' }),
     ).toBeInTheDocument()
     // Zero sets: there is nothing to log, so no log trigger.
     expect(screen.queryByRole('button', { name: 'Open set log' })).toBeNull()
@@ -98,15 +86,15 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Save this workout?' }),
+      await screen.findByRole('heading', { name: /Save this workout\?$/ }),
     ).toBeInTheDocument()
     expect(screen.queryByText(/rest interval/i)).toBeNull()
     expect(runtime.getState().status).toBe('finishing')
 
     nowMs = 42_000
-    fireEvent.click(screen.getByRole('button', { name: 'Continue workout' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep going' }))
 
-    expect(await screen.findByText(/set 1 done/i)).toBeInTheDocument()
+    expect(await screen.findByText('then set 2')).toBeInTheDocument()
     expect(runtime.getState().status).toBe('resting')
     expect(getRestTiming(runtime.getState(), nowMs)?.elapsedMs).toBe(30_000)
     expect(screen.queryByRole('button', { name: 'Resume workout' })).toBeNull()
@@ -121,7 +109,7 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     const reviewHeading = await screen.findByRole('heading', {
-      name: 'Save this workout?',
+      name: /Save this workout\?$/,
     })
     expect(reviewHeading).toHaveFocus()
   })
@@ -132,25 +120,25 @@ describe('WorkoutTimer finish review', () => {
       makeState: activeState,
       reviewAtMs: 21_000,
       continueAtMs: 22_000,
-      clock: /^\d{2}:\d{2}$/,
+      figure: 'Set 1',
     },
     {
       phase: 'resting',
       makeState: restingState,
       reviewAtMs: 32_000,
       continueAtMs: 42_000,
-      clock: /^\d{2}:\d{2}$/,
+      figure: /^\d:\d{2}$/,
     },
     {
       phase: 'overtime',
       makeState: overtimeState,
       reviewAtMs: 70_000,
       continueAtMs: 71_000,
-      clock: /^\+\d{2}:\d{2}$/,
+      figure: 'Set 2',
     },
   ])(
     'restores focus to the live $phase timer after Continue',
-    async ({ makeState, reviewAtMs, continueAtMs, clock }) => {
+    async ({ makeState, reviewAtMs, continueAtMs, figure }) => {
       let nowMs = reviewAtMs
       const runtime = new WorkoutRuntime(createController(makeState()), {
         now: () => nowMs,
@@ -160,14 +148,14 @@ describe('WorkoutTimer finish review', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
       const continueButton = await screen.findByRole('button', {
-        name: 'Continue workout',
+        name: 'Keep going',
       })
       continueButton.focus()
       nowMs = continueAtMs
       fireEvent.click(continueButton)
 
       await waitFor(() => {
-        expect(screen.getByRole('heading', { name: clock })).toHaveFocus()
+        expect(screen.getByRole('heading', { name: figure })).toHaveFocus()
       })
     },
   )
@@ -191,7 +179,7 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     const continueButton = await screen.findByRole('button', {
-      name: 'Continue workout',
+      name: 'Keep going',
     })
     continueButton.focus()
     fireEvent.click(continueButton)
@@ -200,7 +188,7 @@ describe('WorkoutTimer finish review', () => {
       'Unable to update workout. Try again.',
     )
     expect(
-      screen.getByRole('heading', { name: 'Save this workout?' }),
+      screen.getByRole('heading', { name: /Save this workout\?$/ }),
     ).toBeInTheDocument()
     expect(continueButton).toHaveFocus()
     expect(screen.queryByRole('heading', { name: 'Ready' })).toBeNull()
@@ -215,7 +203,7 @@ describe('WorkoutTimer finish review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     expect(
-      await screen.findByRole('button', { name: 'Continue workout' }),
+      await screen.findByRole('button', { name: 'Keep going' }),
     ).toBeEnabled()
     expect(screen.queryByText(/danger|discard/i)).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()

@@ -104,9 +104,7 @@ describe('rest alert control with the real service', () => {
     })
     expect(audio.play).toHaveBeenCalledOnce()
     await act(async () =>
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Complete next set' }),
-      ),
+      fireEvent.click(screen.getByRole('button', { name: 'Set 2 done' })),
     )
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_000)
@@ -119,7 +117,7 @@ describe('rest alert control with the real service', () => {
     expect(audio.play).toHaveBeenCalledTimes(4)
   })
 
-  it.each(['Pause workout', 'Complete next set', 'Finish workout'])(
+  it.each(['Pause workout', 'Set 2 done', 'Finish workout'])(
     '%s cancels a current repeat',
     async (name) => {
       const { runtime, audio } = setup()
@@ -130,7 +128,7 @@ describe('rest alert control with the real service', () => {
       expect(audio.stop).toHaveBeenCalled()
       expect(runtime.isRestAlertActive()).toBe(false)
       expect(screen.queryByRole('button', { name: 'Stop alert' })).toBeNull()
-      if (name !== 'Complete next set') {
+      if (name !== 'Set 2 done') {
         await act(async () => {
           await vi.advanceTimersByTimeAsync(7_000)
         })
