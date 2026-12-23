@@ -469,6 +469,12 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   }
 }
 
+/* A theme switch lands everywhere at once: no color fades while it happens.
+   Movement stays, so the pressed button still finishes its bounce. */
+html[data-theme-switching] * {
+  transition-property: opacity, scale, translate, transform !important;
+}
+
 @layer components {
   /*
    * The brand has no button shape to press, so its mark and name bounce as one

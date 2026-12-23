@@ -115,8 +115,15 @@ export class ThemePreferenceController implements ThemePreferenceControllerContr
 
   private applyCurrentTheme() {
     const theme = this.getPreference()
-    this.options.root.dataset.theme = theme
-    this.options.root.ownerDocument
+    const { root } = this.options
+    // Controls fade their colors on hover and press. Left on, they would fade
+    // between themes too, showing the old colors on the new page. Reading the
+    // layout settles the new colors before the fades come back.
+    root.dataset.themeSwitching = ''
+    root.dataset.theme = theme
+    void root.offsetWidth
+    delete root.dataset.themeSwitching
+    root.ownerDocument
       .getElementById('heracles-favicon')
       ?.setAttribute('href', `./favicon-${theme}.svg`)
   }
