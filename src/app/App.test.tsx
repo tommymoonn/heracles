@@ -421,7 +421,7 @@ describe('App', () => {
     const targetRow = rows[1]
     if (!targetRow) throw new Error('Expected target Records row to render.')
     fireEvent.click(targetRow)
-    await screen.findByText('Set chronology')
+    await screen.findByText('No sets')
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
     fireEvent.click(

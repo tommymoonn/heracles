@@ -9,7 +9,6 @@ import {
 
 test('workout loop saves exactly one completed session and clears the active workout', async ({
   page,
-  isMobile,
 }) => {
   await startWorkout(page)
   await page.clock.fastForward(5_000)
@@ -62,10 +61,8 @@ test('workout loop saves exactly one completed session and clears the active wor
     page.getByRole('heading', { name: 'Saved session', exact: true }),
   ).toBeVisible()
   const timings = page.getByRole('list', { name: 'Saved set timings' })
-  await expect(timings.getByText('01:30', { exact: true })).toHaveCount(2)
-  await expect(
-    page.getByText('Rest target', { exact: true }).filter({ visible: true }),
-  ).toHaveCount(isMobile ? 2 : 1)
+  await expect(timings.getByText('1:30', { exact: true })).toHaveCount(2)
+  await expect(timings.getByText('Rest target')).toHaveCount(2)
   await expect(page.getByText(/rest interval/i)).toHaveCount(0)
   await page
     .getByRole('button', { name: 'Back to Records', exact: true })

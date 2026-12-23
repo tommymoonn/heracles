@@ -21,7 +21,8 @@
 
 /* Large type has taller text boxes than glyphs: they would take the clicks
    meant for the controls above. */
-[data-month-name] {
+[data-month-name],
+[data-saved-figure] {
   pointer-events: none;
 }
 
@@ -148,12 +149,6 @@
   column-gap: calc(var(--tally-unit) * 48);
 }
 
-[data-saved-tally] {
-  --tally-base: 1px;
-
-  margin-top: 24px;
-}
-
 /* Calendar ----------------------------------------------------------- */
 [data-records-calendar] {
   display: grid;
@@ -210,9 +205,85 @@
   outline-offset: -2px;
 }
 
+/* Saved session ------------------------------------------------------ */
+[data-saved-session] {
+  --saved-width: min(100vw - 32px, 520px);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 44px;
+}
+
+[data-saved-figure] {
+  margin-left: -0.025em;
+  font-family: var(--font-numeral);
+  font-size: calc(var(--saved-width) * var(--figure-ratio));
+  font-weight: 900;
+  line-height: 0.8;
+  white-space: nowrap;
+}
+
+[data-figure-scale='short'] {
+  --figure-ratio: 0.555;
+}
+
+[data-figure-scale='medium'] {
+  --figure-ratio: 0.43;
+}
+
+[data-figure-scale='long'] {
+  --figure-ratio: 0.27;
+}
+
+[data-saved-line] {
+  margin-top: 26px;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+[data-saved-tally] {
+  --tally-base: 1px;
+
+  margin-top: 24px;
+}
+
+[data-saved-sets] {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-saved-sets] :is([data-set-columns], li) {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: minmax(48px, 0.6fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+[data-set-columns] {
+  padding-bottom: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-saved-sets] li {
+  min-height: 50px;
+  border-top: 1px solid var(--line);
+}
+
+[data-saved-sets] :is([data-set-columns], li) > :last-child {
+  text-align: right;
+}
+
 @media (min-width: 601px) {
   [data-calendar-day] {
     height: 64px;
+  }
+
+  [data-saved-line] {
+    font-size: 28px;
   }
 }
 
@@ -272,6 +343,19 @@
     height: auto;
     contain: size;
     grid-area: day;
+  }
+
+  [data-saved-session] {
+    --saved-width: clamp(340px, 42vw, 500px);
+
+    align-items: start;
+    column-gap: 72px;
+    grid-template-columns: var(--saved-width) minmax(0, 1fr);
+  }
+
+  [data-saved-summary] {
+    position: sticky;
+    top: 32px;
   }
 }
 

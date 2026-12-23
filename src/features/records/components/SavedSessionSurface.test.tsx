@@ -58,7 +58,7 @@ describe('SavedSessionSurface', () => {
       />,
     )
 
-    await screen.findByText('Set 1')
+    await screen.findByText('1:00')
     const heading = screen.getByRole('heading', { name: 'Saved session' })
     const header = heading.closest('header')
     expect(header).not.toBeNull()
@@ -85,19 +85,17 @@ describe('SavedSessionSurface', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Saved session' })).toHaveFocus()
-    expect(await screen.findByText('Set 1')).toBeInTheDocument()
-    expect(screen.getByText('Set 2')).toBeInTheDocument()
-    expect(screen.getByText('00:10')).toBeInTheDocument()
-    expect(screen.getAllByText('Rest target')).toHaveLength(3)
-    for (const setRow of screen.getAllByRole('listitem')) {
-      const targetLabel = within(setRow).getByText('Rest target')
-      const targetField = targetLabel.closest('div')
-      expect(targetField).not.toBeNull()
-      if (!targetField) throw new Error('Expected a Rest target field.')
-      expect(within(targetField).getByText('00:30')).toBeInTheDocument()
-    }
+    expect(await screen.findByText('1:00')).toBeInTheDocument()
+    expect(screen.getByText('2 sets')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '2 sets done' })).toBeInTheDocument()
+    expect(screen.getByText('0:20 between the two sets.')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'Set 1Completed at 0:10Rest target 0:30',
+      'Set 2Completed at 0:30Rest target 0:30',
+    ])
     expect(screen.queryByText(/rest intervals?/i)).toBeNull()
-    expect(screen.queryByText('00:20')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('spinbutton')).toBeNull()
   })
@@ -113,7 +111,7 @@ describe('SavedSessionSurface', () => {
       />,
     )
 
-    await screen.findByText('Set 1')
+    await screen.findByText('1:00')
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
 
     const dialog = screen.getByRole('dialog', {
@@ -144,7 +142,7 @@ describe('SavedSessionSurface', () => {
         sessionId="session-42"
       />,
     )
-    await screen.findByText('Set 1')
+    await screen.findByText('1:00')
     const trigger = screen.getByRole('button', { name: 'Delete session' })
     fireEvent.click(trigger)
     const confirmation = screen.getByRole('dialog', {
@@ -157,7 +155,7 @@ describe('SavedSessionSurface', () => {
       within(confirmation).getByRole('button', { name: 'Cancel' }),
     )
     expect(deleteSession).not.toHaveBeenCalled()
-    expect(screen.getByText('Set 1')).toBeInTheDocument()
+    expect(screen.getByText('1:00')).toBeInTheDocument()
     await vi.waitFor(() => expect(trigger).toHaveFocus())
   })
 
@@ -174,7 +172,7 @@ describe('SavedSessionSurface', () => {
       />,
     )
 
-    await screen.findByText('Set 1')
+    await screen.findByText('1:00')
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
     fireEvent.click(
       within(
@@ -200,7 +198,7 @@ describe('SavedSessionSurface', () => {
       />,
     )
 
-    await screen.findByText('Set 1')
+    await screen.findByText('1:00')
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
 
     expect(
@@ -227,13 +225,13 @@ describe('SavedSessionSurface', () => {
       />,
     )
 
-    await screen.findByText('Set 1')
+    await screen.findByText('1:00')
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Unable to delete this saved session. Try again.',
     )
-    expect(screen.getByText('Set 1')).toBeInTheDocument()
+    expect(screen.getByText('1:00')).toBeInTheDocument()
     expect(onDeleted).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
@@ -272,7 +270,7 @@ describe('SavedSessionSurface', () => {
       </StrictMode>,
     )
 
-    await screen.findByText('Set 1')
+    await screen.findByText('1:00')
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
     fireEvent.click(
       within(
@@ -308,7 +306,7 @@ describe('SavedSessionSurface', () => {
       </StrictMode>,
     )
 
-    await screen.findByText('Set 1')
+    await screen.findByText('1:00')
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
     fireEvent.click(
       within(
@@ -341,7 +339,7 @@ describe('SavedSessionSurface', () => {
       />,
     )
 
-    await screen.findByText('Set 1')
+    await screen.findByText('1:00')
     fireEvent.click(screen.getByRole('button', { name: 'Delete session' }))
     fireEvent.click(
       within(

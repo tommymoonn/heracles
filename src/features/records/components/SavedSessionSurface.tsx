@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { calculateActiveDurationMs } from '../../workout'
-import { formatDuration } from '../../../shared/lib/duration'
+import { formatClock } from '../../../shared/lib/duration'
 import { BlockingConfirmation, Button, LucideIcon } from '../../../shared/ui'
+import { SetTally } from '../../workout/components/SetTally'
+import { describeSetPace } from '../model/setPace'
 import type { SavedSessionDeleter, SavedSessionLoader } from '../recordsData'
+import './records.css'
 
 type LoadState =
   | Readonly<{ status: 'loading' }>
@@ -22,6 +25,11 @@ const fullDate = new Intl.DateTimeFormat(undefined, {
   hour: 'numeric',
   minute: '2-digit',
 })
+
+/** Longer figures step down in size so every one spans the same width. */
+function figureScale(figure: string) {
+  return figure.length <= 4 ? 'short' : figure.length === 5 ? 'medium' : 'long'
+}
 
 export type SavedSessionSurfaceProps = Readonly<{
   sessionId: string
@@ -88,12 +96,15 @@ export function SavedSessionSurface({
   const summary = useMemo(() => {
     if (loadState.status !== 'loaded') return null
     const { session } = loadState
+    const completedAtMs = session.session.sets.map(
+      (set) => set.activeElapsedAtCompletionMs,
+    )
     return {
-      durationMs: calculateActiveDurationMs(
-        session.session,
-        session.finishedAtMs,
+      duration: formatClock(
+        calculateActiveDurationMs(session.session, session.finishedAtMs),
       ),
-      setCount: session.session.sets.length,
+      completedAtMs,
+      pace: describeSetPace(completedAtMs),
     }
   }, [loadState])
 
@@ -127,32 +138,19 @@ export function SavedSessionSurface({
         className="min-w-0"
         data-session-id={sessionId}
       >
-        <header className="mb-[22px] min-w-0 mobile-down:mb-[13px]">
-          <div className="mb-2 flex min-w-0 items-center justify-between gap-3">
-            <Button
-              aria-label={`Back to ${returnToCalendar ? 'Calendar' : 'Records'}`}
-              className="-ml-[11px]"
-              onClick={onBack}
-              size="small"
-              variant="quiet"
-            >
-              <LucideIcon name="arrow-left" size={16} /> Back to{' '}
-              {returnToCalendar ? 'Calendar' : 'Records'}
-            </Button>
-            {loadState.status === 'loaded' ? (
-              <Button
-                disabled={deletePending}
-                onClick={requestDelete}
-                ref={deleteButtonRef}
-                size="small"
-                variant="danger"
-              >
-                Delete session
-              </Button>
-            ) : null}
-          </div>
+        <header data-records-top>
+          <Button
+            aria-label={`Back to ${returnToCalendar ? 'Calendar' : 'Records'}`}
+            className="-ml-[11px]"
+            onClick={onBack}
+            size="small"
+            variant="quiet"
+          >
+            <LucideIcon name="arrow-left" size={16} /> Back to{' '}
+            {returnToCalendar ? 'Calendar' : 'Records'}
+          </Button>
           <h1
-            className="text-page mobile-down:text-page-mobile"
+            className="sr-only"
             id="saved-session-title"
             ref={titleRef}
             tabIndex={-1}
@@ -160,22 +158,25 @@ export function SavedSessionSurface({
             Saved session
           </h1>
           {loadState.status === 'loaded' ? (
-            <p className="mt-[9px] text-[13px] leading-normal text-muted">
-              {fullDate.format(loadState.session.session.startedAtMs)}
-            </p>
+            <Button
+              disabled={deletePending}
+              onClick={requestDelete}
+              ref={deleteButtonRef}
+              size="small"
+              variant="danger"
+            >
+              Delete session
+            </Button>
           ) : null}
         </header>
         {loadState.status === 'loading' ? (
-          <p
-            className="rounded-control border border-line bg-surface px-6 py-12 text-sm text-muted"
-            role="status"
-          >
+          <p className="py-6 text-sm text-muted" role="status">
             Loading saved session.
           </p>
         ) : null}
         {loadState.status === 'error' ? (
-          <div className="rounded-control border border-line bg-surface px-6 py-12">
-            <p className="text-sm" role="alert">
+          <div className="py-6">
+            <p className="text-[15px]" role="alert">
               Unable to load this saved session.
             </p>
             <Button
@@ -190,76 +191,73 @@ export function SavedSessionSurface({
           </div>
         ) : null}
         {loadState.status === 'missing' ? (
-          <p
-            className="rounded-control border border-line bg-surface px-6 py-12"
-            role="alert"
-          >
+          <p className="py-6" role="alert">
             This saved session is no longer available.
           </p>
         ) : null}
         {loadState.status === 'loaded' && summary ? (
-          <div>
-            <dl className="flex flex-wrap gap-x-20 gap-y-4 border-t-2 border-text border-b border-line py-[22px] pb-7 mobile-down:gap-x-[34px] compact-down:gap-x-5">
-              <div className="flex flex-col">
-                <dt className="order-2 mt-[5px] text-[13px] text-muted">
-                  Workout duration
-                </dt>
-                <dd className="order-1 font-mono text-[36px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums compact-down:text-[31px]">
-                  {formatDuration(summary.durationMs)}
-                </dd>
-              </div>
-              <div className="flex flex-col">
-                <dt className="order-2 mt-[5px] text-[13px] text-muted">
-                  Completed sets
-                </dt>
-                <dd className="order-1 font-mono text-[36px] leading-[1.12] font-semibold tracking-[-0.03em] tabular-nums compact-down:text-[31px]">
-                  {summary.setCount}
-                </dd>
-              </div>
-            </dl>
-            <h2 className="mt-8 mb-3 text-section">Set chronology</h2>
-            <div className="overflow-hidden rounded-control border border-line bg-surface forced-colors:border-[CanvasText]">
-              <div
-                aria-hidden="true"
-                className="grid grid-cols-[130px_1fr_1fr] items-center gap-5 border-b border-line bg-raised px-[22px] py-[15px] text-xs font-semibold text-muted tablet-down:grid-cols-[90px_1fr_1fr] mobile-down:hidden"
+          <div data-saved-session>
+            <div data-saved-summary>
+              <p
+                data-figure-scale={figureScale(summary.duration)}
+                data-saved-figure
               >
-                <span>Set</span>
-                <span>Completed at</span>
-                <span>Rest target</span>
-              </div>
-              <ol aria-label="Saved set timings" className="m-0 list-none p-0">
-                {loadState.session.session.sets.map((set) => (
-                  <li
-                    className="grid min-h-[62px] grid-cols-[130px_1fr_1fr] items-center gap-5 border-b border-line px-[22px] py-[15px] last:border-b-0 tablet-down:grid-cols-[90px_1fr_1fr] mobile-down:grid-cols-[70px_1fr_1fr] mobile-down:gap-2 mobile-down:px-[14px] mobile-down:py-[13px] compact-down:grid-cols-[50px_1fr_1fr]"
-                    key={set.id}
-                  >
-                    <strong className="text-[13px] font-semibold">
-                      Set {set.setNumber}
-                    </strong>
-                    <div>
-                      <span className="mb-[3px] hidden text-[11px] text-muted mobile-down:block">
-                        Completed at
-                      </span>
-                      <span className="block font-mono text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
-                        {formatDuration(set.activeElapsedAtCompletionMs)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="mb-[3px] hidden text-[11px] text-muted mobile-down:block">
-                        Rest target
-                      </span>
-                      <span className="block font-mono text-[15px] font-semibold tabular-nums mobile-down:text-[13px]">
-                        {formatDuration(set.restTargetMs)}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+                <span className="sr-only">Workout duration </span>
+                {summary.duration}
+              </p>
+              <p data-saved-line>
+                {summary.completedAtMs.length === 0
+                  ? 'No sets'
+                  : `${summary.completedAtMs.length} ${summary.completedAtMs.length === 1 ? 'set' : 'sets'}`}
+              </p>
+              <p className="mt-1 text-[15px] text-muted">
+                {fullDate.format(loadState.session.session.startedAtMs)}
+              </p>
+              {summary.completedAtMs.length > 0 ? (
+                <div data-saved-tally>
+                  <SetTally completedAtMs={summary.completedAtMs} />
+                </div>
+              ) : null}
+              {summary.pace ? (
+                <p className="mt-6 max-w-[44ch] text-[15px] leading-relaxed">
+                  {summary.pace}
+                </p>
+              ) : null}
             </div>
-            <p className="mt-[19px] text-[13px] leading-relaxed text-muted">
-              Times are relative to the start of this workout. Rest targets are
-              planned durations, not measured rest.
-            </p>
+            {summary.completedAtMs.length > 0 ? (
+              <div data-saved-sets>
+                <h2 className="sr-only">Sets</h2>
+                <div aria-hidden="true" data-set-columns>
+                  <span>Set</span>
+                  <span>Completed at</span>
+                  <span>Rest target</span>
+                </div>
+                <ol aria-label="Saved set timings" className="list-none">
+                  {loadState.session.session.sets.map((set) => (
+                    <li key={set.id}>
+                      <strong className="font-semibold">
+                        <span className="sr-only">Set </span>
+                        {set.setNumber}
+                      </strong>
+                      <span>
+                        <span className="sr-only">Completed at </span>
+                        <span>
+                          {formatClock(set.activeElapsedAtCompletionMs)}
+                        </span>
+                      </span>
+                      <span>
+                        <span className="sr-only">Rest target </span>
+                        <span>{formatClock(set.restTargetMs)}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="border-t border-line pt-4 text-[13px] leading-relaxed text-muted">
+                  Times are relative to the start of this workout. Rest targets
+                  are planned durations, not measured rest.
+                </p>
+              </div>
+            ) : null}
           </div>
         ) : null}
         {deleteErrorMessage && !confirmingDelete ? (
