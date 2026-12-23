@@ -38,7 +38,7 @@ The `WorkoutState` model owns the workout lifecycle. React components must not k
 
 ## Records, settings, and local data
 
-`src/features/records/recordsData.ts` loads completed sessions, individual sessions, and deletes sessions through `WorkoutStorage`. `RecordsDestination` owns its loading state and list or calendar selection. `CalendarHeatmapSurface` owns the selected and focused dates.
+`src/features/records/recordsData.ts` loads completed sessions, individual sessions, and deletes sessions through `WorkoutStorage`. `RecordsDestination` owns its loading state and list or calendar selection. `App` keeps the last read in a `RecordsCache`, so Records and saved sessions draw on their first frame; they still read storage on every visit, and that result wins. Anything that changes stored sessions must update the cache too. `CalendarHeatmapSurface` owns the selected and focused dates.
 
 `ThemePreferenceController` applies the selected theme and coordinates preference updates. `SettingsStorage` persists preferences in browser local storage. Settings components own temporary field drafts and submit changes through the controller.
 

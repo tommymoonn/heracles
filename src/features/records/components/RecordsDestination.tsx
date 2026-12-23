@@ -41,6 +41,8 @@ const groupMonth = new Intl.DateTimeFormat(undefined, {
 
 export type RecordsDestinationProps = Readonly<{
   loadSessions: RecordsSessionLoader
+  /** Shown at once while the sessions are read again. */
+  cachedSessions?: Awaited<ReturnType<RecordsSessionLoader>> | null
   /** Changes whenever stored sessions changed elsewhere; reloads the list. */
   revision?: number
   onOpenSession: (sessionId: string, context: RecordsOpenSessionContext) => void
@@ -54,6 +56,7 @@ export type RecordsDestinationProps = Readonly<{
 
 export function RecordsDestination({
   loadSessions,
+  cachedSessions = null,
   revision = 0,
   onOpenSession,
   onStartWorkout,
@@ -67,7 +70,11 @@ export function RecordsDestination({
     initialRepresentation,
   )
   const [loadAttempt, setLoadAttempt] = useState(0)
-  const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' })
+  const [loadState, setLoadState] = useState<LoadState>(() =>
+    cachedSessions
+      ? { status: 'loaded', sessions: cachedSessions }
+      : { status: 'loading' },
+  )
   const titleRef = useRef<HTMLHeadingElement>(null)
   const rowRefs = useRef(new Map<string, HTMLButtonElement>())
   const focusRestoredRef = useRef(false)
@@ -108,14 +115,19 @@ export function RecordsDestination({
   useEffect(() => {
     if (
       restoreFocusSessionId === undefined ||
-      focusRestoredRef.current ||
       representation !== 'list' ||
       loadState.status !== 'loaded'
     )
       return
-    ;(rowRefs.current.get(restoreFocusSessionId) ?? titleRef.current)?.focus()
-    focusRestoredRef.current = true
-  }, [loadState.status, representation, restoreFocusSessionId])
+    const row = rowRefs.current.get(restoreFocusSessionId)
+    if (!focusRestoredRef.current) {
+      ;(row ?? titleRef.current)?.focus()
+      focusRestoredRef.current = true
+    } else if (!row && document.activeElement === document.body) {
+      // The session was gone from storage, and its row took the focus along.
+      titleRef.current?.focus()
+    }
+  }, [loadState, representation, restoreFocusSessionId])
 
   const retry = () => {
     setLoadState({ status: 'loading' })
@@ -138,7 +150,7 @@ export function RecordsDestination({
       </header>
       <section aria-label="Records content" className="min-w-0">
         {loadState.status === 'loading' ? (
-          <div role="status">
+          <div data-loading role="status">
             {/* Same geometry as the loaded list so nothing moves when the
                 sessions arrive. */}
             <p className="sr-only">Loading local records…</p>

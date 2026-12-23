@@ -10,6 +10,8 @@ import {
 import { WorkoutRuntime } from '../features/workout/runtime/workoutRuntime'
 import { AppRouter as App } from './router'
 
+/** Records keeps its list current for as long as the app is open. */
+const RECORDS_LISTENERS = 1
 const STARTED_AT_MS = new Date('2026-09-08T03:00:00Z').getTime()
 
 function startedWorkout() {
@@ -124,7 +126,7 @@ describe('App active-workout indicator', () => {
     expect(runtime.getState()).toBe(initialState)
     expect(controllerDispatch).not.toHaveBeenCalled()
     expect(runtimeFactory).toHaveBeenCalledTimes(1)
-    expect(activeListeners.size).toBe(1)
+    expect(activeListeners.size).toBe(1 + RECORDS_LISTENERS)
   })
 
   it('freezes paused duration and resumes without counting the pause', async () => {
@@ -174,7 +176,7 @@ describe('App active-workout indicator', () => {
   it('returns to Timer and releases the indicator subscription and tick', async () => {
     vi.setSystemTime(STARTED_AT_MS + 12_000)
     const { activeListeners, runtimeFactory, unmount } = await renderApp()
-    expect(activeListeners.size).toBe(1)
+    expect(activeListeners.size).toBe(1 + RECORDS_LISTENERS)
     expect(vi.getTimerCount()).toBe(1)
     const resetScroll = vi
       .spyOn(window, 'scrollTo')
@@ -190,7 +192,7 @@ describe('App active-workout indicator', () => {
     expect(screen.queryByRole('button', { name: /return to Timer/ })).toBeNull()
     expect(resetScroll).toHaveBeenCalledWith(0, 0)
     // Timer observers coexist with the shell status observer.
-    expect(activeListeners.size).toBe(3)
+    expect(activeListeners.size).toBe(3 + RECORDS_LISTENERS)
     expect(vi.getTimerCount()).toBe(2)
 
     await advanceTime(3_000)
@@ -198,7 +200,7 @@ describe('App active-workout indicator', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Records' }))
     })
     expect(indicator()).toHaveTextContent('Active 0:15')
-    expect(activeListeners.size).toBe(1)
+    expect(activeListeners.size).toBe(1 + RECORDS_LISTENERS)
     expect(vi.getTimerCount()).toBe(1)
     expect(runtimeFactory).toHaveBeenCalledTimes(1)
 

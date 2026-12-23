@@ -6,6 +6,18 @@
  * beside them, in the same column in both views, so switching between Recent
  * and Calendar leaves it where it is.
  */
+/* Reading sessions takes a frame or two. Showing a placeholder that briefly
+   would only blink, so it waits until the read is actually slow. */
+[data-loading] {
+  animation: loading-appear 1ms 200ms both;
+}
+
+@keyframes loading-appear {
+  from {
+    opacity: 0;
+  }
+}
+
 [data-records] {
   --month-size: min(20vw, 120px);
 }

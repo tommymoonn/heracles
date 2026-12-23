@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 
 import {
@@ -26,6 +26,7 @@ import {
   type SavedSessionDeleter,
   type SavedSessionLoader,
 } from '../features/records/recordsData'
+import { RecordsCache } from '../features/records/recordsCache'
 import { Button } from '../shared/ui'
 import {
   WorkoutTimer,
@@ -275,6 +276,10 @@ export function App({
   // the stored sessions changed.
   const [recordsRevision, setRecordsRevision] = useState(0)
   const navigationStatus = useWorkoutNavigationStatus(runtime, now, true)
+  const recordsCache = useMemo(
+    () => new RecordsCache(recordsLoader),
+    [recordsLoader],
+  )
 
   useEffect(() => {
     themeController.applyInitialTheme()
@@ -366,6 +371,17 @@ export function App({
     workoutPreferences.restSoundEnabled,
   ])
 
+  // Read the sessions before Records is opened, and keep them current.
+  useEffect(() => {
+    if (!runtime) return undefined
+    void recordsCache.load().catch(() => {
+      // Records reads them itself and reports a failure there.
+    })
+    return runtime.subscribe((state) => {
+      if (state.status === 'completed') recordsCache.add(state)
+    })
+  }, [recordsCache, runtime])
+
   const changeRestTarget = useCallback(
     (defaultRestDurationMs: number) => {
       const next = { ...workoutPreferences, defaultRestDurationMs }
@@ -394,13 +410,20 @@ export function App({
 
   const coordinatedImportBackup = useCallback(async () => {
     const result = await runDataMutation(importBackup)
-    if (result !== null) setRecordsRevision((revision) => revision + 1)
+    if (result !== null) {
+      setRecordsRevision((revision) => revision + 1)
+      // Records is not mounted when Settings was opened from Timer.
+      void recordsCache.load().catch(() => {})
+    }
     return result
-  }, [importBackup, runDataMutation])
+  }, [importBackup, recordsCache, runDataMutation])
   const coordinatedSavedSessionDeleter = useCallback(
     (sessionId: string) =>
-      runDataMutation(() => savedSessionDeleter(sessionId)),
-    [runDataMutation, savedSessionDeleter],
+      runDataMutation(async () => {
+        await savedSessionDeleter(sessionId)
+        recordsCache.remove(sessionId)
+      }),
+    [recordsCache, runDataMutation, savedSessionDeleter],
   )
 
   const beginRestoreMutation = useCallback(async () => {
@@ -509,6 +532,8 @@ export function App({
           savedSessionDeleteConfirmationRequired ?? confirmationRequired
         }
         deleteSession={coordinatedSavedSessionDeleter}
+        cachedSession={recordsCache.find(savedSession.sessionId) ?? null}
+        key={savedSession.sessionId}
         loadSession={savedSessionLoader}
         onDeleted={() =>
           returnToRecords(savedSession.recordsOrigin, savedSession.sessionId)
@@ -538,7 +563,8 @@ export function App({
               restoreFocusSessionId: recordsReturnContext.restoreFocusSessionId,
             }
           : {})}
-        loadSessions={recordsLoader}
+        cachedSessions={recordsCache.peek()}
+        loadSessions={recordsCache.load}
         revision={recordsRevision}
         onStartWorkout={() => navigate('/timer')}
         onOpenSession={(sessionId, recordsOrigin) =>

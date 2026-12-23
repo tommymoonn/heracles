@@ -34,6 +34,8 @@ function figureScale(figure: string) {
 export type SavedSessionSurfaceProps = Readonly<{
   sessionId: string
   loadSession: SavedSessionLoader
+  /** Shown at once while the session is read again. */
+  cachedSession?: Awaited<ReturnType<SavedSessionLoader>>
   deleteSession: SavedSessionDeleter
   onBack: () => void
   onDeleted: () => void
@@ -44,13 +46,18 @@ export type SavedSessionSurfaceProps = Readonly<{
 export function SavedSessionSurface({
   sessionId,
   loadSession,
+  cachedSession = null,
   deleteSession,
   onBack,
   onDeleted,
   deleteConfirmationRequired = true,
   returnToCalendar = false,
 }: SavedSessionSurfaceProps) {
-  const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' })
+  const [loadState, setLoadState] = useState<LoadState>(() =>
+    cachedSession
+      ? { status: 'loaded', session: cachedSession }
+      : { status: 'loading' },
+  )
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deletePending, setDeletePending] = useState(false)
@@ -170,7 +177,7 @@ export function SavedSessionSurface({
           ) : null}
         </header>
         {loadState.status === 'loading' ? (
-          <p className="py-6 text-sm text-muted" role="status">
+          <p className="py-6 text-sm text-muted" data-loading role="status">
             Loading saved session.
           </p>
         ) : null}

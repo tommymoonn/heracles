@@ -256,7 +256,8 @@ describe('App', () => {
 
     expect(await screen.findByText('No sessions yet.')).toBeInTheDocument()
     expect(screen.queryByText('active-session')).toBeNull()
-    expect(recordsLoader).toHaveBeenCalledTimes(1)
+    // Once ahead of time, once on opening Records.
+    expect(recordsLoader).toHaveBeenCalledTimes(2)
     expect(dispose).not.toHaveBeenCalled()
   })
 
@@ -367,10 +368,8 @@ describe('App', () => {
 
   it('falls back to the Records heading when the originating session is missing on return', async () => {
     const runtime = runtimeWithState()
-    const recordsLoader = vi
-      .fn()
-      .mockResolvedValueOnce([completedSession('removed-session')])
-      .mockResolvedValueOnce([])
+    let stored = [completedSession('removed-session')]
+    const recordsLoader = vi.fn(async () => stored)
 
     render(
       <App
@@ -386,12 +385,36 @@ describe('App', () => {
 
     expect(screen.getByRole('heading', { name: 'Saved session' })).toHaveFocus()
 
+    stored = []
     fireEvent.click(screen.getByRole('button', { name: 'Back to Records' }))
     await screen.findByText('No sessions yet.')
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Records' })).toHaveFocus(),
     )
-    expect(recordsLoader).toHaveBeenCalledTimes(2)
+    expect(recordsLoader).toHaveBeenCalledTimes(3)
+  })
+
+  it('shows known sessions at once, before storage answers again', async () => {
+    const recordsLoader = vi
+      .fn()
+      .mockResolvedValueOnce([completedSession('known')])
+      .mockReturnValue(new Promise(() => undefined))
+
+    render(
+      <App
+        recordsLoader={recordsLoader}
+        runtimeFactory={async () => runtimeWithState()}
+        savedSessionLoader={() => new Promise(() => undefined)}
+      />,
+    )
+
+    await screen.findByRole('button', { name: 'Start workout' })
+    fireEvent.click(screen.getByRole('button', { name: 'Records' }))
+    fireEvent.click(screen.getByRole('button', { name: /workout/ }))
+    expect(screen.getByText('No sets')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Records' }))
+    expect(screen.getByRole('button', { name: /workout/ })).toHaveFocus()
   })
 
   it('deletes the targeted saved session and returns to refreshed Records without removing another session', async () => {
