@@ -438,6 +438,16 @@ export function transitionWorkout(
       )
 
     case 'finishRequested':
+      // From a pause, the workout picks up where it stopped and ends there:
+      // the paused time does not count, and keeping going resumes it.
+      if (state.status === 'paused') {
+        const resumed = transitionWorkout(state, {
+          type: 'workoutResumed',
+          atMs: event.atMs,
+        })
+        return resumed === state ? state : transitionWorkout(resumed, event)
+      }
+
       if (
         !isLiveWorkoutState(state) ||
         !isTimestamp(event.atMs) ||

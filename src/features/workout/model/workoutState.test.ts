@@ -7,6 +7,7 @@ import {
   type WorkoutEvent,
   type WorkoutState,
 } from './workoutState'
+import { calculateActiveDurationMs } from './workoutTiming'
 
 const STARTED_AT_MS = 1_000
 const VALID_EVENT_AT_MS = 20_000
@@ -125,7 +126,12 @@ describe('workout state transitions', () => {
           type: 'workoutPaused',
           atMs: 5_000,
         }),
-        ['setCompletionUndone', 'workoutResumed', 'workoutDiscarded'],
+        [
+          'setCompletionUndone',
+          'workoutResumed',
+          'finishRequested',
+          'workoutDiscarded',
+        ],
       ],
       [
         'finishing',
@@ -311,7 +317,7 @@ describe('workout state transitions', () => {
     },
   )
 
-  it('does not allow set completion, finish, or another pause while paused', () => {
+  it('does not allow set completion or another pause while paused', () => {
     const paused = transitionWorkout(restingWorkout(), {
       type: 'workoutPaused',
       atMs: 5_000,
@@ -322,10 +328,6 @@ describe('workout state transitions', () => {
       setId: 'set-fixture',
       atMs: VALID_EVENT_AT_MS,
       restTargetMs: REST_TARGET_MS,
-    })
-    expectIgnored(paused, {
-      type: 'finishRequested',
-      atMs: VALID_EVENT_AT_MS,
     })
     expectIgnored(paused, {
       type: 'workoutPaused',
@@ -479,6 +481,34 @@ describe('workout state transitions', () => {
     ] satisfies WorkoutEvent[]) {
       expectIgnored(completed, event)
     }
+  })
+
+  it('finishes a paused workout without counting the pause', () => {
+    const paused = transitionWorkout(restingWorkout(), {
+      type: 'workoutPaused',
+      atMs: 5_000,
+    })
+    const finishing = transitionWorkout(paused, {
+      type: 'finishRequested',
+      atMs: 65_000,
+    })
+    const direct = transitionWorkout(restingWorkout(), {
+      type: 'finishRequested',
+      atMs: 5_000,
+    })
+    if (finishing.status !== 'finishing' || direct.status !== 'finishing') {
+      throw new Error('Expected finishing workouts')
+    }
+
+    expect(
+      calculateActiveDurationMs(finishing.session, finishing.finishedAtMs),
+    ).toBe(calculateActiveDurationMs(direct.session, direct.finishedAtMs))
+    expect(
+      transitionWorkout(finishing, { type: 'finishCancelled', atMs: 66_000 })
+        .status,
+    ).toBe('resting')
+    // A finish from before the pause is not one.
+    expectIgnored(paused, { type: 'finishRequested', atMs: 4_999 })
   })
 
   it('preserves stable session identity across suspension, finish continuation, and save', () => {
