@@ -78,6 +78,8 @@ Records shares the Timer's language and also supersedes V10. Recent, Calendar, a
 - **Calendar:** a day's tint is its workout time and its strokes are its sessions, up to four.
 - **Saved session:** `describeSetPace` puts the tally's spacing into words. It measures from one set's completion to the next, not rest alone.
 
+Pages change instantly, without fades. The one exception is a session's marks, which travel between its row and its page (`moveSessionMarks.ts`, a view transition). Keyboard navigation and reduced motion skip it. Going back also restores the exact scroll position.
+
 Settings follows the same layout: `settings.css` puts the default rest target first, as the large figure, and lists everything else beside or below it. The figure is two number inputs, so it is edited in place. The line above the figure on both pages is `data-page-top` in `app.css`.
 
 The month name and the duration ignore pointer events. Their text boxes are taller than their glyphs and would cover the controls above.

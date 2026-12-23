@@ -32,6 +32,7 @@ export const SessionSummaryRow = forwardRef<
   return (
     <button
       aria-label={`${day}, ${time}, ${result} workout`}
+      data-session-id={row.id}
       data-session-row
       onClick={() => onOpen(row.id)}
       ref={ref}

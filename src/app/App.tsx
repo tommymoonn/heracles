@@ -1,5 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useMatch, useNavigate } from 'react-router-dom'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  useLocation,
+  useMatch,
+  useNavigate,
+  type NavigateOptions,
+} from 'react-router-dom'
 
 import {
   RecordsDestination,
@@ -26,6 +38,7 @@ import {
   type SavedSessionDeleter,
   type SavedSessionLoader,
 } from '../features/records/recordsData'
+import { moveSessionMarks } from '../features/records/moveSessionMarks'
 import { RecordsCache } from '../features/records/recordsCache'
 import { Button } from '../shared/ui'
 import {
@@ -241,6 +254,20 @@ export function App({
   )
   const navigate = useNavigate()
   const location = useLocation()
+  // Resolves once the next page is on screen, its focus and scroll included.
+  const pageCommittedRef = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    pageCommittedRef.current?.()
+    pageCommittedRef.current = null
+  }, [location.key])
+  const navigateRecords = (options: NavigateOptions) =>
+    new Promise<void>((resolve) => {
+      pageCommittedRef.current?.()
+      pageCommittedRef.current = resolve
+      navigate('/records', options)
+    })
+  // Where the list was when a session was opened from it.
+  const recordsScrollRef = useRef<number | null>(null)
   const settingsRoute = useMatch('/settings')
   const settingsOpen = settingsRoute !== null
   const settingsNavigation = getSettingsNavigationState(location.state)
@@ -475,6 +502,8 @@ export function App({
     }
 
     if (savedSession) {
+      // The tab leads to the top of Records, not back to a place in it.
+      recordsScrollRef.current = null
       const returnState: RecordsReturnNavigationState = {
         kind: 'records-return',
         recordsReturnContext: recordsReturnDestination(
@@ -521,7 +550,7 @@ export function App({
       kind: 'records-return',
       recordsReturnContext: recordsReturnDestination(recordsOrigin, sessionId),
     }
-    navigate('/records', { replace: true, state: returnState })
+    return navigateRecords({ replace: true, state: returnState })
   }
 
   let destinationContent
@@ -536,10 +565,15 @@ export function App({
         key={savedSession.sessionId}
         loadSession={savedSessionLoader}
         onDeleted={() =>
-          returnToRecords(savedSession.recordsOrigin, savedSession.sessionId)
+          void returnToRecords(
+            savedSession.recordsOrigin,
+            savedSession.sessionId,
+          )
         }
         onBack={() =>
-          returnToRecords(savedSession.recordsOrigin, savedSession.sessionId)
+          moveSessionMarks(savedSession.sessionId, () =>
+            returnToRecords(savedSession.recordsOrigin, savedSession.sessionId),
+          )
         }
         sessionId={savedSession.sessionId}
         returnToCalendar={
@@ -561,21 +595,25 @@ export function App({
                   }
                 : {}),
               restoreFocusSessionId: recordsReturnContext.restoreFocusSessionId,
+              restoreScrollRef: recordsScrollRef,
             }
           : {})}
         cachedSessions={recordsCache.peek()}
         loadSessions={recordsCache.load}
         revision={recordsRevision}
         onStartWorkout={() => navigate('/timer')}
-        onOpenSession={(sessionId, recordsOrigin) =>
-          navigate('/records', {
-            state: {
-              kind: 'saved-session',
-              sessionId,
-              recordsOrigin,
-            } satisfies SavedSessionNavigationState,
-          })
-        }
+        onOpenSession={(sessionId, recordsOrigin) => {
+          recordsScrollRef.current = window.scrollY
+          moveSessionMarks(sessionId, () =>
+            navigateRecords({
+              state: {
+                kind: 'saved-session',
+                sessionId,
+                recordsOrigin,
+              } satisfies SavedSessionNavigationState,
+            }),
+          )
+        }}
       />
     )
   } else if (runtime) {
@@ -583,7 +621,8 @@ export function App({
       <WorkoutTimer
         lowRiskConfirmationRequired={confirmationRequired}
         onRestTargetChange={changeRestTarget}
-        onOpenSavedSession={(sessionId) =>
+        onOpenSavedSession={(sessionId) => {
+          recordsScrollRef.current = null
           navigate('/records', {
             state: {
               kind: 'saved-session',
@@ -591,7 +630,7 @@ export function App({
               recordsOrigin: { representation: 'list' },
             } satisfies SavedSessionNavigationState,
           })
-        }
+        }}
         now={now}
         runtime={runtime}
         {...(createId ? { createId } : {})}

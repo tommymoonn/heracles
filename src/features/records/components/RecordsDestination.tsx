@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 
 import { Button, LucideIcon, SegmentedControl } from '../../../shared/ui'
 import type { RecordsSessionLoader } from '../recordsData'
@@ -49,6 +56,8 @@ export type RecordsDestinationProps = Readonly<{
   onStartWorkout?: () => void
   formatDateTime?: (timestamp: number) => string
   restoreFocusSessionId?: string
+  /** Scroll position to return to, taken once. */
+  restoreScrollRef?: RefObject<number | null>
   initialRepresentation?: RecordsRepresentation
   initialCalendarDateKey?: string
   calendarReferenceTimestampMs?: number
@@ -62,6 +71,7 @@ export function RecordsDestination({
   onStartWorkout,
   formatDateTime = (timestamp) => rowDate.format(timestamp),
   restoreFocusSessionId,
+  restoreScrollRef,
   initialRepresentation = 'list',
   initialCalendarDateKey,
   calendarReferenceTimestampMs = defaultCalendarReferenceTimestampMs,
@@ -112,7 +122,8 @@ export function RecordsDestination({
     return [...grouped.entries()]
   }, [rows])
 
-  useEffect(() => {
+  // Before the page is painted, so it never shows from the wrong place.
+  useLayoutEffect(() => {
     if (
       restoreFocusSessionId === undefined ||
       representation !== 'list' ||
@@ -128,6 +139,15 @@ export function RecordsDestination({
       titleRef.current?.focus()
     }
   }, [loadState, representation, restoreFocusSessionId])
+
+  // After the focus above, or the calendar's, has scrolled to its row.
+  useLayoutEffect(() => {
+    if (loadState.status !== 'loaded' || !restoreScrollRef) return
+    const scrollY = restoreScrollRef.current
+    if (scrollY === null) return
+    restoreScrollRef.current = null
+    window.scrollTo(0, scrollY)
+  }, [loadState.status, restoreScrollRef])
 
   const retry = () => {
     setLoadState({ status: 'loading' })

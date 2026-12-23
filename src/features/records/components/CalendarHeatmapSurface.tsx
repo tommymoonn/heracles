@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -183,7 +182,7 @@ export function CalendarHeatmapSurface({
   const selectedDay = dayByKey.get(selectedDateKey)
   const selectedRows = buildRecordsListItems(selectedDay?.sessions ?? [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focusRestoredRef.current || restoreFocusSessionId === undefined) return
     const row = selectedRowRefs.current.get(restoreFocusSessionId)
     if (!row) return

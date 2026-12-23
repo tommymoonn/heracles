@@ -67,9 +67,13 @@ export function SavedSessionSurface({
   const restoreDeleteFocusRef = useRef(false)
   const mountedRef = useRef(true)
 
+  useLayoutEffect(() => {
+    titleRef.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [])
+
   useEffect(() => {
     mountedRef.current = true
-    titleRef.current?.focus()
     return () => {
       mountedRef.current = false
     }

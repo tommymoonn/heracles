@@ -6,6 +6,30 @@
  * beside them, in the same column in both views, so switching between Recent
  * and Calendar leaves it where it is.
  */
+/*
+ * Opening a session and going back: its marks travel between the row and the
+ * page, see moveSessionMarks.ts. Everything else changes at once, so there is
+ * never a moment with two pages on top of each other.
+ */
+::view-transition {
+  /* The next tap goes to the page, not to the picture of it. */
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-drawer);
+}
+
+::view-transition-old(*) {
+  display: none;
+}
+
+::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /* Reading sessions takes a frame or two. Showing a placeholder that briefly
    would only blink, so it waits until the read is actually slow. */
 [data-loading] {
