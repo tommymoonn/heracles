@@ -67,6 +67,10 @@ The clay depends on exact colors: it swaps ground and figure only while these ho
 
 Under the clay, draw only with the ground and figure colors. Anything with colors of its own, such as an image, comes out wrong.
 
+Saving turns the whole page to clay (`fired` on `RestClay`) and `SaveSuccess` cuts the workout's marks into it. The screen stays until the user leaves it; unmounting the Timer acknowledges the save, so coming back shows the start.
+
+Anything that recolors the page, a theme or the clay, goes through `recolorAtOnce`, or controls fade through the old colors.
+
 Anything that opens over the stage must sit above the clay and restate the palette, as dialogs and menus do.
 
 ## Records and Settings views
@@ -109,7 +113,7 @@ The Preview dock, Preview dialog and selector, fixture records, fixed timestamps
 | `overtime`                     | `WorkoutTimer`                               | `WorkoutState.status === 'resting-overtime'`                                                                        |
 | `paused-active`, `paused-rest` | `WorkoutTimer`                               | `WorkoutState.status === 'paused'`, with the previous live state determining the paused context                     |
 | `finish`                       | `FinishReview` within `WorkoutTimer`         | `WorkoutState.status === 'finishing'`                                                                               |
-| `saved`                        | `SaveSuccess` within `WorkoutTimer`          | The transient `completed` state after the session has been saved                                                    |
+| `saved`                        | `SaveSuccess` within `WorkoutTimer`          | The `completed` state, until the user starts a new workout or leaves                                                |
 | `recent`                       | `RecordsDestination` and `SessionSummaryRow` | Sessions returned by the real records loader                                                                        |
 | `calendar`                     | `CalendarHeatmapSurface`                     | Real completed sessions and component-owned date selection                                                          |
 | `detail`                       | `SavedSessionSurface`                        | The selected session loaded by `loadSavedRecordsSession`                                                            |

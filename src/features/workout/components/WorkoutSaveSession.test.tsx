@@ -78,13 +78,14 @@ describe('WorkoutTimer save session', () => {
     fireEvent.click(save)
 
     const successHeading = await screen.findByRole('heading', {
-      name: 'Saved to Records',
+      name: 'Workout saved',
     })
+    expect(screen.getByText('0:04, saved to Records')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(
       'Session saved to Records.',
     )
-    expect(successHeading).not.toHaveFocus()
-    expect(successHeading).not.toHaveAttribute('tabindex')
+    // The Save button is gone; the outcome takes its focus.
+    expect(successHeading).toHaveFocus()
     expect(controller.dispatch).toHaveBeenCalledWith({ type: 'sessionSaved' })
     const completed = runtime.getState()
     expect(completed.status).toBe('completed')
@@ -111,7 +112,7 @@ describe('WorkoutTimer save session', () => {
     )
 
     expect(
-      screen.getByRole('heading', { name: 'Saved to Records' }),
+      screen.getByRole('heading', { name: '1 set done' }),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open set log' }))
     const mobileLog = screen.getByRole('dialog', { name: 'Set log' })
@@ -136,7 +137,7 @@ describe('WorkoutTimer save session', () => {
     render(<WorkoutTimer now={() => 32_000} runtime={runtime} />)
     fireEvent.click(screen.getByRole('button', { name: 'Save workout' }))
 
-    await screen.findByRole('heading', { name: 'Saved to Records' })
+    await screen.findByRole('heading', { name: '1 set done' })
     const completed = runtime.getState()
     expect(completed.status).toBe('completed')
     if (completed.status !== 'completed') {
@@ -171,9 +172,7 @@ describe('WorkoutTimer save session', () => {
     expect(
       screen.getByRole('heading', { name: /Save this workout\?$/ }),
     ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('heading', { name: 'Saved to Records' }),
-    ).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Workout saved' })).toBeNull()
     expect(runtime.getState().status).toBe('finishing')
     expect(save).toHaveFocus()
   })
@@ -205,61 +204,69 @@ describe('WorkoutTimer save session', () => {
     expect(
       dispatch.mock.calls.filter(([event]) => event.type === 'sessionSaved'),
     ).toHaveLength(1)
-    expect(
-      screen.queryByRole('heading', { name: 'Saved to Records' }),
-    ).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Workout saved' })).toBeNull()
 
     pendingSave.resolve(state)
     expect(
-      await screen.findByRole('heading', { name: 'Saved to Records' }),
+      await screen.findByRole('heading', { name: 'Workout saved' }),
     ).toBeInTheDocument()
   })
 
-  it('shows success briefly and then returns the Timer model to idle', async () => {
+  it('stays on the saved screen until a new workout is asked for', async () => {
     vi.useFakeTimers()
     const controller = createController(finishingState())
     const runtime = new WorkoutRuntime(controller)
 
     render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
     fireEvent.click(screen.getByRole('button', { name: 'Save workout' }))
-
     await act(async () => {
-      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(60_000)
     })
     expect(
-      screen.getByRole('heading', { name: 'Saved to Records' }),
+      screen.getByRole('heading', { name: 'Workout saved' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Session saved to Records.',
-    )
     expect(runtime.getState().status).toBe('completed')
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2_000)
+      fireEvent.click(screen.getByRole('button', { name: 'New workout' }))
+      await vi.advanceTimersByTimeAsync(0)
     })
-
     expect(runtime.getState().status).toBe('idle')
     expect(
       screen.getByRole('button', { name: 'Start workout' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '1:30' })).toHaveFocus()
-    expect(controller.dispatch).toHaveBeenCalledWith({
-      type: 'completionAcknowledged',
-    })
-    expect(
-      controller.dispatch.mock.calls.filter(
-        ([event]) => event.type === 'completionAcknowledged',
-      ),
-    ).toHaveLength(1)
+  })
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2_000)
+  it('is ready for the next workout after leaving the saved screen', async () => {
+    const controller = createController(finishingState())
+    const runtime = new WorkoutRuntime(controller)
+
+    const { unmount } = render(
+      <WorkoutTimer now={() => 5_000} runtime={runtime} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save workout' }))
+    await screen.findByRole('heading', { name: 'Workout saved' })
+    unmount()
+
+    await vi.waitFor(() => expect(runtime.getState().status).toBe('idle'))
+  })
+
+  it('names the save only when it takes a while', async () => {
+    vi.useFakeTimers()
+    const pendingSave = deferred<WorkoutState>()
+    const state = finishingState()
+    const runtime = new WorkoutRuntime({
+      getState: () => state,
+      dispatch: vi.fn(() => pendingSave.promise),
+      dispose: vi.fn(async () => undefined),
     })
-    expect(runtime.getState().status).toBe('idle')
-    expect(
-      controller.dispatch.mock.calls.filter(
-        ([event]) => event.type === 'completionAcknowledged',
-      ),
-    ).toHaveLength(1)
+
+    render(<WorkoutTimer now={() => 5_000} runtime={runtime} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save workout' }))
+    act(() => vi.advanceTimersByTime(200))
+    expect(screen.queryByRole('button', { name: 'Saving…' })).toBeNull()
+    act(() => vi.advanceTimersByTime(200))
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
   })
 })

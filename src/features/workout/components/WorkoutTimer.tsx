@@ -27,7 +27,7 @@ import { DiscardWorkoutConfirmation } from './DiscardWorkoutConfirmation'
 import { FinishReview } from './FinishReview'
 import { MobileSetLog } from './MobileSetLog'
 import { WorkoutActionsMenu } from './WorkoutActionsMenu'
-import { SaveSuccess } from './SaveSuccess'
+import { SaveSuccess, type SavedFrom } from './SaveSuccess'
 import { RestClay } from './RestClay'
 import { TimerStage } from './TimerStage'
 
@@ -36,7 +36,8 @@ const DISPLAY_TICK_MS = 1_000
 const REST_ADJUSTMENT_MS = 10_000
 /** Buttons stop here; Settings still accepts any length. */
 const MIN_REST_TARGET_MS = 10_000
-const SAVE_SUCCESS_DURATION_MS = 1_400
+/** Saving is nearly always instant; naming it then would only flash. */
+const SAVING_LABEL_DELAY_MS = 300
 const PHASE_SWAP_MS = 180
 /** A forgotten workout must not keep the screen on all day. */
 const KEEP_AWAKE_MS = 10 * 60_000
@@ -125,7 +126,10 @@ function getWorkoutStateAnnouncement(
     return 'Workout resumed.'
   }
 
-  if (isLiveState(previousState) && nextState.status === 'finishing') {
+  if (
+    (isLiveState(previousState) || previousState.status === 'paused') &&
+    nextState.status === 'finishing'
+  ) {
     return 'Finish workout review. Save workout or keep going.'
   }
 
@@ -216,6 +220,7 @@ export function WorkoutTimer({
   const [renderNowMs, setRenderNowMs] = useState(() => now())
   const [pending, setPending] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [savedFrom, setSavedFrom] = useState<SavedFrom | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const previousAnnouncementStateRef = useRef<WorkoutState | null>(null)
@@ -308,18 +313,17 @@ export function WorkoutTimer({
     [now, runtime],
   )
 
-  useEffect(() => {
-    if (state.status !== 'completed') {
-      return
-    }
-
-    const handle = globalThis.setTimeout(() => {
-      restoreIdleFocusRef.current = true
-      void dispatch({ type: 'completionAcknowledged' })
-    }, SAVE_SUCCESS_DURATION_MS)
-
-    return () => globalThis.clearTimeout(handle)
-  }, [dispatch, state.status])
+  // The saved screen waits for the user. Leaving the Timer is an answer too:
+  // coming back shows the start.
+  useEffect(
+    () => () => {
+      if (runtime.getState().status !== 'completed') return
+      runtime.dispatch({ type: 'completionAcknowledged' }).catch(() => {
+        // The app is closing; there is no screen left to update.
+      })
+    },
+    [runtime],
+  )
 
   useEffect(() => {
     if (
@@ -363,6 +367,8 @@ export function WorkoutTimer({
   useLayoutEffect(() => {
     const previous = previousPhaseRef.current
     previousPhaseRef.current = state.status
+    // Saving has its own change of scene, see SaveSuccess.
+    if (state.status === 'completed') return
     if (previous !== null && previous !== state.status) {
       playPhaseSwap(frameRef.current)
     }
@@ -570,6 +576,7 @@ export function WorkoutTimer({
         {content}
         <RestClay
           remainingMs={restTiming?.remainingMs ?? 0}
+          fired={state.status === 'completed'}
           running={state.status === 'resting'}
           targetMs={restTiming?.targetMs ?? 0}
         />
@@ -671,18 +678,19 @@ export function WorkoutTimer({
         completedAtMs={completedAtMs}
         controls={setLogTrigger}
         duration={formatClock(getActiveDurationMs(state, state.finishedAtMs))}
+        from={savedFrom}
         onStartNewWorkout={() => {
           restoreIdleFocusRef.current = true
           void dispatch({ type: 'completionAcknowledged' })
         }}
         {...(onOpenSavedSession
           ? {
-              onViewSavedSession: () => {
-                void dispatch({ type: 'completionAcknowledged' })
-                onOpenSavedSession(state.session.id)
-              },
+              // Leaving acknowledges the save; doing it here would show
+              // the start screen for a moment first.
+              onViewSavedSession: () => onOpenSavedSession(state.session.id),
             }
           : {})}
+        sessionId={state.session.id}
       />,
     )
   }
@@ -703,11 +711,20 @@ export function WorkoutTimer({
         }}
         onSave={() => {
           if (pendingRef.current) return
-          setSaving(true)
+          const number = frameRef.current?.querySelector('[data-numeral]')
+          if (number) {
+            const { top, left } = number.getBoundingClientRect()
+            setSavedFrom({ top, left, size: getComputedStyle(number).fontSize })
+          }
+          const label = globalThis.setTimeout(
+            () => setSaving(true),
+            SAVING_LABEL_DELAY_MS,
+          )
           void dispatch(
             { type: 'sessionSaved' },
             'Unable to save workout. Your workout is still available.',
           ).finally(() => {
+            globalThis.clearTimeout(label)
             if (mountedRef.current) setSaving(false)
           })
         }}

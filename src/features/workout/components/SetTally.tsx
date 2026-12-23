@@ -1,16 +1,9 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 
 import { prefersReducedMotion } from '../../../shared/lib/reducedMotion'
+import { SETS_PER_ROW, strokeStep, STROKE_WIDTH } from '../model/tallyLayout'
 import './setTally.css'
 
-/** Twelve labours: a full row is twelve sets. */
-const SETS_PER_ROW = 12
-/** Stroke spacing follows the real time between sets, within legible limits. */
-const UNITS_PER_SECOND = 0.17
-const MIN_STEP = 12
-const MAX_STEP = 29
-const NEXT_STEP = 22
-const STROKE_WIDTH = 9
 const CUT_MS = 200
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 const STROKE = 'polygon(0 0, 100% 4%, 68% 100%, 34% 97%)'
@@ -22,14 +15,6 @@ export type SetTallyProps = Readonly<{
   /** Faint stroke for the set that comes next. */
   showNext?: boolean
 }>
-
-function strokeStep(completedAtMs: readonly number[], index: number) {
-  const current = completedAtMs[index]
-  const previous = completedAtMs[index - 1]
-  if (current === undefined || previous === undefined) return NEXT_STEP
-  const seconds = (current - previous) / 1_000
-  return Math.min(MAX_STEP, Math.max(MIN_STEP, seconds * UNITS_PER_SECOND))
-}
 
 /**
  * The workout's own mark: one chiselled stroke per completed set. A set that

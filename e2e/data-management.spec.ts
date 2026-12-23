@@ -57,7 +57,7 @@ test('a short workout exports v2 and edited v1 import cannot mutate sessions', a
   await expect(
     page.getByRole('status').filter({ hasText: 'Session saved to Records.' }),
   ).toContainText('Session saved to Records.')
-  await page.clock.fastForward(1_400)
+  await page.getByRole('button', { name: 'New workout', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
 
   const download = page.waitForEvent('download')

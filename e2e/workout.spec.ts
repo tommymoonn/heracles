@@ -44,7 +44,7 @@ test('workout loop saves exactly one completed session and clears the active wor
   await expect(
     page.getByRole('status').filter({ hasText: 'Session saved to Records.' }),
   ).toContainText('Session saved to Records.')
-  await page.clock.fastForward(1_400)
+  await page.getByRole('button', { name: 'New workout', exact: true }).click()
   await expect(
     page.getByRole('button', { name: 'Start workout', exact: true }),
   ).toBeVisible()

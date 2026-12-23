@@ -14,12 +14,16 @@ export type TimerNumeral =
 export type TimerStageProps = Readonly<{
   phase: TimerStagePhase
   numeral: TimerNumeral
+  /** Shown instead of the numeral. */
+  figure?: ReactNode
   /** One sentence under the numeral. */
   line: string
   lineAsHeading?: boolean
   lineRef?: Ref<HTMLHeadingElement>
   /** Session time, shown while a workout is under way. */
   total?: string
+  /** A second, quieter sentence in the tally's place. */
+  note?: string
   /** Active time at which each set was completed; omitted before a workout. */
   completedAtMs?: readonly number[]
   showNextSet?: boolean
@@ -31,7 +35,7 @@ export type TimerStageProps = Readonly<{
   numeralRef?: Ref<HTMLHeadingElement>
 }>
 
-function Numeral({ numeral }: Readonly<{ numeral: TimerNumeral }>) {
+export function Numeral({ numeral }: Readonly<{ numeral: TimerNumeral }>) {
   const digits = 'time' in numeral ? numeral.time : String(numeral.set)
   return (
     <span aria-hidden="true" data-numeral>
@@ -59,7 +63,9 @@ function numeralScale(numeral: TimerNumeral) {
 export function TimerStage({
   phase,
   numeral,
+  figure,
   line,
+  note,
   lineAsHeading = false,
   lineRef,
   total,
@@ -89,19 +95,21 @@ export function TimerStage({
       </div>
 
       <div data-stage-center>
-        <h2
-          data-numeral-scale={numeralScale(numeral)}
-          data-timer-clock
-          ref={numeralRef}
-          tabIndex={-1}
-        >
-          {/* One readable copy; the separate cells are hidden so no reader
+        {figure ?? (
+          <h2
+            data-numeral-scale={numeralScale(numeral)}
+            data-timer-clock
+            ref={numeralRef}
+            tabIndex={-1}
+          >
+            {/* One readable copy; the separate cells are hidden so no reader
               announces the time in fragments. */}
-          <span className="sr-only">
-            {'time' in numeral ? numeral.time : `Set ${numeral.set}`}
-          </span>
-          <Numeral numeral={numeral} />
-        </h2>
+            <span className="sr-only">
+              {'time' in numeral ? numeral.time : `Set ${numeral.set}`}
+            </span>
+            <Numeral numeral={numeral} />
+          </h2>
+        )}
         <div data-stage-foot>
           {lineAsHeading ? (
             <h2
@@ -121,6 +129,7 @@ export function TimerStage({
           ) : null}
           {/* Reserved before the first set, so nothing moves when it lands. */}
           <div data-stage-tally>
+            {note ? <p data-stage-note>{note}</p> : null}
             {completedAtMs ? (
               <SetTally completedAtMs={completedAtMs} showNext={showNextSet} />
             ) : null}

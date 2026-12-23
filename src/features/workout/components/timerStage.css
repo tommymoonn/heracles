@@ -121,6 +121,76 @@
   margin-top: 26px;
 }
 
+[data-stage-note] {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+[data-phase='saved'] [data-stage-tally] {
+  margin-top: 4px;
+}
+
+/* Saved: the marks take the figure's place, as large as the room allows. */
+[data-saved-marks] {
+  --tally-base: min(
+    var(--stage-width) / var(--marks-width),
+    var(--stage-spare-height) / var(--marks-height),
+    7px
+  );
+
+  min-width: 0;
+  pointer-events: none;
+}
+
+[data-saved-marks] [data-set-tally][data-rows] {
+  --tally-unit: var(--tally-base);
+
+  flex-flow: column;
+}
+
+/* The duration stays where the review had it until the clay has covered it. */
+[data-saved-number] {
+  position: fixed;
+  font-family: var(--font-numeral);
+  font-weight: 900;
+  line-height: 0.8;
+  pointer-events: none;
+}
+
+[data-saved-number] [data-numeral] {
+  margin-left: 0;
+}
+
+[data-saved-entrance] [data-stage-foot] {
+  animation: saved-line 240ms ease 300ms backwards;
+}
+
+/* Hidden, not only transparent: a second tap on Save must not land on what
+   replaces it. */
+[data-saved-entrance] [data-stage-actions] {
+  animation: saved-actions 240ms ease 300ms backwards;
+}
+
+@keyframes saved-line {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes saved-actions {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-saved-number] {
+    display: none;
+  }
+}
+
 [data-stage-row] {
   display: flex;
   min-height: 46px;
@@ -232,6 +302,12 @@
   }
 
   [data-timer-clock] {
+    align-self: center;
+    margin-block: 12px 32px;
+    grid-area: figure;
+  }
+
+  [data-saved-marks] {
     align-self: center;
     margin-block: 12px 32px;
     grid-area: figure;

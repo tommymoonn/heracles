@@ -157,6 +157,12 @@ for (const theme of ['Light', 'Dark'] as const) {
       page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
     ).toBeVisible()
     await audit('timer-paused-rest')
+    await page.getByRole('button', { name: 'Finish workout' }).click()
+    await page.getByRole('button', { name: 'Save workout' }).click()
+    await expect(
+      page.getByRole('heading', { name: '1 set done' }),
+    ).toBeFocused()
+    await audit('timer-saved')
 
     await page.getByRole('button', { name: 'Records', exact: true }).click()
     const day = await selectFixtureDay(page)
@@ -224,7 +230,12 @@ test('completion restores focus without stealing subsequent navigation', async (
     page.locator('[data-timer-stage][data-phase=saved]'),
   ).toBeVisible()
   await expect(success.getByRole('button')).toHaveCount(0)
-  await page.clock.fastForward(1_400)
+  await expect(
+    page.getByRole('heading', { name: '1 set done', exact: true }),
+  ).toBeFocused()
+  // The saved screen has no timer of its own: it waits for an answer.
+  await page.clock.fastForward(60_000)
+  await page.getByRole('button', { name: 'New workout', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: '1:30', exact: true }),
   ).toBeFocused()
