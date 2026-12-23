@@ -88,11 +88,17 @@ Settings follows the same layout: `settings.css` puts the default rest target fi
 
 The month name and the duration ignore pointer events. Their text boxes are taller than their glyphs and would cover the controls above.
 
+## Controls
+
+Controls are cut from the same shapes as the marks: tight corners, solid fills instead of outlines, and the tally's stroke (the `mark` utility) as the switch's thumb. Clay means on or chosen. Only the stage's one primary action is set in the numeral face, and clay rises in it while it is held down.
+
+Every timer action disables the controls while it is written. That usually takes a frame or two, so disabled styling waits 150ms before it shows.
+
 ## Approved redesign and migration contract
 
 ### V10 is the approved design
 
-`.project/experiments/ui-redesign/heracles-redesign-v10.html` is the final approved visual and interaction design for dialogs and shared controls. The Timer, Records, and Settings have moved on from it (see [Timer stage](#timer-stage) and [Records and Settings views](#records-and-settings-views)). Earlier V1 to V9 files are historical iterations, not alternative implementation authorities.
+`.project/experiments/ui-redesign/heracles-redesign-v10.html` is the design the app started from. The Timer, Records, Settings, and the shared controls have moved on from it (see [Timer stage](#timer-stage), [Records and Settings views](#records-and-settings-views), and [Controls](#controls)); it still describes dialogs and menus. Earlier V1 to V9 files are historical iterations, not alternative implementation authorities.
 
 Use `.project/experiments/ui-redesign/DESIGN.md` as the supporting design-system specification. V10 takes precedence if the two disagree. Existing workout, storage, routing, records, settings, and backup contracts remain authoritative for real product behavior. The implementation plan defines the migration sequence and engineering constraints.
 

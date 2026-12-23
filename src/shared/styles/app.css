@@ -240,17 +240,16 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Shape */
-  --radius-control: 12px;
-  --radius-sheet: 24px;
-  --radius-dialog: 18px;
-  --radius-segment: 9px;
-  --radius-switch: 100px;
+  /* Cut, not molded: corners as tight as the brand mark's. */
+  --radius-control: 5px;
+  --radius-sheet: 12px;
+  --radius-dialog: 10px;
+  --radius-segment: 4px;
 
   /* Approved V10 depth treatments */
   --shadow-dialog: 0 18px 80px rgb(0 0 0 / 31%);
   --shadow-menu: 0 12px 30px rgb(0 0 0 / 25%);
   --shadow-tooltip: 0 4px 14px rgb(0 0 0 / 18%);
-  --shadow-segment-selected: 0 1px 2px rgb(0 0 0 / 9%);
 
   /* Spacing and page geometry */
   --spacing: 0.25rem;
@@ -462,6 +461,11 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   &:disabled {
     transition-delay: 0s, 150ms, 150ms, 150ms, 150ms, 150ms;
   }
+}
+
+/* The chiselled stroke of the set tally. */
+@utility mark {
+  clip-path: polygon(0 0, 100% 4%, 68% 100%, 34% 97%);
 }
 
 /* Full-width rows: colour only. Scaling a wide row reads as a wobble. */
@@ -772,6 +776,7 @@ html:has([data-app-shell][data-destination='timer']) {
   --line: color-mix(in srgb, var(--text) 45%, var(--canvas));
   /* Any stronger and hovered labels drop below 4.5:1. */
   --raised: color-mix(in srgb, var(--text) 7%, var(--canvas));
+  --raised-hover: var(--raised);
 }
 
 @media (max-width: 600px) {

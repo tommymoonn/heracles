@@ -11,13 +11,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  standard: 'border-line bg-transparent text-text enabled:hover:bg-raised',
+  standard:
+    'border-transparent bg-raised text-text enabled:hover:bg-raised-hover',
   primary:
     'border-action bg-action text-on-action enabled:hover:border-action-hover enabled:hover:bg-action-hover',
   quiet:
     'border-transparent bg-transparent text-muted enabled:hover:bg-raised enabled:hover:text-text',
   danger:
-    'border-line bg-transparent text-danger enabled:hover:border-danger enabled:hover:bg-raised',
+    'border-transparent bg-raised text-danger enabled:hover:bg-raised-hover',
 }
 
 const sizeClasses: Record<ButtonSize, string> = {

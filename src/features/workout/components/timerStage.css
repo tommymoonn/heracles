@@ -223,9 +223,49 @@
 [data-stage-primary] > [data-ui='button'] {
   width: 100%;
   height: 64px;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+}
+
+/*
+ * The one thing to press is set like the figure. Held down, clay rises in it,
+ * as it will over the page.
+ */
+[data-stage-primary] > [data-ui='button'] {
+  padding-bottom: 2px;
+  border: 0;
+  background-image: linear-gradient(var(--clay), var(--clay));
+  background-position: bottom;
+  background-repeat: no-repeat;
+  background-size: 100% 0;
+  font-family: var(--font-numeral);
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 0;
+  transition:
+    scale var(--duration-press) var(--ease-out),
+    background-color var(--duration-press) ease,
+    border-color var(--duration-press) ease,
+    color var(--duration-press) ease,
+    background-size 360ms var(--ease-drawer),
+    opacity var(--duration-press) ease;
+}
+
+/* As in `press`: a moment of being disabled does not show. */
+[data-stage-primary] > [data-ui='button']:disabled {
+  transition-delay: 0s, 150ms, 150ms, 150ms, 0s, 150ms;
+}
+
+[data-stage-primary] > [data-ui='button']:active:enabled {
+  background-size: 100% 100%;
+  transition-duration:
+    var(--duration-press), var(--duration-press), var(--duration-press),
+    var(--duration-press), 180ms, var(--duration-press);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-stage-primary] > [data-ui='button'],
+  [data-stage-primary] > [data-ui='button']:active:enabled {
+    background-size: 100% 0;
+  }
 }
 
 [data-stage-shortcut] {
@@ -279,7 +319,7 @@
 
   [data-stage-primary] > [data-ui='button'] {
     height: 88px;
-    font-size: 26px;
+    font-size: 42px;
   }
 }
 
@@ -355,7 +395,7 @@
 
   [data-stage-primary] > [data-ui='button'] {
     height: 72px;
-    font-size: 20px;
+    font-size: 34px;
   }
 }
 

@@ -435,7 +435,7 @@ export function SettingsSurface({
                     !restDraftTouched &&
                     settings.defaultRestDurationMs === seconds * 1_000
                   }
-                  className="px-0 tabular-nums aria-pressed:border-text aria-pressed:bg-raised"
+                  className="px-0 tabular-nums aria-pressed:bg-clay aria-pressed:text-canvas aria-pressed:enabled:hover:bg-clay"
                   key={seconds}
                   onClick={() => applyRestPreset(seconds)}
                 >
