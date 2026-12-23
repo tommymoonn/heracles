@@ -9,7 +9,6 @@ export {
   type ButtonVariant,
 } from './Button'
 export { Dialog, type DialogProps } from './Dialog'
-export { Field, type FieldProps } from './Field'
 export { IconButton, type IconButtonProps } from './IconButton'
 export {
   SegmentedControl,

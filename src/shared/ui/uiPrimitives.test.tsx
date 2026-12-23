@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Button } from './Button'
 import { Dialog } from './Dialog'
-import { Field } from './Field'
 import { IconButton } from './IconButton'
 import { SegmentedControl } from './SegmentedControl'
 
@@ -23,25 +22,6 @@ describe('UI primitives', () => {
     expect(
       screen.getByRole('button', { name: 'Open settings' }),
     ).toHaveAttribute('type', 'button')
-  })
-
-  it('associates field labels, descriptions, and errors with the native input', () => {
-    render(
-      <Field
-        id="rest-duration"
-        label="Default rest duration"
-        description="Used for new rests."
-        error="Enter a duration."
-        inputProps={{ inputMode: 'numeric' }}
-      />,
-    )
-
-    const input = screen.getByLabelText('Default rest duration')
-
-    expect(input).toHaveAccessibleDescription(
-      'Used for new rests. Enter a duration.',
-    )
-    expect(input).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('uses native radio semantics for segmented single selection', () => {
