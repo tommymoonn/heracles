@@ -1,11 +1,21 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 
 import { calculateActiveDurationMs } from '../../workout'
 import { formatClock } from '../../../shared/lib/duration'
 import { BlockingConfirmation, Button, LucideIcon } from '../../../shared/ui'
 import { SetTally } from '../../workout/components/SetTally'
+import { tallySize } from '../../workout/model/tallyLayout'
+import { buildSetGaps } from '../model/setGaps'
 import { describeSetPace } from '../model/setPace'
 import type { SavedSessionDeleter, SavedSessionLoader } from '../recordsData'
+import { SetPaceBars } from './SetPaceBars'
 import './records.css'
 
 type LoadState =
@@ -62,6 +72,7 @@ export function SavedSessionSurface({
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deletePending, setDeletePending] = useState(false)
   const [deleteError, setDeleteError] = useState(false)
+  const [pointedSet, setPointedSet] = useState<number | null>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const deleteButtonRef = useRef<HTMLButtonElement>(null)
   const restoreDeleteFocusRef = useRef(false)
@@ -115,7 +126,9 @@ export function SavedSessionSurface({
         calculateActiveDurationMs(session.session, session.finishedAtMs),
       ),
       completedAtMs,
+      size: tallySize(completedAtMs),
       pace: describeSetPace(completedAtMs),
+      gaps: buildSetGaps(session.session.sets),
     }
   }, [loadState])
 
@@ -209,65 +222,50 @@ export function SavedSessionSurface({
         {loadState.status === 'loaded' && summary ? (
           <div data-saved-session>
             <div data-saved-summary>
-              <p
-                data-figure-scale={figureScale(summary.duration)}
-                data-saved-figure
-              >
-                <span className="sr-only">Workout duration </span>
-                {summary.duration}
-              </p>
-              <p data-saved-line>
-                {summary.completedAtMs.length === 0
-                  ? 'No sets'
-                  : `${summary.completedAtMs.length} ${summary.completedAtMs.length === 1 ? 'set' : 'sets'}`}
-              </p>
-              <p className="mt-1 text-[15px] text-muted">
-                {fullDate.format(loadState.session.session.startedAtMs)}
-              </p>
-              {summary.completedAtMs.length > 0 ? (
-                <div data-saved-tally>
-                  <SetTally completedAtMs={summary.completedAtMs} />
+              <span aria-hidden="true" data-session-ground />
+              <div data-session-content>
+                <div>
+                  <p
+                    data-figure-scale={figureScale(summary.duration)}
+                    data-saved-figure
+                  >
+                    <span className="sr-only">Workout duration </span>
+                    {summary.duration}
+                  </p>
+                  <p data-saved-line>
+                    {summary.completedAtMs.length === 0
+                      ? 'No sets'
+                      : `${summary.completedAtMs.length} ${summary.completedAtMs.length === 1 ? 'set' : 'sets'}`}
+                  </p>
+                  <p className="mt-1 text-[15px]">
+                    {fullDate.format(loadState.session.session.startedAtMs)}
+                  </p>
                 </div>
-              ) : null}
-              {summary.pace ? (
-                <p className="mt-6 max-w-[44ch] text-[15px] leading-relaxed">
-                  {summary.pace}
-                </p>
-              ) : null}
+                {summary.completedAtMs.length > 0 ? (
+                  <div
+                    data-saved-tally
+                    style={
+                      {
+                        '--marks-width': summary.size.width,
+                        '--marks-height': summary.size.height,
+                      } as CSSProperties
+                    }
+                  >
+                    <SetTally
+                      completedAtMs={summary.completedAtMs}
+                      pointedSet={pointedSet}
+                    />
+                  </div>
+                ) : null}
+                {summary.pace ? (
+                  <p className="max-w-[40ch] text-[15px] leading-normal font-medium">
+                    {summary.pace}
+                  </p>
+                ) : null}
+              </div>
             </div>
             {summary.completedAtMs.length > 0 ? (
-              <div data-saved-sets>
-                <h2 className="sr-only">Sets</h2>
-                <div aria-hidden="true" data-set-columns>
-                  <span>Set</span>
-                  <span>Completed at</span>
-                  <span>Rest target</span>
-                </div>
-                <ol aria-label="Saved set timings" className="list-none">
-                  {loadState.session.session.sets.map((set) => (
-                    <li key={set.id}>
-                      <strong className="font-semibold">
-                        <span className="sr-only">Set </span>
-                        {set.setNumber}
-                      </strong>
-                      <span>
-                        <span className="sr-only">Completed at </span>
-                        <span>
-                          {formatClock(set.activeElapsedAtCompletionMs)}
-                        </span>
-                      </span>
-                      <span>
-                        <span className="sr-only">Rest target </span>
-                        <span>{formatClock(set.restTargetMs)}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="border-t border-line pt-4 text-[13px] leading-relaxed text-muted">
-                  Times are relative to the start of this workout. Rest targets
-                  are planned durations, not measured rest.
-                </p>
-              </div>
+              <SetPaceBars onPointAt={setPointedSet} pace={summary.gaps} />
             ) : null}
           </div>
         ) : null}

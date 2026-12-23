@@ -38,6 +38,7 @@ export const SessionSummaryRow = forwardRef<
       ref={ref}
       type="button"
     >
+      <span aria-hidden="true" data-session-ground />
       <span data-session-line>
         <time dateTime={new Date(row.startedAtMs).toISOString()}>
           {timeOnly ? (

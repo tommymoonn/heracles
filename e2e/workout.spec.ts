@@ -60,9 +60,11 @@ test('workout loop saves exactly one completed session and clears the active wor
   await expect(
     page.getByRole('heading', { name: 'Saved session', exact: true }),
   ).toBeVisible()
-  const timings = page.getByRole('list', { name: 'Saved set timings' })
-  await expect(timings.getByText('1:30', { exact: true })).toHaveCount(2)
-  await expect(timings.getByText('Rest target')).toHaveCount(2)
+  const timings = page.getByRole('list', { name: 'Time between sets' })
+  await expect(timings.getByRole('listitem')).toHaveCount(2)
+  await expect(
+    page.getByText('Planned rest, 1:30', { exact: true }),
+  ).toBeVisible()
   await expect(page.getByText(/rest interval/i)).toHaveCount(0)
   await page
     .getByRole('button', { name: 'Back to Records', exact: true })

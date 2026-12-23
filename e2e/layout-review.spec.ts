@@ -27,7 +27,7 @@ test('long history scrolls inside the selected-day list and through saved record
     page.getByRole('heading', { name: 'Saved session' }),
   ).toBeVisible()
   const savedSets = page
-    .getByRole('list', { name: 'Saved set timings' })
+    .getByRole('list', { name: 'Time between sets' })
     .getByRole('listitem')
   await expect(savedSets).toHaveCount(30)
   await savedSets.last().scrollIntoViewIfNeeded()

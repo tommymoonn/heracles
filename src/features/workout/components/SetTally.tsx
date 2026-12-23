@@ -14,6 +14,8 @@ export type SetTallyProps = Readonly<{
   completedAtMs: readonly number[]
   /** Faint stroke for the set that comes next. */
   showNext?: boolean
+  /** Index of a set to point out: the other strokes step back. */
+  pointedSet?: number | null
 }>
 
 /**
@@ -21,7 +23,11 @@ export type SetTallyProps = Readonly<{
  * is completed while the tally is on screen is cut in from the top; strokes
  * that were already there render still.
  */
-export function SetTally({ completedAtMs, showNext = false }: SetTallyProps) {
+export function SetTally({
+  completedAtMs,
+  showNext = false,
+  pointedSet = null,
+}: SetTallyProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const previousCountRef = useRef(completedAtMs.length)
   const count = completedAtMs.length
@@ -74,6 +80,9 @@ export function SetTally({ completedAtMs, showNext = false }: SetTallyProps) {
                   : strokeStep(completedAtMs, index) - STROKE_WIDTH
               return (
                 <span
+                  data-faded={
+                    pointedSet !== null && pointedSet !== index ? '' : undefined
+                  }
                   data-stroke={index < count ? 'done' : 'next'}
                   key={index}
                   style={{ '--gap': gap.toFixed(1) } as CSSProperties}

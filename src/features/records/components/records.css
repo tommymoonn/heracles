@@ -7,9 +7,10 @@
  * and Calendar leaves it where it is.
  */
 /*
- * Opening a session and going back: its marks travel between the row and the
- * page, see moveSessionMarks.ts. Everything else changes at once, so there is
- * never a moment with two pages on top of each other.
+ * Opening a session and going back, see moveSessionMarks.ts. Opening, the
+ * clay spreads from the row, or draws in from the saved screen, and the marks
+ * ride on it. Back, it closes over the row and lets go of them. Everything
+ * else changes at once, so two pages are never on top of each other.
  */
 ::view-transition {
   /* The next tap goes to the page, not to the picture of it. */
@@ -17,17 +18,58 @@
 }
 
 ::view-transition-group(*) {
-  animation-duration: 260ms;
+  animation-duration: 300ms;
   animation-timing-function: var(--ease-drawer);
 }
 
-::view-transition-old(*) {
-  display: none;
-}
-
+::view-transition-old(*),
 ::view-transition-new(*) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+::view-transition-old(session-ground),
+::view-transition-new(session-ground) {
+  height: 100%;
+}
+
+html:not([data-session-move='back'])::view-transition-old(*),
+html[data-session-move='back']::view-transition-old(root),
+html[data-session-move='back']::view-transition-new(session-ground) {
+  display: none;
+}
+
+html[data-session-move='open']::view-transition-new(session-content) {
+  animation: session-appear 180ms ease 70ms backwards;
+}
+
+html[data-session-move='back']::view-transition-old(session-content) {
+  animation: session-leave 50ms ease forwards;
+}
+
+/* The ink marks turn back to clay as the clay under them lets go. */
+html[data-session-move='back']::view-transition-old(*) {
+  animation: session-leave 120ms ease 180ms both;
+}
+
+html[data-session-move='back']::view-transition-new(*) {
+  animation: session-appear 120ms ease 180ms both;
+}
+
+html[data-session-move='back']::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes session-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes session-leave {
+  to {
+    opacity: 0;
+  }
 }
 
 /* Reading sessions takes a frame or two. Showing a placeholder that briefly
@@ -108,6 +150,7 @@
  * pointer instead: they turn from clay to ink.
  */
 [data-session-row] {
+  position: relative;
   display: block;
   width: 100%;
   min-height: 56px;
@@ -132,6 +175,12 @@
     text-decoration: underline;
     text-underline-offset: 4px;
   }
+}
+
+[data-session-row] > [data-session-ground] {
+  position: absolute;
+  inset: 6px 0;
+  pointer-events: none;
 }
 
 [data-session-line] {
@@ -228,17 +277,45 @@
 
 /* Saved session ------------------------------------------------------ */
 [data-saved-session] {
-  --saved-width: min(100vw - 32px, 520px);
+  --panel-padding: 20px;
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 44px;
+  gap: 36px;
+}
+
+/* The clay it was saved on. On it, the page's ground is the figure. */
+[data-saved-summary] {
+  --focus: var(--canvas);
+
+  position: relative;
+  max-width: 560px;
+  color: var(--canvas);
+}
+
+[data-saved-summary] > [data-session-ground] {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: var(--clay);
+}
+
+[data-session-content] {
+  position: relative;
+  display: flex;
+  height: 100%;
+  container-type: inline-size;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  padding: calc(var(--panel-padding) + 6px) var(--panel-padding)
+    var(--panel-padding);
 }
 
 [data-saved-figure] {
   margin-left: -0.025em;
   font-family: var(--font-numeral);
-  font-size: calc(var(--saved-width) * var(--figure-ratio));
+  font-size: calc(100cqw * var(--figure-ratio));
   font-weight: 900;
   line-height: 0.8;
   white-space: nowrap;
@@ -257,7 +334,7 @@
 }
 
 [data-saved-line] {
-  margin-top: 26px;
+  margin-top: 24px;
   font-size: 22px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -265,37 +342,129 @@
   line-height: 1.25;
 }
 
-[data-saved-tally] {
-  --tally-base: 1px;
+/* As wide as the panel, unless that makes them tower. */
+[data-session-content] > [data-saved-tally] {
+  --tally-base: min(
+    100cqw / var(--marks-width),
+    220px / var(--marks-height),
+    3px
+  );
 
-  margin-top: 24px;
+  margin-top: 0;
+  color: inherit;
 }
 
-[data-saved-sets] {
+[data-session-content] [data-set-tally][data-rows] {
+  --tally-unit: var(--tally-base);
+
+  flex-flow: column;
+}
+
+[data-session-content] [data-stroke] {
+  transition: opacity var(--duration-color) ease;
+}
+
+/* Pace --------------------------------------------------------------- */
+[data-pace] {
+  min-width: 0;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 
-[data-saved-sets] :is([data-set-columns], li) {
-  display: grid;
-  align-items: center;
-  gap: 12px;
-  grid-template-columns: minmax(48px, 0.6fr) minmax(0, 1fr) minmax(0, 1fr);
-}
-
-[data-set-columns] {
-  padding-bottom: 10px;
+[data-pace-key] {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
   color: var(--muted);
   font-size: 13px;
+  gap: 6px 18px;
 }
 
-[data-saved-sets] li {
-  min-height: 50px;
-  border-top: 1px solid var(--line);
+[data-pace-key] > span::before {
+  display: inline-block;
+  width: 14px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 1px;
+  background: var(--clay);
+  content: '';
 }
 
-[data-saved-sets] :is([data-set-columns], li) > :last-child {
+[data-pace-key] > [data-kind='set']::before {
+  background: var(--text);
+}
+
+[data-pace] > ol {
+  list-style: none;
+}
+
+[data-pace] li {
+  display: grid;
+  height: 36px;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: 24px minmax(0, 1fr) 52px;
+}
+
+[data-pace-set] {
+  font-weight: 600;
+}
+
+[data-pace-time] {
+  color: var(--muted);
   text-align: right;
+}
+
+[data-pace-bar] {
+  display: flex;
+  height: 14px;
+  animation: pace-draw 360ms var(--ease-out) var(--delay) backwards;
+  gap: 2px;
+}
+
+[data-pace-bar] > span {
+  width: calc(var(--share) * 100%);
+  border-radius: 1px;
+}
+
+[data-pace-bar] > [data-kind='rest'] {
+  --share: var(--rest);
+
+  background: var(--clay);
+}
+
+[data-pace-bar] > [data-kind='set'] {
+  --share: var(--after);
+
+  background: var(--text);
+}
+
+/* Longer than there is room for: broken near its end. */
+[data-pace-bar][data-cut-short] > [data-kind='set'] {
+  mask: linear-gradient(
+    110deg,
+    #000 calc(100% - 26px),
+    transparent 0 calc(100% - 20px),
+    #000 0
+  );
+}
+
+@keyframes pace-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-pace] li:hover [data-pace-time] {
+    color: var(--text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pace-bar] {
+    animation: none;
+  }
 }
 
 @media (min-width: 601px) {
@@ -367,20 +536,34 @@
   }
 
   [data-saved-session] {
-    --saved-width: clamp(340px, 42vw, 500px);
+    --panel-padding: 28px;
+    --panel-width: clamp(380px, 44vw, 540px);
 
     align-items: start;
-    column-gap: 72px;
-    grid-template-columns: var(--saved-width) minmax(0, 1fr);
+    column-gap: 56px;
+    grid-template-columns: var(--panel-width) minmax(0, 1fr);
   }
 
+  /* Down to the bottom of the window, with the sets scrolling past it. */
   [data-saved-summary] {
     position: sticky;
-    top: 32px;
+    top: 24px;
+    display: grid;
+    min-height: min(100svh - 210px, 760px);
   }
 }
 
 @media (forced-colors: active) {
+  [data-saved-summary] > [data-session-ground] {
+    border: 1px solid CanvasText;
+  }
+
+  [data-pace-bar] > span,
+  [data-pace-key] > span::before {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+
   [data-activity-marker] {
     background: CanvasText;
     forced-color-adjust: none;

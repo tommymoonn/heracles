@@ -80,9 +80,9 @@ Records shares the Timer's language and also supersedes V10. Recent, Calendar, a
 - **Month:** the one large figure in both views, drawn by `MonthHeading` with the month's session count and total time. On wide viewports it sits in the same column in Recent and Calendar, so switching between them leaves it in place.
 - **Sessions:** each row is the `SetTally` the workout left on the Timer. Every row draws strokes at one size, so workouts can be compared down the page. On the Timer and the saved session, strokes shrink as a workout grows.
 - **Calendar:** a day's tint is its workout time and its strokes are its sessions, up to four.
-- **Saved session:** `describeSetPace` puts the tally's spacing into words. It measures from one set's completion to the next, not rest alone.
+- **Saved session:** the duration and marks lie on a panel of the clay the workout was saved on. Beside it, `buildSetGaps` draws each set's gap: clay for the rest that was planned, ink for everything after it. Only completions are recorded, so lifting and extra rest cannot be told apart. `describeSetPace` puts the same gaps into words.
 
-Pages change instantly, without fades. The one exception is a session's marks, which travel between its row and its page (`moveSessionMarks.ts`, a view transition). Keyboard navigation and reduced motion skip it. Going back also restores the exact scroll position.
+Pages change instantly, without fades. The one exception is a session: its clay and marks travel between its row, or the saved screen, and its page (`moveSessionMarks.ts`, a view transition). Keyboard navigation and reduced motion skip it. Going back also restores the exact scroll position.
 
 Settings follows the same layout: `settings.css` puts the default rest target first, as the large figure, and lists everything else beside or below it. The figure is two number inputs, so it is edited in place. The line above the figure on both pages is `data-page-top` in `app.css`.
 

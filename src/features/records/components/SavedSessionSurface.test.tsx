@@ -73,7 +73,7 @@ describe('SavedSessionSurface', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('loads immutable timing-only set detail with completion points and rest targets', async () => {
+  it('shows the workout as its marks and the time each set took to come around', async () => {
     render(
       <SavedSessionSurface
         deleteSession={vi.fn()}
@@ -89,12 +89,12 @@ describe('SavedSessionSurface', () => {
     expect(screen.getByText('2 sets')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '2 sets done' })).toBeInTheDocument()
     expect(screen.getByText('0:20 between the two sets.')).toBeInTheDocument()
+    expect(screen.getByText('Planned rest, 0:30')).toBeInTheDocument()
     expect(
-      screen.getAllByRole('listitem').map((item) => item.textContent),
-    ).toEqual([
-      'Set 1Completed at 0:10Rest target 0:30',
-      'Set 2Completed at 0:30Rest target 0:30',
-    ])
+      within(screen.getByRole('list', { name: 'Time between sets' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Set 1done at 0:10', 'Set 2done after 0:20'])
     expect(screen.queryByText(/rest intervals?/i)).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('spinbutton')).toBeNull()
@@ -361,5 +361,30 @@ describe('SavedSessionSurface', () => {
       ).getByRole('button', { name: 'Delete session' }),
     )
     await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
+  })
+
+  it('points out the mark of the set under the pointer', async () => {
+    const { container } = render(
+      <SavedSessionSurface
+        deleteSession={vi.fn()}
+        loadSession={async () => completedSession()}
+        onBack={() => undefined}
+        onDeleted={() => undefined}
+        sessionId="session-42"
+      />,
+    )
+    const list = await screen.findByRole('list', { name: 'Time between sets' })
+    const faded = () =>
+      [...container.querySelectorAll('[data-stroke]')].map((stroke) =>
+        stroke.hasAttribute('data-faded'),
+      )
+    const [, second] = within(list).getAllByRole('listitem')
+    if (!second) throw new Error('Expected two sets')
+
+    expect(faded()).toEqual([false, false])
+    fireEvent.pointerEnter(second)
+    expect(faded()).toEqual([true, false])
+    fireEvent.pointerLeave(list)
+    expect(faded()).toEqual([false, false])
   })
 })

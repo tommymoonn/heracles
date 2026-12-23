@@ -98,6 +98,7 @@ export function SaveSuccess({
       data-saved-entrance={from ? '' : undefined}
       data-session-id={sessionId}
     >
+      <span aria-hidden="true" data-session-ground />
       {from ? (
         <div
           aria-hidden="true"

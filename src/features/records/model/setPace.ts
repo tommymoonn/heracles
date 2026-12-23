@@ -14,6 +14,8 @@ export function describeSetPace(completedAtMs: readonly number[]) {
   const longest = Math.max(...gaps)
   const usual = [...gaps].sort((left, right) => left - right)[gaps.length >> 1]
   if (usual === undefined) return null
+  // Sets tapped seconds apart have no pace worth describing.
+  if (longest < NOTABLE_DIFFERENCE_MS) return null
   if (gaps.length === 1) return `${formatClock(usual)} between the two sets.`
 
   const pace = `Usually ${formatClock(usual)} from one set to the next.`

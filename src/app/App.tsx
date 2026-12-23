@@ -571,7 +571,7 @@ export function App({
           )
         }
         onBack={() =>
-          moveSessionMarks(savedSession.sessionId, () =>
+          moveSessionMarks(savedSession.sessionId, 'back', () =>
             returnToRecords(savedSession.recordsOrigin, savedSession.sessionId),
           )
         }
@@ -604,7 +604,7 @@ export function App({
         onStartWorkout={() => navigate('/timer')}
         onOpenSession={(sessionId, recordsOrigin) => {
           recordsScrollRef.current = window.scrollY
-          moveSessionMarks(sessionId, () =>
+          moveSessionMarks(sessionId, 'open', () =>
             navigateRecords({
               state: {
                 kind: 'saved-session',
@@ -623,13 +623,15 @@ export function App({
         onRestTargetChange={changeRestTarget}
         onOpenSavedSession={(sessionId) => {
           recordsScrollRef.current = null
-          navigate('/records', {
-            state: {
-              kind: 'saved-session',
-              sessionId,
-              recordsOrigin: { representation: 'list' },
-            } satisfies SavedSessionNavigationState,
-          })
+          moveSessionMarks(sessionId, 'open', () =>
+            navigateRecords({
+              state: {
+                kind: 'saved-session',
+                sessionId,
+                recordsOrigin: { representation: 'list' },
+              } satisfies SavedSessionNavigationState,
+            }),
+          )
         }}
         now={now}
         runtime={runtime}

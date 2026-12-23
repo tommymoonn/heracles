@@ -22,6 +22,11 @@ describe('describeSetPace', () => {
     )
   })
 
+  it('says nothing about sets tapped seconds apart', () => {
+    expect(describeSetPace(seconds(2, 3, 3, 4, 5))).toBeNull()
+    expect(describeSetPace(seconds(2, 5))).toBeNull()
+  })
+
   it('does not call a single gap usual', () => {
     expect(describeSetPace(seconds(30, 120))).toBe('1:30 between the two sets.')
   })

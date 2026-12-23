@@ -4,20 +4,22 @@ let latest: object | null = null
 let named: HTMLElement[] = []
 
 function release() {
-  for (const row of named) row.style.viewTransitionName = ''
+  for (const element of named) element.style.viewTransitionName = ''
   named = []
 }
 
 /**
- * Changes the page while a session's marks travel from where they are to
- * where the next page draws them. `update` resolves once that page is on
- * screen. Records rows and the saved session both carry the session's id
- * around its tally, which is how the two ends find each other.
+ * Changes the page while a session travels between its row, or the saved
+ * screen, and its own page: the clay it lies on grows or shrinks between the
+ * two, and its marks move with it. `update` resolves once the next page is on
+ * screen. Each end carries the session's id, which is how they find each
+ * other; records.css says how the parts move.
  *
  * Only a pointer sets this off. Keyboard navigation is instant.
  */
 export function moveSessionMarks(
   sessionId: string,
+  direction: 'open' | 'back',
   update: () => Promise<void>,
 ) {
   if (
@@ -29,21 +31,29 @@ export function moveSessionMarks(
     return
   }
 
-  // One group per row of twelve: a row keeps its proportions on every page,
-  // while a whole tally may wrap differently.
+  const root = document.documentElement
   const claim = () => {
     release()
-    named = [
-      ...document.querySelectorAll<HTMLElement>(
-        `[data-session-id="${CSS.escape(sessionId)}"] [data-tally-row]`,
-      ),
-    ]
-    named.forEach((row, index) => {
-      row.style.viewTransitionName = `session-marks-${index}`
-    })
+    const session = document.querySelector(
+      `[data-session-id="${CSS.escape(sessionId)}"]`,
+    )
+    if (!session) return
+    const name = (selector: string, names: (index: number) => string) =>
+      session
+        .querySelectorAll<HTMLElement>(selector)
+        .forEach((element, index) => {
+          element.style.viewTransitionName = names(index)
+          named.push(element)
+        })
+    name('[data-session-ground]', () => 'session-ground')
+    name('[data-session-content]', () => 'session-content')
+    // One group per row of twelve: a row keeps its proportions on every page,
+    // while a whole tally may wrap differently.
+    name('[data-tally-row]', (index) => `session-marks-${index}`)
   }
 
   claim()
+  root.dataset.sessionMove = direction
   const transition = document.startViewTransition(async () => {
     await update()
     claim()
@@ -56,6 +66,8 @@ export function moveSessionMarks(
     .catch(() => {})
     .then(() => {
       // An interrupted move must not take the names from the one after it.
-      if (latest === transition) release()
+      if (latest !== transition) return
+      release()
+      delete root.dataset.sessionMove
     })
 }
