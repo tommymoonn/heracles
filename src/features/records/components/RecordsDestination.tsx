@@ -124,7 +124,7 @@ export function RecordsDestination({
 
   return (
     <section aria-labelledby="records-title" className="min-w-0" data-records>
-      <header data-records-top>
+      <header data-page-top>
         <h1 id="records-title" ref={titleRef} tabIndex={-1}>
           Records
         </h1>

@@ -69,7 +69,7 @@ Under the clay, draw only with the ground and figure colors. Anything with color
 
 Anything that opens over the stage must sit above the clay and restate the palette, as dialogs and menus do.
 
-## Records views
+## Records and Settings views
 
 Records shares the Timer's language and also supersedes V10. Recent, Calendar, and the saved session are styled in `records.css`.
 
@@ -78,13 +78,15 @@ Records shares the Timer's language and also supersedes V10. Recent, Calendar, a
 - **Calendar:** a day's tint is its workout time and its strokes are its sessions, up to four.
 - **Saved session:** `describeSetPace` puts the tally's spacing into words. It measures from one set's completion to the next, not rest alone.
 
+Settings follows the same layout: `settings.css` puts the default rest target first, as the large figure, and lists everything else beside or below it. The figure is two number inputs, so it is edited in place. The line above the figure on both pages is `data-page-top` in `app.css`.
+
 The month name and the duration ignore pointer events. Their text boxes are taller than their glyphs and would cover the controls above.
 
 ## Approved redesign and migration contract
 
 ### V10 is the approved design
 
-`.project/experiments/ui-redesign/heracles-redesign-v10.html` is the final approved visual and interaction design for every screen except the Timer and Records (see [Timer stage](#timer-stage) and [Records views](#records-views)). Earlier V1 to V9 files are historical iterations, not alternative implementation authorities.
+`.project/experiments/ui-redesign/heracles-redesign-v10.html` is the final approved visual and interaction design for dialogs and shared controls. The Timer, Records, and Settings have moved on from it (see [Timer stage](#timer-stage) and [Records and Settings views](#records-and-settings-views)). Earlier V1 to V9 files are historical iterations, not alternative implementation authorities.
 
 Use `.project/experiments/ui-redesign/DESIGN.md` as the supporting design-system specification. V10 takes precedence if the two disagree. Existing workout, storage, routing, records, settings, and backup contracts remain authoritative for real product behavior. The implementation plan defines the migration sequence and engineering constraints.
 

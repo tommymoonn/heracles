@@ -1,0 +1,259 @@
+/*
+ * Settings. The rest target is the one setting used every day, so it is the
+ * large figure, in the same place and face as on the timer. The rest is a
+ * plain list, separated by rules.
+ */
+[data-settings] {
+  --rest-width: min(100vw - 32px, 460px);
+
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 52px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-settings] h2 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+/* Rest target -------------------------------------------------------- */
+[data-rest-target] {
+  max-width: 460px;
+}
+
+[data-rest-figure] {
+  display: flex;
+  align-items: flex-start;
+  /* Three digits of minutes still fit: 999:59. */
+  font-size: calc(var(--rest-width) * 0.345);
+  line-height: 1;
+}
+
+[data-rest-part] {
+  flex: none;
+}
+
+[data-rest-part] input,
+[data-rest-colon] {
+  height: 0.94em;
+  font-family: var(--font-numeral);
+  font-size: 1em;
+  font-weight: 900;
+  line-height: 0.94em;
+}
+
+[data-rest-part] input {
+  display: block;
+  width: calc(var(--digits) * 1ch + 4px);
+  min-width: 0.32em;
+  max-width: calc(3ch + 4px);
+  padding: 0;
+  border-bottom: 2px solid var(--line);
+  border-radius: 0;
+  appearance: textfield;
+  background: none;
+  color: var(--text);
+  outline: none;
+  text-align: right;
+  transition: border-color var(--duration-color) ease;
+}
+
+[data-rest-part] input::-webkit-inner-spin-button,
+[data-rest-part] input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+[data-rest-part]:last-child input {
+  text-align: left;
+}
+
+/* Digits differ in width: hug them, so the colon sits as close on both sides. */
+@supports (field-sizing: content) {
+  [data-rest-part] input {
+    width: auto;
+    field-sizing: content;
+  }
+}
+
+[data-rest-colon] {
+  width: 0.25em;
+  flex: none;
+  text-align: center;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-rest-part] input:hover:enabled {
+    border-color: var(--subtle);
+  }
+}
+
+[data-rest-part] input:focus {
+  border-color: var(--focus);
+  box-shadow: 0 2px 0 var(--focus);
+}
+
+[data-rest-part] input[aria-invalid='true'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Takes no width of its own: a single narrow digit stays by its colon. */
+[data-rest-part] label {
+  display: block;
+  width: 0;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+[data-rest-target] h2 {
+  margin-top: 26px;
+}
+
+/* Reserved, so a message does not move the buttons below. */
+[data-rest-message] {
+  min-height: 22px;
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+[data-rest-presets] {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-block: 18px 8px;
+}
+
+/* Everything else ---------------------------------------------------- */
+[data-settings-groups] {
+  display: grid;
+  min-width: 0;
+  gap: 48px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-settings-groups] h2 {
+  margin-bottom: 16px;
+}
+
+[data-settings-note] {
+  max-width: 58ch;
+  margin: -8px 0 20px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+[data-settings-row] {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+[data-settings-row] strong {
+  font-weight: 600;
+}
+
+[data-settings-row] p {
+  max-width: 56ch;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[data-settings-row] > [data-ui='button'] {
+  min-width: 92px;
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  [data-settings-row] > [data-ui='button'] {
+    height: 44px;
+  }
+}
+
+[data-settings-feedback] {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 14px 14px 14px 16px;
+  border-radius: 12px;
+  background: var(--raised);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[data-settings-feedback] strong {
+  font-weight: 600;
+}
+
+[data-settings-feedback] p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+[data-settings-feedback][data-kind='error'] strong {
+  color: var(--danger);
+}
+
+/* Stays in view: the control that failed may be far down the page. */
+[data-settings-error] {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin-block: -14px 20px;
+  padding-block: 12px;
+  background: var(--canvas);
+  color: var(--danger);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Wide */
+@media (min-width: 900px) {
+  [data-settings] {
+    --rest-width: clamp(340px, 38vw, 460px);
+
+    align-items: start;
+    column-gap: 72px;
+    grid-template-columns: var(--rest-width) minmax(0, 1fr);
+  }
+
+  [data-rest-target] {
+    position: sticky;
+    top: 32px;
+  }
+}
+
+/* Short windows keep the figure in the page, or its buttons could never be
+   scrolled to. */
+@media (min-width: 900px) and (max-height: 560px) {
+  [data-rest-target] {
+    position: static;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-settings-feedback] {
+    border: 1px solid CanvasText;
+  }
+}

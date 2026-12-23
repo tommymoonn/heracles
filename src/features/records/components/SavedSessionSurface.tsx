@@ -138,7 +138,7 @@ export function SavedSessionSurface({
         className="min-w-0"
         data-session-id={sessionId}
       >
-        <header data-records-top>
+        <header data-page-top>
           <Button
             aria-label={`Back to ${returnToCalendar ? 'Calendar' : 'Records'}`}
             className="-ml-[11px]"

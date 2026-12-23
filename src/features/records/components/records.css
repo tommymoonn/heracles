@@ -10,26 +10,11 @@
   --month-size: min(20vw, 120px);
 }
 
-[data-records-top] {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 26px;
-}
-
 /* Large type has taller text boxes than glyphs: they would take the clicks
    meant for the controls above. */
 [data-month-name],
 [data-saved-figure] {
   pointer-events: none;
-}
-
-[data-records-top] h1 {
-  outline-offset: 4px;
-  font-size: 15px;
-  font-weight: 500;
 }
 
 [data-records-months] {

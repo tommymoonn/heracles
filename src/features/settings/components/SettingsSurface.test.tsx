@@ -37,19 +37,21 @@ beforeEach(() => {
 })
 
 describe('SettingsSurface', () => {
-  it('renders the approved open-column hierarchy and focuses the Settings heading', () => {
+  it('leads with the rest target, groups the rest, and focuses the Settings heading', () => {
     const themeController = controller('system')
     render(<SettingsSurface themePreferenceController={themeController} />)
 
     expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus()
     expect(
-      screen.getByText('Timer preferences and local data.'),
-    ).toBeInTheDocument()
-    expect(
       screen
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent),
-    ).toEqual(['Timer', 'Alerts', 'Data and backup', 'Safety and restore'])
+    ).toEqual([
+      'Rest between sets',
+      'Alerts',
+      'Data and backup',
+      'Safety and restore',
+    ])
 
     expect(screen.getByLabelText('Minutes')).toHaveValue(1)
     expect(screen.getByLabelText('Seconds')).toHaveValue(30)
@@ -92,6 +94,35 @@ describe('SettingsSurface', () => {
     )
   })
 
+  it('saves the rest target with Enter from either field', () => {
+    const themeController = controller()
+    render(<SettingsSurface themePreferenceController={themeController} />)
+
+    const seconds = screen.getByLabelText('Seconds')
+    fireEvent.change(seconds, { target: { value: '45' } })
+    expect(themeController.setWorkoutPreferences).not.toHaveBeenCalled()
+    fireEvent.submit(seconds)
+
+    expect(themeController.setWorkoutPreferences).toHaveBeenCalledWith({
+      defaultRestDurationMs: 105_000,
+      restSoundEnabled: true,
+      repeatRestAlertEnabled: false,
+    })
+  })
+
+  it('makes saving the main action only once the target has changed', () => {
+    render(<SettingsSurface themePreferenceController={controller()} />)
+    const save = screen.getByRole('button', { name: 'Save target' })
+    expect(save).toHaveAttribute('data-variant', 'standard')
+
+    fireEvent.change(screen.getByLabelText('Minutes'), {
+      target: { value: '4' },
+    })
+    expect(save).toHaveAttribute('data-variant', 'primary')
+    fireEvent.click(save)
+    expect(save).toHaveAttribute('data-variant', 'standard')
+  })
+
   it('validates minutes and seconds independently and focuses the first invalid field', () => {
     const themeController = controller()
     render(<SettingsSurface themePreferenceController={themeController} />)
@@ -114,10 +145,10 @@ describe('SettingsSurface', () => {
     )
     expect(minutes).toHaveFocus()
     expect(
-      screen.getByText('Use a whole number from 0 to 999.'),
+      screen.getByText('Minutes must be a whole number from 0 to 999.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Use a whole number from 0 to 59.'),
+      screen.getByText('Seconds must be a whole number from 0 to 59.'),
     ).toBeInTheDocument()
     expect(themeController.setWorkoutPreferences).not.toHaveBeenCalled()
 
@@ -131,7 +162,7 @@ describe('SettingsSurface', () => {
     const themeController = controller()
     render(<SettingsSurface themePreferenceController={themeController} />)
 
-    fireEvent.click(screen.getByRole('button', { name: '02:00' }))
+    fireEvent.click(screen.getByRole('button', { name: '2:00' }))
 
     expect(themeController.setWorkoutPreferences).toHaveBeenCalledWith({
       defaultRestDurationMs: 120_000,
@@ -140,7 +171,7 @@ describe('SettingsSurface', () => {
     })
     expect(screen.getByLabelText('Minutes')).toHaveValue(2)
     expect(screen.getByLabelText('Seconds')).toHaveValue(0)
-    expect(screen.getByRole('button', { name: '02:00' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: '2:00' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )

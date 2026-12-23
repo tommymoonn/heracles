@@ -696,6 +696,23 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   }
 }
 
+/* The line above the large figure on Records and Settings: the page's name
+   and its controls, level with the same line on the timer. */
+[data-page-top] {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+
+[data-page-top] h1 {
+  outline-offset: 4px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
 /* ------------------------------------------------------------------ */
 /* Timer chrome. On Timer the header and navigation join the stage:    */
 /* same ground, no rules, so the rest clay covers one whole page.      */

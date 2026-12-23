@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from 'react'
 
 import { exportBackup } from '../../data/backupExport'
 import {
@@ -11,12 +18,13 @@ import {
 } from '../../data/backupRestore'
 
 import type { AppSettings } from '../../../storage/settingsStorage'
-import { formatDuration } from '../../../shared/lib/duration'
-import { Button, Field, LucideIcon, Switch } from '../../../shared/ui'
+import { formatClock } from '../../../shared/lib/duration'
+import { Button, Switch } from '../../../shared/ui'
 import type {
   ThemePreferenceControllerContract,
   WorkoutPreferences,
 } from '../themePreference'
+import './settings.css'
 
 const REST_PRESETS = [60, 90, 120, 180] as const
 
@@ -50,6 +58,68 @@ function restDurationDraftFrom(milliseconds: number): RestDurationDraft {
     minutes: String(Math.floor(totalSeconds / 60)),
     seconds: String(totalSeconds % 60).padStart(2, '0'),
   }
+}
+
+type RestFigureInputProps = Readonly<{
+  id: string
+  label: string
+  value: string
+  max: number
+  invalid: boolean
+  inputRef: Ref<HTMLInputElement>
+  onChange: (value: string) => void
+}>
+
+/** One half of the rest figure. It is as wide as the digits it holds. */
+function RestFigureInput({
+  id,
+  label,
+  value,
+  max,
+  invalid,
+  inputRef,
+  onChange,
+}: RestFigureInputProps) {
+  const digits = Math.min(String(max).length, Math.max(1, value.length))
+  return (
+    <div data-rest-part>
+      <input
+        aria-describedby={invalid ? `${id}-error` : undefined}
+        aria-invalid={invalid ? true : undefined}
+        id={id}
+        inputMode="numeric"
+        max={max}
+        min={0}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onFocus={(event) => event.currentTarget.select()}
+        ref={inputRef}
+        step={1}
+        style={{ '--digits': digits } as CSSProperties}
+        type="number"
+        value={value}
+      />
+      <label htmlFor={id}>{label}</label>
+    </div>
+  )
+}
+
+type SettingsRowProps = Readonly<{
+  id: string
+  title: string
+  description: string
+  children: ReactNode
+}>
+
+function SettingsRow({ id, title, description, children }: SettingsRowProps) {
+  return (
+    <div data-settings-row>
+      <div className="min-w-0">
+        <strong id={`${id}-label`}>{title}</strong>
+        <p id={`${id}-description`}>{description}</p>
+      </div>
+      {children}
+    </div>
+  )
 }
 
 export interface SettingsSurfaceProps {
@@ -94,7 +164,6 @@ export function SettingsSurface({
     seconds: false,
   })
   const [restMessage, setRestMessage] = useState('')
-  const [restMessageIsError, setRestMessageIsError] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [dataPending, setDataPending] = useState<
     'backup' | 'import' | 'restore' | null
@@ -140,8 +209,7 @@ export function SettingsSurface({
 
     setRestErrors(nextErrors)
     if (nextErrors.minutes || nextErrors.seconds) {
-      setRestMessage('Correct the marked field and try again.')
-      setRestMessageIsError(true)
+      setRestMessage('')
       if (nextErrors.minutes) minutesInputRef.current?.focus()
       else secondsInputRef.current?.focus()
       return
@@ -157,7 +225,6 @@ export function SettingsSurface({
     }
 
     setRestMessage('Saved. Applies to new rest periods.')
-    setRestMessageIsError(false)
   }
 
   const applyRestPreset = (seconds: number) => {
@@ -174,7 +241,6 @@ export function SettingsSurface({
     setRestDraftTouched(false)
     setRestErrors({ minutes: false, seconds: false })
     setRestMessage('Saved. Applies to new rest periods.')
-    setRestMessageIsError(false)
   }
 
   const changeRestDraft = (field: keyof RestDurationDraft, value: string) => {
@@ -182,7 +248,6 @@ export function SettingsSurface({
     setRestDraftTouched(true)
     setRestErrors((current) => ({ ...current, [field]: false }))
     setRestMessage('')
-    setRestMessageIsError(false)
     setSaveError(null)
   }
 
@@ -292,363 +357,239 @@ export function SettingsSurface({
 
   return (
     <section aria-labelledby="settings-title" className="min-w-0">
-      <header className="mb-[22px] flex min-h-[66px] items-start justify-between gap-[18px] mobile-down:mb-[13px] mobile-down:min-h-[52px] mobile-down:gap-3">
-        <div className="min-w-0">
-          <h1
-            className="m-0 text-page font-semibold text-text text-balance mobile-down:text-page-mobile"
-            id="settings-title"
-            ref={headingRef}
-            tabIndex={-1}
-          >
-            Settings
-          </h1>
-          <p className="mt-2 mb-0 text-[14px] leading-[1.5] text-muted mobile-down:mt-[5px] mobile-down:text-[13px]">
-            Timer preferences and local data.
-          </p>
-        </div>
+      <header data-page-top>
+        <h1 id="settings-title" ref={headingRef} tabIndex={-1}>
+          Settings
+        </h1>
       </header>
 
-      <fieldset
-        aria-label="Settings controls"
-        className="m-0 min-w-0 border-0 p-0"
-        disabled={restoreMutationStarted}
-      >
-        <div className="grid min-w-0 grid-cols-2 items-start gap-[54px] wide-down:gap-[38px] tablet-down:grid-cols-1 tablet-down:gap-0">
-          <div className="min-w-0">
-            <section className="border-t border-line pt-[23px] pb-7 mobile-down:pt-[21px]">
-              <h2 className="mb-4 text-section font-semibold leading-[1.3] tracking-[-0.025em] text-balance">
-                Timer
-              </h2>
-              <div className="pt-4 pb-1">
-                <h3 className="m-0 text-[15px] font-semibold leading-[1.4]">
-                  Default rest target
-                </h3>
-                <p className="mt-[5px] mb-0 max-w-[60ch] text-support leading-[1.55] text-muted">
-                  Applies to your next rest period, not one already running.
-                </p>
-                <div className="mt-4 flex min-w-0 flex-wrap items-start gap-[10px] compact-down:grid compact-down:grid-cols-2">
-                  <div className="min-w-0">
-                    <Field
-                      id="rest-minutes"
-                      inputRef={minutesInputRef}
-                      inputProps={{
-                        inputMode: 'numeric',
-                        max: 999,
-                        min: 0,
-                        onChange: (event) =>
-                          changeRestDraft('minutes', event.currentTarget.value),
-                        step: 1,
-                        type: 'number',
-                        value: restDraft.minutes,
-                        className: 'compact-down:w-[76px]',
-                      }}
-                      label="Minutes"
-                      error={
-                        restErrors.minutes
-                          ? 'Use a whole number from 0 to 999.'
-                          : undefined
-                      }
-                      description="Whole numbers only."
-                      descriptionHidden
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <Field
-                      id="rest-seconds"
-                      inputRef={secondsInputRef}
-                      inputProps={{
-                        inputMode: 'numeric',
-                        max: 59,
-                        min: 0,
-                        onChange: (event) =>
-                          changeRestDraft('seconds', event.currentTarget.value),
-                        step: 1,
-                        type: 'number',
-                        value: restDraft.seconds,
-                        className: 'compact-down:w-[76px]',
-                      }}
-                      label="Seconds"
-                      error={
-                        restErrors.seconds
-                          ? 'Use a whole number from 0 to 59.'
-                          : undefined
-                      }
-                      description="Whole numbers only."
-                      descriptionHidden
-                    />
-                  </div>
-                  {/* Mirrors a Field's label row so the 44px button lines up
-                      with the 44px inputs without hard-coded offsets. */}
-                  <div className="grid gap-[7px] compact-down:col-span-2">
-                    <span
-                      aria-hidden="true"
-                      className="invisible block text-compact leading-[1.4] compact-down:hidden"
-                    >
-                      &nbsp;
-                    </span>
-                    <Button
-                      className="compact-down:w-full"
-                      onClick={saveRestDuration}
-                      variant="primary"
-                    >
-                      Save target
-                    </Button>
-                  </div>
-                </div>
-                <div
-                  aria-label="Rest target presets"
-                  className="mt-[17px] flex flex-wrap gap-2"
-                  role="group"
-                >
-                  {REST_PRESETS.map((seconds) => (
-                    <Button
-                      aria-pressed={
-                        !restDraftTouched &&
-                        settings.defaultRestDurationMs === seconds * 1_000
-                      }
-                      className="font-mono tabular-nums aria-pressed:border-text aria-pressed:bg-raised"
-                      key={seconds}
-                      onClick={() => applyRestPreset(seconds)}
-                      size="small"
-                    >
-                      {formatDuration(seconds * 1_000)}
-                    </Button>
-                  ))}
-                </div>
-                <p
-                  className={`mt-[10px] min-h-[18px] text-xs leading-[1.4] ${restMessageIsError ? 'text-danger' : 'text-muted'}`}
-                  role="status"
-                >
-                  {restMessage}
-                </p>
-              </div>
-            </section>
-
-            <section className="border-t border-line pt-[23px] pb-7 mobile-down:pt-[21px]">
-              <h2 className="mb-4 text-section font-semibold leading-[1.3] tracking-[-0.025em] text-balance">
-                Alerts
-              </h2>
-              <div className="flex min-h-[70px] min-w-0 items-center justify-between gap-[14px] border-b border-line py-[14px] compact-down:items-start">
-                <div className="min-w-0 flex-1">
-                  <span
-                    className="block text-[15px] font-semibold leading-[1.4]"
-                    id="rest-end-alert-label"
-                  >
-                    Rest-end alert
-                  </span>
-                  <p
-                    className="mt-[5px] mb-0 max-w-[60ch] text-support leading-[1.55] text-muted mobile-down:text-[13px] mobile-down:leading-[1.5]"
-                    id="rest-end-alert-description"
-                  >
-                    Play a sound when your rest target is reached.
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-none items-center gap-[9px] mobile-down:gap-[6px] compact-down:pt-0.5">
-                  <Switch
-                    aria-describedby="rest-end-alert-description"
-                    aria-labelledby="rest-end-alert-label"
-                    checked={settings.restSoundEnabled}
-                    label="Rest-end alert"
-                    onCheckedChange={(checked) =>
-                      changeWorkoutPreferences({
-                        ...workoutPreferencesFrom(settings),
-                        restSoundEnabled: checked,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-              <div className="flex min-h-[70px] min-w-0 items-center justify-between gap-[14px] border-b border-line py-[14px] compact-down:items-start">
-                <div className="min-w-0 flex-1">
-                  <span
-                    className="block text-[15px] font-semibold leading-[1.4]"
-                    id="repeat-alert-label"
-                  >
-                    Repeat alert
-                  </span>
-                  <p
-                    className="mt-[5px] mb-0 max-w-[60ch] text-support leading-[1.55] text-muted mobile-down:text-[13px] mobile-down:leading-[1.5]"
-                    id="repeat-alert-description"
-                  >
-                    {settings.restSoundEnabled
-                      ? 'Repeat the sound while a rest period is overtime.'
-                      : 'Turn on Rest-end alert to enable repeating alerts.'}
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-none items-center gap-[9px] mobile-down:gap-[6px] compact-down:pt-0.5">
-                  <Switch
-                    aria-describedby="repeat-alert-description"
-                    aria-labelledby="repeat-alert-label"
-                    checked={settings.repeatRestAlertEnabled}
-                    disabled={!settings.restSoundEnabled}
-                    label="Repeat alert"
-                    onCheckedChange={(checked) =>
-                      changeWorkoutPreferences({
-                        ...workoutPreferencesFrom(settings),
-                        repeatRestAlertEnabled: checked,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <div className="min-w-0">
-            <section className="border-t border-line pt-[23px] pb-7 mobile-down:pt-[21px]">
-              <h2 className="mb-4 text-section font-semibold leading-[1.3] tracking-[-0.025em] text-balance">
-                Data and backup
-              </h2>
-              <p className="-mt-1 mb-[18px] max-w-[62ch] text-sm leading-[1.6] text-muted text-pretty">
-                Your sessions and preferences stay on this device. There is no
-                account or cloud sync. Export a backup before clearing browser
-                storage or switching devices.
-              </p>
-
-              {dataFeedback ? (
-                <div
-                  className={`mb-4 flex items-start justify-between gap-[18px] rounded-control border px-3 py-[14px] mobile-down:flex-wrap ${dataFeedback.kind === 'error' ? 'border-danger' : 'border-line'} bg-raised`}
-                  role={dataFeedback.kind === 'error' ? 'alert' : 'status'}
-                  tabIndex={-1}
-                >
-                  <div className="min-w-0">
-                    <strong className="block text-[13px] font-semibold">
-                      {dataFeedback.title}
-                    </strong>
-                    <p className="mt-1 mb-0 text-[13px] leading-[1.5] whitespace-pre-line text-muted">
-                      {dataFeedback.message}
-                    </p>
-                  </div>
-                  <Button
-                    className="flex-none mobile-down:ml-auto"
-                    onClick={dismissDataFeedback}
-                    size="small"
-                  >
-                    Dismiss
-                  </Button>
-                </div>
-              ) : null}
-
-              <div className="flex min-h-[70px] min-w-0 items-center justify-between gap-[14px] border-b border-line py-[14px] mobile-down:gap-[14px] compact-down:items-start">
-                <div className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold leading-[1.4]">
-                    Export backup
-                  </span>
-                  <p className="mt-[5px] mb-0 max-w-[60ch] text-support leading-[1.55] text-muted mobile-down:text-[13px] mobile-down:leading-[1.5]">
-                    Download saved sessions and preferences as JSON.
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-none items-center justify-end gap-[6px] compact-down:pt-0.5">
-                  <Button
-                    className="min-w-[88px] flex-none"
-                    disabled={dataPending !== null}
-                    onClick={() => void createBackup()}
-                    size="small"
-                  >
-                    {dataPending === 'backup' ? (
-                      'Exporting…'
-                    ) : (
-                      <>
-                        <LucideIcon name="download" size={15} />
-                        Export
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex min-h-[70px] min-w-0 items-center justify-between gap-[14px] border-b border-line py-[14px] mobile-down:gap-[14px] compact-down:items-start">
-                <div className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold leading-[1.4]">
-                    Import sessions
-                  </span>
-                  <p className="mt-[5px] mb-0 max-w-[60ch] text-support leading-[1.55] text-muted mobile-down:text-[13px] mobile-down:leading-[1.5]">
-                    Add compatible sessions, keeping existing records.
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-none items-center justify-end gap-[6px] compact-down:pt-0.5">
-                  <Button
-                    className="min-w-[88px] flex-none"
-                    disabled={dataPending !== null}
-                    onClick={() => void importSessions()}
-                    size="small"
-                  >
-                    {dataPending === 'import' ? (
-                      'Importing…'
-                    ) : (
-                      <>
-                        <LucideIcon name="upload" size={15} />
-                        Import
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </section>
-
-            <section className="border-t border-line pt-[23px] pb-7 mobile-down:pt-[21px]">
-              <h2 className="mb-4 text-section font-semibold leading-[1.3] tracking-[-0.025em] text-balance">
-                Safety and restore
-              </h2>
-              <div className="flex min-h-[70px] min-w-0 items-center justify-between gap-[14px] border-b border-line py-[14px] compact-down:items-start">
-                <div className="min-w-0 flex-1">
-                  <span
-                    className="block text-[15px] font-semibold leading-[1.4]"
-                    id="confirm-actions-label"
-                  >
-                    Confirm destructive actions
-                  </span>
-                  <p
-                    className="mt-[5px] mb-0 max-w-[60ch] text-support leading-[1.55] text-muted mobile-down:text-[13px] mobile-down:leading-[1.5]"
-                    id="confirm-actions-description"
-                  >
-                    Ask before discarding a workout, undoing a set, or deleting
-                    saved sessions.
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-none items-center gap-[9px] mobile-down:gap-[6px] compact-down:pt-0.5">
-                  <Switch
-                    aria-describedby="confirm-actions-description"
-                    aria-labelledby="confirm-actions-label"
-                    checked={settings.confirmLowRiskDestructiveActions}
-                    label="Confirm destructive actions"
-                    onCheckedChange={changeConfirmationPreference}
-                  />
-                </div>
-              </div>
-
-              <div className="flex min-h-[70px] min-w-0 items-center justify-between gap-[14px] border-b border-line py-[14px] compact-down:items-start">
-                <div className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold leading-[1.4] text-danger">
-                    Restore backup
-                  </span>
-                  <p className="mt-[5px] mb-0 max-w-[60ch] text-support leading-[1.55] text-muted mobile-down:text-[13px] mobile-down:leading-[1.5]">
-                    Replace sessions and preferences, including an unfinished
-                    workout. Requires confirmation.
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-none items-center justify-end gap-[6px] compact-down:pt-0.5">
-                  <Button
-                    className="min-w-[88px] flex-none"
-                    disabled={dataPending !== null}
-                    onClick={() => void restoreInstallation()}
-                    size="small"
-                    variant="danger"
-                  >
-                    {dataPending === 'restore' ? 'Restoring…' : 'Restore'}
-                  </Button>
-                </div>
-              </div>
-            </section>
-          </div>
-        </div>
-      </fieldset>
-
       {saveError ? (
-        <p className="mt-2 text-sm font-semibold text-danger" role="alert">
+        <p data-settings-error role="alert">
           {saveError}
         </p>
       ) : null}
+
+      <fieldset
+        aria-label="Settings controls"
+        data-settings
+        disabled={restoreMutationStarted}
+      >
+        <section aria-labelledby="rest-target-title" data-rest-target>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault()
+              saveRestDuration()
+            }}
+          >
+            {/* The timer's own figure, typed into directly. */}
+            <div data-rest-figure>
+              <RestFigureInput
+                id="rest-minutes"
+                inputRef={minutesInputRef}
+                invalid={restErrors.minutes}
+                label="Minutes"
+                max={999}
+                onChange={(value) => changeRestDraft('minutes', value)}
+                value={restDraft.minutes}
+              />
+              <span aria-hidden="true" data-rest-colon>
+                :
+              </span>
+              <RestFigureInput
+                id="rest-seconds"
+                inputRef={secondsInputRef}
+                invalid={restErrors.seconds}
+                label="Seconds"
+                max={59}
+                onChange={(value) => changeRestDraft('seconds', value)}
+                value={restDraft.seconds}
+              />
+            </div>
+
+            <h2 id="rest-target-title">Rest between sets</h2>
+            <div data-rest-message>
+              <p className="text-muted" role="status">
+                {restMessage}
+              </p>
+              {restErrors.minutes ? (
+                <p className="text-danger" id="rest-minutes-error">
+                  Minutes must be a whole number from 0 to 999.
+                </p>
+              ) : null}
+              {restErrors.seconds ? (
+                <p className="text-danger" id="rest-seconds-error">
+                  Seconds must be a whole number from 0 to 59.
+                </p>
+              ) : null}
+            </div>
+
+            <div
+              aria-label="Rest target presets"
+              data-rest-presets
+              role="group"
+            >
+              {REST_PRESETS.map((seconds) => (
+                <Button
+                  aria-pressed={
+                    !restDraftTouched &&
+                    settings.defaultRestDurationMs === seconds * 1_000
+                  }
+                  className="px-0 tabular-nums aria-pressed:border-text aria-pressed:bg-raised"
+                  key={seconds}
+                  onClick={() => applyRestPreset(seconds)}
+                >
+                  {formatClock(seconds * 1_000)}
+                </Button>
+              ))}
+            </div>
+            <Button
+              fullWidth
+              type="submit"
+              variant={restDraftTouched ? 'primary' : 'standard'}
+            >
+              Save target
+            </Button>
+          </form>
+        </section>
+
+        <div data-settings-groups>
+          <section>
+            <h2>Alerts</h2>
+            <SettingsRow
+              description="Play a sound when your rest is over."
+              id="rest-end-alert"
+              title="Rest-end alert"
+            >
+              <Switch
+                aria-describedby="rest-end-alert-description"
+                aria-labelledby="rest-end-alert-label"
+                checked={settings.restSoundEnabled}
+                label="Rest-end alert"
+                onCheckedChange={(checked) =>
+                  changeWorkoutPreferences({
+                    ...workoutPreferencesFrom(settings),
+                    restSoundEnabled: checked,
+                  })
+                }
+              />
+            </SettingsRow>
+            <SettingsRow
+              description={
+                settings.restSoundEnabled
+                  ? 'Keep playing it until you stop it or do the next set.'
+                  : 'Turn on Rest-end alert to enable repeating alerts.'
+              }
+              id="repeat-alert"
+              title="Repeat alert"
+            >
+              <Switch
+                aria-describedby="repeat-alert-description"
+                aria-labelledby="repeat-alert-label"
+                checked={settings.repeatRestAlertEnabled}
+                disabled={!settings.restSoundEnabled}
+                label="Repeat alert"
+                onCheckedChange={(checked) =>
+                  changeWorkoutPreferences({
+                    ...workoutPreferencesFrom(settings),
+                    repeatRestAlertEnabled: checked,
+                  })
+                }
+              />
+            </SettingsRow>
+          </section>
+
+          <section>
+            <h2>Data and backup</h2>
+            <p data-settings-note>
+              Everything stays on this device, with no account and no cloud
+              sync. Export a backup before you clear browser storage or switch
+              devices.
+            </p>
+
+            {dataFeedback ? (
+              <div
+                data-kind={dataFeedback.kind}
+                data-settings-feedback
+                role={dataFeedback.kind === 'error' ? 'alert' : 'status'}
+              >
+                <div className="min-w-0">
+                  <strong>{dataFeedback.title}</strong>
+                  <p>{dataFeedback.message}</p>
+                </div>
+                <Button
+                  className="flex-none"
+                  onClick={dismissDataFeedback}
+                  size="small"
+                >
+                  Dismiss
+                </Button>
+              </div>
+            ) : null}
+
+            <SettingsRow
+              description="Download saved sessions and preferences as JSON."
+              id="export-backup"
+              title="Export backup"
+            >
+              <Button
+                aria-describedby="export-backup-description"
+                disabled={dataPending !== null}
+                onClick={() => void createBackup()}
+                size="small"
+              >
+                {dataPending === 'backup' ? 'Exporting…' : 'Export'}
+              </Button>
+            </SettingsRow>
+            <SettingsRow
+              description="Add sessions from a backup and keep the ones you have."
+              id="import-sessions"
+              title="Import sessions"
+            >
+              <Button
+                aria-describedby="import-sessions-description"
+                disabled={dataPending !== null}
+                onClick={() => void importSessions()}
+                size="small"
+              >
+                {dataPending === 'import' ? 'Importing…' : 'Import'}
+              </Button>
+            </SettingsRow>
+          </section>
+
+          <section>
+            <h2>Safety and restore</h2>
+            <SettingsRow
+              description="Ask before discarding a workout, undoing a set, or deleting a saved session."
+              id="confirm-actions"
+              title="Confirm destructive actions"
+            >
+              <Switch
+                aria-describedby="confirm-actions-description"
+                aria-labelledby="confirm-actions-label"
+                checked={settings.confirmLowRiskDestructiveActions}
+                label="Confirm destructive actions"
+                onCheckedChange={changeConfirmationPreference}
+              />
+            </SettingsRow>
+            <SettingsRow
+              description="Replace all sessions and preferences, and any unfinished workout. It always asks first."
+              id="restore-backup"
+              title="Restore backup"
+            >
+              <Button
+                aria-describedby="restore-backup-description"
+                disabled={dataPending !== null}
+                onClick={() => void restoreInstallation()}
+                size="small"
+                variant="danger"
+              >
+                {dataPending === 'restore' ? 'Restoring…' : 'Restore'}
+              </Button>
+            </SettingsRow>
+          </section>
+        </div>
+      </fieldset>
     </section>
   )
 }
