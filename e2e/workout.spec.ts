@@ -53,7 +53,9 @@ test('workout loop saves exactly one completed session and clears the active wor
   await page.getByRole('radio', { name: 'Recent', exact: true }).check()
   const sessions = page.getByRole('region', { name: 'Completed sessions' })
   await expect(sessions.getByRole('listitem')).toHaveCount(1)
-  await expect(sessions.getByRole('button')).toHaveAccessibleName(/· 2 sets$/)
+  await expect(sessions.getByRole('button')).toHaveAccessibleName(
+    /, 2 sets, .+ workout$/,
+  )
   await expect(sessions.getByText(/rest interval/i)).toHaveCount(0)
   await sessions.getByRole('button').click()
   await expect(

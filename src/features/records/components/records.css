@@ -1,0 +1,283 @@
+/*
+ * Records. The month is the large figure, and each session is the tally it
+ * left on the timer. No cards: rules separate the sessions.
+ *
+ * Phones and tablets stack the month over its sessions. Wide viewports put it
+ * beside them, in the same column in both views, so switching between Recent
+ * and Calendar leaves it where it is.
+ */
+[data-records] {
+  --month-size: min(20vw, 120px);
+}
+
+[data-records-top] {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+
+/* Large type has taller text boxes than glyphs: they would take the clicks
+   meant for the controls above. */
+[data-month-name] {
+  pointer-events: none;
+}
+
+[data-records-top] h1 {
+  outline-offset: 4px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+[data-records-months] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 56px;
+}
+
+[data-month-heading] {
+  min-width: 0;
+}
+
+[data-month-name],
+[data-records-statement] {
+  /* Optical: the first letter's side bearing would indent it. */
+  margin-left: -0.02em;
+  font-family: var(--font-numeral);
+  font-size: var(--month-size);
+  font-weight: 900;
+  letter-spacing: -0.005em;
+  line-height: 0.95;
+  overflow-wrap: anywhere;
+}
+
+[data-records-statement] {
+  max-width: 9ch;
+  text-wrap: balance;
+}
+
+[data-month-line] {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-records-month] > ol {
+  margin-top: 20px;
+}
+
+[data-session-list] {
+  list-style: none;
+}
+
+[data-session-list] > li {
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Rows run from edge to edge with nothing to tint, so the marks answer the
+ * pointer instead: they turn from clay to ink.
+ */
+[data-session-row] {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding-block: 17px 18px;
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 22px;
+  text-align: left;
+  transition: opacity var(--duration-press) var(--ease-out);
+}
+
+[data-session-row]:active {
+  opacity: 0.6;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-session-row]:hover [data-session-tally] {
+    color: var(--text);
+  }
+
+  [data-session-row]:hover strong {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+[data-session-line] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+
+[data-session-line] strong {
+  font-weight: 600;
+}
+
+[data-session-result] {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-session-tally],
+[data-saved-tally] {
+  display: block;
+  color: var(--clay);
+}
+
+[data-session-tally] {
+  --tally-base: 0.6px;
+
+  margin-top: 13px;
+  transition: color var(--duration-color) ease;
+}
+
+/* One stroke size for every session, so lengths compare down the page. */
+[data-session-tally] [data-set-tally][data-rows] {
+  --tally-unit: var(--tally-base);
+
+  flex-flow: row wrap;
+  column-gap: calc(var(--tally-unit) * 48);
+}
+
+[data-saved-tally] {
+  --tally-base: 1px;
+
+  margin-top: 24px;
+}
+
+/* Calendar ----------------------------------------------------------- */
+[data-records-calendar] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-calendar-activity] {
+  min-width: 0;
+  margin-top: 14px;
+}
+
+[data-calendar-day] {
+  height: 52px;
+}
+
+/* One stroke per session that day. */
+[data-activity-marks] {
+  display: flex;
+  height: 9px;
+  gap: 2px;
+}
+
+[data-activity-marker] {
+  width: 4px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 4%, 72% 100%, 28% 97%);
+}
+
+[data-selected-day] {
+  display: flex;
+  height: 300px;
+  min-width: 0;
+  flex-direction: column;
+  margin-top: 28px;
+  outline-offset: 6px;
+}
+
+[data-selected-day] > [data-session-list] {
+  min-height: 0;
+  flex: 1;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+[data-selected-day] > [data-session-list]:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The list clips whatever leaves it, so the ring goes inside, clear of text. */
+[data-selected-day] [data-session-row]:focus-visible {
+  padding-inline: 8px;
+  outline-offset: -2px;
+}
+
+@media (min-width: 601px) {
+  [data-calendar-day] {
+    height: 64px;
+  }
+}
+
+/* Wide */
+@media (min-width: 900px) {
+  [data-records] {
+    --month-column: clamp(300px, 33vw, 400px);
+    /* "September", the longest month in English, just fits. */
+    --month-size: calc(var(--month-column) * 0.235);
+  }
+
+  [data-records-months] {
+    gap: 88px;
+  }
+
+  [data-records-month],
+  [data-records-calendar] {
+    display: grid;
+    align-items: start;
+    column-gap: 56px;
+    grid-template-columns: var(--month-column) minmax(0, 1fr);
+  }
+
+  /* The month stays in view while its sessions scroll past. */
+  [data-records-month] > [data-month-heading] {
+    position: sticky;
+    top: 32px;
+  }
+
+  [data-records-month] > ol {
+    margin-top: 0;
+  }
+
+  [data-records-calendar] {
+    align-items: stretch;
+    grid-template-areas:
+      'month activity'
+      'day activity';
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  [data-records-calendar] > [data-month-heading] {
+    grid-area: month;
+  }
+
+  [data-calendar-activity] {
+    margin-top: 0;
+    grid-area: activity;
+  }
+
+  [data-calendar-day] {
+    height: 68px;
+  }
+
+  /* As tall as the grid beside it; long days scroll inside. */
+  [data-selected-day] {
+    height: auto;
+    contain: size;
+    grid-area: day;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-activity-marker] {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

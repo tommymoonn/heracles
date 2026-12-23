@@ -8,7 +8,7 @@ const sessionRow = {
   id: 'session-42',
   startedAtMs: 1_000,
   workoutDurationMs: 90_000,
-  setCount: 1,
+  completedAtMs: [40_000],
 } as const
 
 describe('SessionSummaryRow', () => {
@@ -24,7 +24,7 @@ describe('SessionSummaryRow', () => {
     )
 
     const row = screen.getByRole('button', {
-      name: 'Sep 4 · 12:00 01:30 workout · 1 set',
+      name: /^Sep 4 · 12:00, .+, 1 set, 1:30 workout$/,
     })
 
     expect(row).toBeInTheDocument()
@@ -32,6 +32,29 @@ describe('SessionSummaryRow', () => {
     expect(onOpen).toHaveBeenCalledOnce()
     expect(onOpen).toHaveBeenCalledWith('session-42')
     expect(screen.queryByText(/rest interval/i)).toBeNull()
+  })
+
+  it('draws one stroke per set, and none for an empty session', () => {
+    const props = {
+      formatDateTime: () => 'Sep 4',
+      onOpen: () => undefined,
+    }
+    const { container, rerender } = render(
+      <SessionSummaryRow
+        {...props}
+        row={{ ...sessionRow, completedAtMs: [20_000, 50_000, 80_000] }}
+      />,
+    )
+    expect(container.querySelectorAll('[data-stroke]')).toHaveLength(3)
+
+    rerender(
+      <SessionSummaryRow
+        {...props}
+        row={{ ...sessionRow, completedAtMs: [] }}
+      />,
+    )
+    expect(container.querySelector('[data-set-tally]')).toBeNull()
+    expect(screen.getByRole('button')).toHaveTextContent('No sets, 1:30')
   })
 
   it('pluralizes set metadata and forwards focus ownership to the consumer', () => {
@@ -42,12 +65,12 @@ describe('SessionSummaryRow', () => {
         formatDateTime={() => 'Sep 4 · 12:00'}
         onOpen={() => undefined}
         ref={ref}
-        row={{ ...sessionRow, setCount: 2 }}
+        row={{ ...sessionRow, completedAtMs: [20_000, 80_000] }}
       />,
     )
 
     expect(screen.getByRole('button')).toHaveAccessibleName(
-      'Sep 4 · 12:00 01:30 workout · 2 sets',
+      /, 2 sets, 1:30 workout$/,
     )
     ref.current?.focus()
     expect(ref.current).toHaveFocus()

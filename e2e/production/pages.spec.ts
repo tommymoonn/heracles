@@ -54,7 +54,7 @@ test('Pages artifact supports navigation, live correction, and saved records', a
   await expect(
     page.getByRole('radio', { name: 'Recent', exact: true }),
   ).toBeChecked()
-  await expect(page.getByText('No completed sessions yet.')).toBeVisible()
+  await expect(page.getByText('No sessions yet.')).toBeVisible()
   await expectNoHorizontalOverflow(page)
   const indicator = page.getByRole('button', { name: /return to Timer/ })
   if (!isMobile) {

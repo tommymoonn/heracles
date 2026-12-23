@@ -179,14 +179,14 @@ test('heatmap exposes activity without color and supports keyboard date selectio
   await page.getByRole('button', { name: 'Records', exact: true }).click()
   const day = await selectFixtureDay(page)
   const selected = page.getByRole('button', {
-    name: /Wednesday, January 14, 2026, 2 sessions, 01:20 workout, activity level 1 of 4/,
+    name: /Wednesday, January 14, 2026, 2 sessions, 1:20 workout, activity level 1 of 4/,
   })
   await expect(selected).toHaveAttribute('aria-pressed', 'true')
   await selected.focus()
   await page.keyboard.press('ArrowLeft')
   // Focus moves after React commits the adjacent month's grid.
   const previous = page.getByRole('button', {
-    name: /Tuesday, January 13, 2026, 0 sessions, 00:00 workout, activity level 0 of 4/,
+    name: /Tuesday, January 13, 2026, 0 sessions, 0:00 workout, activity level 0 of 4/,
   })
   await expect(previous).toBeFocused()
   await page.keyboard.press('Enter')

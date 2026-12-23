@@ -555,26 +555,26 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
     transition: none;
   }
 
-  /* Calendar heat: activity level as tint. The dot marker stays as the
+  /* Calendar heat: activity level as tint. The strokes stay as the
      non-colour indicator (forced colours, colour-vision differences). */
   :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='1'] {
-    background-color: color-mix(in srgb, var(--success) 16%, transparent);
+    background-color: color-mix(in srgb, var(--clay) 16%, transparent);
   }
 
   :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='2'] {
-    background-color: color-mix(in srgb, var(--success) 30%, transparent);
+    background-color: color-mix(in srgb, var(--clay) 30%, transparent);
   }
 
   :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='3'] {
-    background-color: color-mix(in srgb, var(--success) 45%, transparent);
+    background-color: color-mix(in srgb, var(--clay) 45%, transparent);
   }
 
   :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='4'] {
-    background-color: var(--success);
+    background-color: var(--clay);
     color: var(--canvas);
   }
 
-  /* Days outside the shown month keep only the dot: a dimmed tint would
+  /* Days outside the shown month keep only the strokes: a dimmed tint would
      fail contrast and compete with the month being read. */
   [data-calendar-day][data-outside-month] {
     background-color: transparent;

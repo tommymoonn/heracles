@@ -73,7 +73,7 @@ describe('buildRecordsListItems', () => {
       id: 'summary',
       startedAtMs: 10_000,
       workoutDurationMs: 60_000,
-      setCount: 3,
+      completedAtMs: [1_000, 2_000, 3_000],
     })
   })
 })

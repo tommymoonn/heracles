@@ -115,10 +115,9 @@ test('forced colors preserve non-color activity indicators and usable controls',
     name: /Wednesday, January 14, 2026,/,
   })
   await expect(selectedDate).toHaveAttribute('aria-pressed', 'true')
-  await expect(selectedDate.locator('[data-activity-marker]')).toHaveCSS(
-    'forced-color-adjust',
-    'none',
-  )
+  await expect(
+    selectedDate.locator('[data-activity-marker]').first(),
+  ).toHaveCSS('forced-color-adjust', 'none')
   await selectedDate.focus()
   await expect(selectedDate).toBeFocused()
   await expectNoHorizontalOverflow(page)

@@ -114,7 +114,7 @@ describe('CalendarHeatmapSurface', () => {
     renderCalendar([morning, other, evening], onOpenSession)
     fireEvent.click(
       screen.getByRole('button', {
-        name: /2026-09-03.*2 sessions.*01:00:00 workout/i,
+        name: /2026-09-03.*2 sessions.*1:00:00 workout/i,
       }),
     )
     const selectedDay = screen.getByRole('region', { name: 'Selected day' })
@@ -124,10 +124,14 @@ describe('CalendarHeatmapSurface', () => {
     const rows = within(selectedDay).getAllByRole('button', { name: /workout/ })
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveAccessibleName(
-      `time-${evening.session.startedAtMs} 35:00 workout · 0 sets`,
+      new RegExp(
+        `^time-${evening.session.startedAtMs}, .+, No sets, 35:00 workout$`,
+      ),
     )
     expect(rows[1]).toHaveAccessibleName(
-      `time-${morning.session.startedAtMs} 25:00 workout · 0 sets`,
+      new RegExp(
+        `^time-${morning.session.startedAtMs}, .+, No sets, 25:00 workout$`,
+      ),
     )
     const firstRow = rows[0]
     if (!firstRow) throw new Error('Expected at least one session row')
@@ -271,6 +275,24 @@ describe('CalendarHeatmapSurface', () => {
     expect(button).toHaveAccessibleName(
       /1 session.*45:00 workout.*activity level 2 of 4/i,
     )
+  })
+
+  it('marks a day with one stroke per session, up to four', () => {
+    const sessions = Array.from({ length: 7 }, (_, index) =>
+      completedSession({
+        id: `marks-${index}`,
+        startedAtMs: localTimestamp(2026, 8, index < 2 ? 3 : 2, 8 + index),
+        workoutDurationMs: 5 * MINUTE_MS,
+      }),
+    )
+    renderCalendar(sessions)
+    const marks = (day: RegExp) =>
+      screen
+        .getByRole('button', { name: day })
+        .querySelectorAll('[data-activity-marker]')
+    expect(marks(/2026-09-04/)).toHaveLength(0)
+    expect(marks(/2026-09-03/)).toHaveLength(2)
+    expect(marks(/2026-09-02/)).toHaveLength(4)
   })
 
   it('keeps zero-session selected days and their message visible', () => {

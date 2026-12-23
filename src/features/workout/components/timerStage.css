@@ -121,45 +121,6 @@
   margin-top: 26px;
 }
 
-[data-set-tally] {
-  --tally-unit: var(--tally-base);
-
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--tally-unit) * 12);
-}
-
-/* Long workouts: strokes shrink so the space they take stays the same. */
-[data-set-tally][data-rows='3'] {
-  --tally-unit: calc(var(--tally-base) * 0.62);
-}
-
-[data-set-tally]:not(
-  [data-rows='0'],
-  [data-rows='1'],
-  [data-rows='2'],
-  [data-rows='3']
-) {
-  --tally-unit: calc(var(--tally-base) * 0.45);
-}
-
-[data-tally-row] {
-  display: flex;
-  height: calc(var(--tally-unit) * 46);
-}
-
-[data-stroke] {
-  flex: none;
-  width: calc(var(--tally-unit) * 9);
-  margin-left: calc(var(--tally-unit) * var(--gap, 0));
-  background: currentColor;
-  clip-path: polygon(0 0, 100% 4%, 68% 100%, 34% 97%);
-}
-
-[data-stroke='next'] {
-  opacity: 0.28;
-}
-
 [data-stage-row] {
   display: flex;
   min-height: 46px;
@@ -292,12 +253,6 @@
     margin-top: 22px;
   }
 
-  /* Two rows of twelve fit side by side; the wide gap keeps them apart. */
-  [data-set-tally] {
-    flex-flow: row wrap;
-    column-gap: calc(var(--tally-unit) * 52);
-  }
-
   [data-stage-actions] {
     display: block;
     align-self: end;
@@ -388,10 +343,5 @@ html[data-theme='light'] [data-rest-clay-lift] {
   [data-rest-clay],
   html[data-theme='light'] [data-rest-clay-lift] {
     display: none;
-  }
-
-  [data-stroke] {
-    background: CanvasText;
-    forced-color-adjust: none;
   }
 }

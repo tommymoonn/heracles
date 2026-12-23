@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 
 import { prefersReducedMotion } from '../../../shared/lib/reducedMotion'
+import './setTally.css'
 
 /** Twelve labours: a full row is twelve sets. */
 const SETS_PER_ROW = 12

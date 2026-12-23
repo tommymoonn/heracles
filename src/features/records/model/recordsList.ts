@@ -7,7 +7,8 @@ export type RecordsListItem = Readonly<{
   id: string
   startedAtMs: number
   workoutDurationMs: number
-  setCount: number
+  /** Active time at which each set was completed, oldest first. */
+  completedAtMs: readonly number[]
 }>
 
 export function buildRecordsListItems(
@@ -27,6 +28,8 @@ export function buildRecordsListItems(
         completed.session,
         completed.finishedAtMs,
       ),
-      setCount: completed.session.sets.length,
+      completedAtMs: completed.session.sets.map(
+        (set) => set.activeElapsedAtCompletionMs,
+      ),
     }))
 }

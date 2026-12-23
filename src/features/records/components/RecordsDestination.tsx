@@ -4,7 +4,10 @@ import { Button, LucideIcon, SegmentedControl } from '../../../shared/ui'
 import type { RecordsSessionLoader } from '../recordsData'
 import { buildRecordsListItems } from '../model/recordsList'
 import { CalendarHeatmapSurface } from './CalendarHeatmapSurface'
+import { MonthHeading } from './MonthHeading'
 import { SessionSummaryRow } from './SessionSummaryRow'
+import { SetTally } from '../../workout/components/SetTally'
+import './records.css'
 
 export type RecordsRepresentation = 'list' | 'calendar'
 export type RecordsOpenSessionContext =
@@ -35,13 +38,6 @@ const groupMonth = new Intl.DateTimeFormat(undefined, {
   month: 'long',
   year: 'numeric',
 })
-
-/** "9h 40m" / "48m": a month's total at a glance. */
-function formatTotal(durationMs: number) {
-  const minutes = Math.round(durationMs / 60_000)
-  const hours = Math.floor(minutes / 60)
-  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`
-}
 
 export type RecordsDestinationProps = Readonly<{
   loadSessions: RecordsSessionLoader
@@ -127,30 +123,18 @@ export function RecordsDestination({
   }
 
   return (
-    <section aria-labelledby="records-title" className="min-w-0">
-      <header className="mb-[22px] flex min-h-[66px] items-start justify-between gap-[18px] mobile-down:mb-[13px] mobile-down:min-h-[52px] mobile-down:flex-wrap mobile-down:gap-3">
-        <div>
-          <h1
-            className="text-page mobile-down:text-page-mobile"
-            id="records-title"
-            ref={titleRef}
-            tabIndex={-1}
-          >
-            Records
-          </h1>
-          <p className="mt-2 text-sm leading-normal text-muted mobile-down:mt-[5px] mobile-down:text-[13px]">
-            Saved sessions on this device.
-          </p>
-        </div>
-        <div className="mobile-down:w-full mobile-down:[&_fieldset]:grid mobile-down:[&_fieldset]:w-full mobile-down:[&_fieldset]:grid-cols-2">
-          <SegmentedControl
-            label="Records representation"
-            name="records-representation"
-            onChange={setRepresentation}
-            options={representationOptions}
-            value={representation}
-          />
-        </div>
+    <section aria-labelledby="records-title" className="min-w-0" data-records>
+      <header data-records-top>
+        <h1 id="records-title" ref={titleRef} tabIndex={-1}>
+          Records
+        </h1>
+        <SegmentedControl
+          label="Records representation"
+          name="records-representation"
+          onChange={setRepresentation}
+          options={representationOptions}
+          value={representation}
+        />
       </header>
       <section aria-label="Records content" className="min-w-0">
         {loadState.status === 'loading' ? (
@@ -158,39 +142,32 @@ export function RecordsDestination({
             {/* Same geometry as the loaded list so nothing moves when the
                 sessions arrive. */}
             <p className="sr-only">Loading local records…</p>
-            <div className="mb-2 flex h-[15px] items-center px-1">
-              <div className="h-2.5 w-28 rounded-[2px] bg-raised" />
-            </div>
-            <div className="overflow-hidden rounded-control border border-line bg-surface forced-colors:border-[CanvasText]">
-              {Array.from({ length: 5 }, (_, index) => (
+            <div aria-hidden="true" data-records-month>
+              <div data-month-heading>
                 <div
-                  aria-hidden="true"
-                  className="grid min-h-[76px] grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-6 border-b border-line px-5 last:border-b-0 mobile-down:gap-3 mobile-down:px-4"
-                  key={index}
+                  className="w-[70%] rounded-[4px] bg-raised"
+                  data-month-name
                 >
-                  <div className="space-y-2.5">
-                    <div className="h-3 w-[38%] rounded-[2px] bg-raised" />
-                    <div className="h-3 w-[26%] rounded-[2px] bg-raised" />
-                  </div>
-                  <div className="w-14 space-y-2.5">
-                    <div className="h-3 rounded-[2px] bg-raised" />
-                    <div className="ml-auto h-3 w-9 rounded-[2px] bg-raised" />
-                  </div>
-                  <div />
+                  &nbsp;
                 </div>
-              ))}
+                <div data-month-line>
+                  <div className="h-3 w-32 rounded-[2px] bg-raised" />
+                </div>
+              </div>
+              <ol data-session-list>
+                {Array.from({ length: 5 }, (_, index) => (
+                  <li className="space-y-5 py-[22px]" key={index}>
+                    <div className="h-3 w-[38%] rounded-[2px] bg-raised" />
+                    <div className="h-6 w-[60%] rounded-[2px] bg-raised" />
+                  </li>
+                ))}
+              </ol>
             </div>
           </div>
         ) : null}
         {loadState.status === 'error' ? (
-          <div
-            className="rounded-control border border-line bg-surface px-6 py-12 forced-colors:border-[CanvasText]"
-            role="alert"
-          >
-            <span className="text-overline uppercase text-danger">
-              Records unavailable
-            </span>
-            <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em]">
+          <div className="py-6" role="alert">
+            <h2 className="text-[22px] font-semibold tracking-[-0.02em]">
               Records could not be loaded
             </h2>
             <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-muted">
@@ -208,13 +185,15 @@ export function RecordsDestination({
           </div>
         ) : null}
         {loadState.status === 'loaded' && rows.length === 0 ? (
-          <div className="rounded-control border border-line bg-surface px-6 py-[50px] forced-colors:border-[CanvasText]">
-            <h2 className="text-xl font-semibold tracking-[-0.02em]">
-              No completed sessions yet.
-            </h2>
-            <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-muted">
-              Saved workouts will appear here in chronological order. Sessions
-              stay on this device.
+          <div data-records-empty>
+            <h2 data-records-statement>No sessions yet.</h2>
+            {/* The stroke the first set will cut. */}
+            <span aria-hidden="true" data-saved-tally>
+              <SetTally completedAtMs={[]} showNext />
+            </span>
+            <p className="mt-6 max-w-[44ch] text-[15px] leading-relaxed text-muted">
+              Every set you finish cuts a mark like this one. Saved workouts
+              keep theirs here, on this device.
             </p>
             {onStartWorkout ? (
               <Button
@@ -251,31 +230,15 @@ export function RecordsDestination({
         {loadState.status === 'loaded' &&
         rows.length > 0 &&
         representation === 'list' ? (
-          <section
-            aria-label="Completed sessions"
-            className="grid grid-cols-1 gap-8"
-          >
+          <section aria-label="Completed sessions" data-records-months>
             {groups.map(([month, monthRows]) => (
-              <div key={month}>
-                <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
-                  <h2 className="text-overline text-muted uppercase">
-                    {month}
-                  </h2>
-                  <span className="text-xs text-subtle tabular-nums">
-                    {monthRows.length}{' '}
-                    {monthRows.length === 1 ? 'session' : 'sessions'} ·{' '}
-                    {formatTotal(
-                      monthRows.reduce(
-                        (total, row) => total + row.workoutDurationMs,
-                        0,
-                      ),
-                    )}
-                  </span>
-                </div>
-                <ol
-                  aria-label={month}
-                  className="m-0 list-none overflow-hidden rounded-control border border-line bg-surface p-0 forced-colors:border-[CanvasText] [&_li:last-child>button]:border-b-0"
-                >
+              <div data-records-month key={month}>
+                <MonthHeading
+                  month={monthRows[0]?.startedAtMs ?? 0}
+                  referenceTimestampMs={calendarReferenceTimestampMs}
+                  rows={monthRows}
+                />
+                <ol aria-label={month} data-session-list>
                   {monthRows.map((row) => (
                     <li key={row.id}>
                       <SessionSummaryRow

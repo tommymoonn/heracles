@@ -41,7 +41,7 @@ test('backup download and import distinguish duplicates, conflicts and new sessi
   const list = page.getByRole('region', { name: 'Completed sessions' })
   await expect(list.getByRole('listitem')).toHaveCount(2)
   await expect(list.getByRole('button').last()).toHaveAccessibleName(
-    /00:40 workout/,
+    /0:40 workout/,
   )
 })
 

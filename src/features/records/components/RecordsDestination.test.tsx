@@ -47,9 +47,7 @@ describe('RecordsDestination', () => {
       />,
     )
 
-    expect(
-      await screen.findByText('No completed sessions yet.'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('No sessions yet.')).toBeInTheDocument()
     expect(screen.getAllByRole('radio')).toEqual([
       screen.getByRole('radio', { name: 'Recent' }),
       screen.getByRole('radio', { name: 'Calendar' }),
@@ -77,8 +75,40 @@ describe('RecordsDestination', () => {
     const rows = await screen.findAllByRole('button', { name: /date-/ })
 
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveAccessibleName('date-100000 01:30 workout · 2 sets')
-    expect(rows[1]).toHaveAccessibleName('date-1000 01:00 workout · 2 sets')
+    expect(rows[0]).toHaveAccessibleName(
+      /^date-100000, .+, 2 sets, 1:30 workout$/,
+    )
+    expect(rows[1]).toHaveAccessibleName(
+      /^date-1000, .+, 2 sets, 1:00 workout$/,
+    )
+  })
+
+  it('groups sessions by month, with a total and the year once it is past', async () => {
+    const at = (year: number, month: number, day: number) =>
+      new Date(year, month, day, 12).getTime()
+    const session = (id: string, startedAtMs: number, minutes: number) =>
+      completedSession(id, startedAtMs, startedAtMs + minutes * 60_000)
+
+    render(
+      <RecordsDestination
+        calendarReferenceTimestampMs={at(2026, 0, 15)}
+        loadSessions={async () => [
+          session('a', at(2026, 0, 14), 50),
+          session('b', at(2026, 0, 12), 25),
+          session('c', at(2025, 11, 30), 40),
+        ]}
+        onOpenSession={() => undefined}
+      />,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'January 2026' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('2 sessions, 1h 15m')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'December 2025' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('1 session in 2025, 40m')).toBeInTheDocument()
   })
 
   it('shows an explicit empty history state in List', async () => {
@@ -90,11 +120,9 @@ describe('RecordsDestination', () => {
       />,
     )
 
+    expect(await screen.findByText('No sessions yet.')).toBeInTheDocument()
     expect(
-      await screen.findByText('No completed sessions yet.'),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(/Saved workouts will appear here/),
+      screen.getByText(/Saved workouts keep theirs here/),
     ).toBeInTheDocument()
   })
 
@@ -128,7 +156,7 @@ describe('RecordsDestination', () => {
     ).toBeInTheDocument()
 
     fireEvent.click(screen.getByLabelText('Recent'))
-    expect(screen.getByText('No completed sessions yet.')).toBeInTheDocument()
+    expect(screen.getByText('No sessions yet.')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Recent' })).toBeChecked()
 
     fireEvent.click(screen.getByLabelText('Calendar'))
@@ -200,9 +228,7 @@ describe('RecordsDestination', () => {
     expect(screen.getByLabelText('Calendar')).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }))
 
-    expect(
-      await screen.findByText('No completed sessions yet.'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('No sessions yet.')).toBeInTheDocument()
     expect(screen.getByLabelText('Calendar')).toBeChecked()
     expect(loadSessions).toHaveBeenCalledTimes(2)
   })

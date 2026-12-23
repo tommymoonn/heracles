@@ -254,9 +254,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Records' }))
     fireEvent.click(screen.getByLabelText('Recent'))
 
-    expect(
-      await screen.findByText('No completed sessions yet.'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('No sessions yet.')).toBeInTheDocument()
     expect(screen.queryByText('active-session')).toBeNull()
     expect(recordsLoader).toHaveBeenCalledTimes(1)
     expect(dispose).not.toHaveBeenCalled()
@@ -389,8 +387,10 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Saved session' })).toHaveFocus()
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to Records' }))
-    await screen.findByText('No completed sessions yet.')
-    expect(screen.getByRole('heading', { name: 'Records' })).toHaveFocus()
+    await screen.findByText('No sessions yet.')
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Records' })).toHaveFocus(),
+    )
     expect(recordsLoader).toHaveBeenCalledTimes(2)
   })
 

@@ -38,12 +38,14 @@ test('Recent and Calendar retain origin, selected day, focus, and real session i
   const listRow = list.getByRole('button').first()
   expect(accessibleName).not.toBeNull()
   await expect(listRow).toHaveAttribute('aria-label', accessibleName ?? '')
-  const contentWidth = await page
-    .locator('main')
+  // The whole row is the target, not only its text.
+  const listWidth = await list
+    .getByRole('list')
+    .first()
     .evaluate((el) => el.clientWidth)
   expect(
     await listRow.evaluate((el) => el.getBoundingClientRect().width),
-  ).toBeGreaterThanOrEqual(contentWidth - 2)
+  ).toBeGreaterThanOrEqual(listWidth)
   await listRow.click()
   await page
     .getByRole('button', { name: 'Back to Records', exact: true })
@@ -106,10 +108,10 @@ test('saved-session deletion is keyboard safe and durable under Strict Mode', as
     page.getByRole('heading', { name: 'Records', exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByText('No completed sessions yet.', { exact: true }),
+    page.getByText('No sessions yet.', { exact: true }),
   ).toBeVisible()
   await page.reload()
   await expect(
-    page.getByText('No completed sessions yet.', { exact: true }),
+    page.getByText('No sessions yet.', { exact: true }),
   ).toBeVisible()
 })

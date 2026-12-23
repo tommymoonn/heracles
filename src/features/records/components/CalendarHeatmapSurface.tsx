@@ -11,7 +11,7 @@ import {
   calculateActiveDurationMs,
   type CompletedWorkoutState,
 } from '../../workout'
-import { formatDuration } from '../../../shared/lib/duration'
+import { formatClock } from '../../../shared/lib/duration'
 import {
   Button,
   IconButton,
@@ -24,7 +24,12 @@ import {
   getCalendarActivityLevel,
 } from '../model/calendarActivity'
 import { buildRecordsListItems } from '../model/recordsList'
+import { MonthHeading } from './MonthHeading'
 import { SessionSummaryRow } from './SessionSummaryRow'
+import './records.css'
+
+/** More strokes than this no longer fit a day on a phone. */
+const MAX_DAY_MARKS = 4
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
@@ -52,7 +57,7 @@ function dayTooltip(
   workoutDurationMs: number,
 ) {
   if (sessionCount === 0) return `${dateLabel} · No sessions`
-  return `${dateLabel} · ${sessionCount} ${sessionCount === 1 ? 'session' : 'sessions'}, ${formatDuration(workoutDurationMs)}`
+  return `${dateLabel} · ${sessionCount} ${sessionCount === 1 ? 'session' : 'sessions'}, ${formatClock(workoutDurationMs)}`
 }
 
 const sessionFormatter = new Intl.DateTimeFormat(undefined, {
@@ -168,6 +173,13 @@ export function CalendarHeatmapSurface({
       isFuture: key > referenceKey,
     }
   })
+  const monthRows = useMemo(
+    () =>
+      buildRecordsListItems(sessions).filter(
+        (row) => monthKey(new Date(row.startedAtMs)) === displayMonth,
+      ),
+    [displayMonth, sessions],
+  )
   const selectedDay = dayByKey.get(selectedDateKey)
   const selectedRows = buildRecordsListItems(selectedDay?.sessions ?? [])
 
@@ -237,16 +249,10 @@ export function CalendarHeatmapSurface({
     )
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(250px,1fr)] overflow-hidden rounded-control border border-line bg-surface wide-down:grid-cols-[minmax(0,1.8fr)_minmax(220px,1fr)] tablet-down:grid-cols-1 forced-colors:border-[CanvasText]">
-      <section
-        aria-label="Calendar activity"
-        className="min-w-0 px-6 pt-[23px] pb-5 tablet-down:px-5 mobile-down:px-3 mobile-down:pt-4"
-      >
-        <div className="flex items-center justify-between gap-3 pb-[18px] mobile-down:pb-2.5">
-          <h2 className="text-xl font-semibold tracking-[-0.02em] mobile-down:text-lg">
-            {monthFormatter.format(monthStart)}
-          </h2>
-          <div className="flex items-center gap-[5px]">
+    <div data-records-calendar>
+      <MonthHeading
+        controls={
+          <div className="flex flex-none items-center gap-[5px]">
             <Button
               onClick={() => {
                 const needsRender =
@@ -277,11 +283,13 @@ export function CalendarHeatmapSurface({
               </IconButton>
             </TooltipGroup>
           </div>
-        </div>
-        <div
-          aria-live="polite"
-          className="flex min-h-[52px] items-center justify-between gap-3 border-t border-line py-2 text-[13px] mobile-down:min-h-[46px] mobile-down:py-[7px]"
-        >
+        }
+        month={monthStart}
+        referenceTimestampMs={referenceTimestampMs}
+        rows={monthRows}
+      />
+      <section aria-label="Calendar activity" data-calendar-activity>
+        <div className="flex min-h-[46px] items-center justify-between gap-3 text-[13px] min-[900px]:hidden">
           <span className="min-w-0 flex-1">
             <strong className="font-semibold mobile-down:block">
               {shortFormatter.format(dateFromKey(selectedDateKey))}
@@ -341,9 +349,9 @@ export function CalendarHeatmapSurface({
                         )}
                       >
                         <button
-                          aria-label={`${formatDate(key)}, ${day?.sessions.length ?? 0} ${(day?.sessions.length ?? 0) === 1 ? 'session' : 'sessions'}, ${formatDuration(day?.totalWorkoutDurationMs ?? 0)} workout, activity level ${day?.level ?? 0} of 4${selectedDateKey === key ? ', selected' : ''}`}
+                          aria-label={`${formatDate(key)}, ${day?.sessions.length ?? 0} ${(day?.sessions.length ?? 0) === 1 ? 'session' : 'sessions'}, ${formatClock(day?.totalWorkoutDurationMs ?? 0)} workout, activity level ${day?.level ?? 0} of 4${selectedDateKey === key ? ', selected' : ''}`}
                           aria-pressed={selectedDateKey === key}
-                          className={`press flex h-14 w-full flex-col items-center justify-center gap-[5px] rounded-control border border-transparent text-sm tabular-nums mobile-down:h-12 compact-down:h-11 compact-down:text-[13px] ${selectedDateKey === key ? 'font-bold shadow-[inset_0_0_0_2px_var(--text)] forced-colors:border-[CanvasText]' : ''} ${day?.level ? '' : 'hover:bg-raised'} ${inMonth ? '' : 'font-normal'} ${key === referenceKey ? 'underline decoration-2 underline-offset-[5px]' : ''} ${isFuture ? 'cursor-not-allowed opacity-30' : ''} focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2`}
+                          className={`press flex w-full flex-col items-center justify-center gap-[5px] rounded-control border border-transparent text-sm tabular-nums compact-down:text-[13px] ${selectedDateKey === key ? 'font-bold shadow-[inset_0_0_0_2px_var(--text)] forced-colors:border-[CanvasText]' : ''} ${day?.level ? '' : 'hover:bg-raised'} ${inMonth ? '' : 'font-normal'} ${key === referenceKey ? 'underline decoration-2 underline-offset-[5px]' : ''} ${isFuture ? 'cursor-not-allowed opacity-30' : ''} focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2`}
                           data-calendar-day
                           data-outside-month={inMonth ? undefined : ''}
                           data-activity-level={day?.level ?? 0}
@@ -359,15 +367,16 @@ export function CalendarHeatmapSurface({
                           type="button"
                         >
                           <span>{date.getDate()}</span>
-                          {day?.sessions.length ? (
-                            <span
-                              aria-hidden="true"
-                              data-activity-marker
-                              className="size-[5px] rounded-full bg-current opacity-70 forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText] forced-colors:opacity-100"
-                            />
-                          ) : (
-                            <span aria-hidden="true" className="size-[5px]" />
-                          )}
+                          <span aria-hidden="true" data-activity-marks>
+                            {day?.sessions
+                              .slice(0, MAX_DAY_MARKS)
+                              .map((completed) => (
+                                <span
+                                  data-activity-marker
+                                  key={completed.session.id}
+                                />
+                              ))}
+                          </span>
                         </button>
                       </Tip>
                     </div>
@@ -394,31 +403,29 @@ export function CalendarHeatmapSurface({
       </section>
       <section
         aria-label="Selected day"
-        className="flex min-w-0 flex-col overflow-hidden border-l border-line px-5 py-[25px] min-[821px]:[contain:size] tablet-down:h-[260px] tablet-down:border-t tablet-down:border-l-0 mobile-down:px-4 mobile-down:py-5"
+        data-selected-day
         id="selected-day-results"
         ref={selectedDayRef}
         tabIndex={-1}
       >
-        <span className="text-overline uppercase text-subtle">
-          Selected day
-        </span>
-        <h2 className="mt-2 text-section">
-          {selectedDayFormatter.format(dateFromKey(selectedDateKey))}
-        </h2>
-        <p className="mt-2 mb-[14px] text-[13px] text-muted">
-          {selectedRows.length
-            ? `${selectedRows.length} saved ${selectedRows.length === 1 ? 'session' : 'sessions'}`
-            : 'No saved sessions on this day.'}
-        </p>
+        <div aria-live="polite">
+          <h2 className="text-section">
+            {selectedDayFormatter.format(dateFromKey(selectedDateKey))}
+          </h2>
+          <p className="mt-1 mb-[14px] text-[13px] text-muted">
+            {selectedRows.length
+              ? `${selectedRows.length} saved ${selectedRows.length === 1 ? 'session' : 'sessions'}`
+              : 'No saved sessions on this day.'}
+          </p>
+        </div>
         <ol
           aria-label="Saved sessions on selected day"
-          className="min-h-0 flex-1 list-none overflow-y-auto p-0 overscroll-contain focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-2px]"
+          data-session-list
           tabIndex={selectedRows.length > 0 ? 0 : undefined}
         >
           {selectedRows.map((row) => (
             <li key={row.id}>
               <SessionSummaryRow
-                compact
                 formatDateTime={formatDateTime}
                 onOpen={(sessionId) =>
                   onOpenSession(sessionId, selectedDateKey)
@@ -428,6 +435,7 @@ export function CalendarHeatmapSurface({
                   else selectedRowRefs.current.delete(row.id)
                 }}
                 row={row}
+                timeOnly
               />
             </li>
           ))}
