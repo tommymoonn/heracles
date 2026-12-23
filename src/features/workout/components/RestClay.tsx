@@ -1,9 +1,13 @@
 import { useLayoutEffect, useRef } from 'react'
 
+import { recolorAtOnce } from '../../../shared/lib/recolorAtOnce'
 import { prefersReducedMotion } from '../../../shared/lib/reducedMotion'
 
 const RISE_MS = 400
 const SETTLE_MS = 240
+/** Saving a workout: slower than a rest, and it stays. */
+export const FIRE_MS = 620
+export const FIRE_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)'
 /** Re-sync when the picture is this far from the clock (sleep, throttling). */
 const DRIFT_TOLERANCE_MS = 1_500
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
@@ -14,10 +18,21 @@ export type RestClayProps = Readonly<{
   targetMs: number
   /** False while paused: the level holds. */
   running: boolean
+  /** The workout is saved: clay covers the page and holds. */
+  fired?: boolean
 }>
 
 function transformAt(level: number) {
   return `translateY(${((1 - level) * 100).toFixed(3)}%)`
+}
+
+/** While any clay shows, the stage wears one color (see app.css). */
+function setShowing(element: HTMLElement, showing: boolean) {
+  if ('showing' in element.dataset === showing) return
+  recolorAtOnce(() => {
+    if (showing) element.dataset.showing = ''
+    else delete element.dataset.showing
+  })
 }
 
 type Move = Readonly<{
@@ -51,15 +66,23 @@ function readLevel(element: HTMLElement) {
  * Every change (a new rest, ±10 seconds, undo, pause) starts from the level on
  * screen, so it can be interrupted at any point.
  */
-export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
+export function RestClay({
+  remainingMs,
+  targetMs,
+  running,
+  fired = false,
+}: RestClayProps) {
   const ref = useRef<HTMLDivElement>(null)
   const liftRef = useRef<HTMLDivElement>(null)
   const animationRef = useRef<Move | null>(null)
   const seedRef = useRef<string | null>(null)
-  const level =
-    targetMs > 0 ? Math.min(1, Math.max(0, remainingMs / targetMs)) : 0
-  const draining = running && level > 0
-  const seed = `${draining}:${level > 0 ? targetMs : 0}`
+  const level = fired
+    ? 1
+    : targetMs > 0
+      ? Math.min(1, Math.max(0, remainingMs / targetMs))
+      : 0
+  const draining = running && !fired && level > 0
+  const seed = fired ? 'fired' : `${draining}:${level > 0 ? targetMs : 0}`
 
   function hasDrifted(expectedMs: number) {
     const current = animationRef.current
@@ -78,8 +101,7 @@ export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
     // The resting position. Animations play over it.
     element.style.transform = transformAt(level)
     if (liftRef.current) liftRef.current.style.transform = transformAt(level)
-    // While any clay shows, figures wear its color (see app.css).
-    if (level > 0) element.dataset.showing = ''
+    if (level > 0) setShowing(element, true)
 
     const firstPaint = seedRef.current === null
     if (seedRef.current === seed && !(draining && hasDrifted(remainingMs))) {
@@ -90,7 +112,7 @@ export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
     cancelMove(animationRef.current)
     animationRef.current = null
     if (typeof element.animate !== 'function') {
-      if (level === 0) delete element.dataset.showing
+      if (level === 0) setShowing(element, false)
       return
     }
     const play = (keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
@@ -107,7 +129,7 @@ export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
     const from = firstPaint || shown === null ? level : shown
 
     if (level === 0 && (from <= 0.001 || prefersReducedMotion())) {
-      delete element.dataset.showing
+      setShowing(element, false)
       return
     }
 
@@ -138,11 +160,13 @@ export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
     } else if (Math.abs(from - level) > 0.001) {
       const animation = play(
         [{ transform: transformAt(from) }, { transform: transformAt(level) }],
-        { duration: SETTLE_MS, easing: EASE_OUT },
+        fired
+          ? { duration: FIRE_MS, easing: FIRE_EASING }
+          : { duration: SETTLE_MS, easing: EASE_OUT },
       )
       if (level === 0) {
         void animation.finished.then(
-          () => delete element.dataset.showing,
+          () => setShowing(element, false),
           // Cancelled: a newer level took over and owns the attribute.
           () => undefined,
         )

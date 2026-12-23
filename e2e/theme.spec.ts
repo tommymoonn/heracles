@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, startWorkout, test } from './fixtures'
 import { importFixture } from './support/backupFixture'
 
 test('switching themes changes every control at once', async ({ page }) => {
@@ -23,7 +23,7 @@ test('switching themes changes every control at once', async ({ page }) => {
         changed: document.documentElement.dataset.theme !== before,
         fading,
         // Left behind, it would switch off every hover fade in the app.
-        held: 'themeSwitching' in document.documentElement.dataset,
+        held: 'recoloring' in document.documentElement.dataset,
       }
     })
     expect(switched, destination).toEqual({
@@ -32,4 +32,31 @@ test('switching themes changes every control at once', async ({ page }) => {
       held: false,
     })
   }
+})
+
+test('the rest clay recolors every control at once', async ({ page }) => {
+  await startWorkout(page)
+  // By key, with the pointer away: hovering has fades of its own.
+  await page.mouse.move(0, 0)
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map(({ finished }) => finished)),
+  )
+  await page.evaluate(() => {
+    const fading: string[] = []
+    Object.assign(window, { fading })
+    document.addEventListener('transitionstart', ({ propertyName }) => {
+      if (/color|fill|stroke/.test(propertyName)) fading.push(propertyName)
+    })
+  })
+  await page.keyboard.press('Space')
+  await expect(page.locator('[data-rest-clay][data-showing]')).toBeAttached()
+  await expect(
+    page.getByRole('button', { name: 'Set 2 done', exact: true }),
+  ).toBeEnabled()
+  await page.clock.runFor(100)
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { fading: string[] }).fading,
+    ),
+  ).toEqual([])
 })

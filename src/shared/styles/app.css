@@ -456,6 +456,12 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   &:active:not(:disabled, [aria-disabled='true']) {
     scale: var(--press-scale);
   }
+
+  /* Every timer action disables the controls while it is written, usually for
+     a frame or two. Dimming waits, or each tap would make them all flicker. */
+  &:disabled {
+    transition-delay: 0s, 150ms, 150ms, 150ms, 150ms, 150ms;
+  }
 }
 
 /* Full-width rows: colour only. Scaling a wide row reads as a wobble. */
@@ -469,9 +475,9 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   }
 }
 
-/* A theme switch lands everywhere at once: no color fades while it happens.
+/* See recolorAtOnce.ts: no color fades while the page changes its colors.
    Movement stays, so the pressed button still finishes its bounce. */
-html[data-theme-switching] * {
+html[data-recoloring] * {
   transition-property: opacity, scale, translate, transform !important;
 }
 

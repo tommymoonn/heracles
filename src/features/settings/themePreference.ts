@@ -1,3 +1,4 @@
+import { recolorAtOnce } from '../../shared/lib/recolorAtOnce'
 import {
   DEFAULT_APP_SETTINGS,
   SettingsStorage,
@@ -116,13 +117,9 @@ export class ThemePreferenceController implements ThemePreferenceControllerContr
   private applyCurrentTheme() {
     const theme = this.getPreference()
     const { root } = this.options
-    // Controls fade their colors on hover and press. Left on, they would fade
-    // between themes too, showing the old colors on the new page. Reading the
-    // layout settles the new colors before the fades come back.
-    root.dataset.themeSwitching = ''
-    root.dataset.theme = theme
-    void root.offsetWidth
-    delete root.dataset.themeSwitching
+    recolorAtOnce(() => {
+      root.dataset.theme = theme
+    })
     root.ownerDocument
       .getElementById('heracles-favicon')
       ?.setAttribute('href', `./favicon-${theme}.svg`)
