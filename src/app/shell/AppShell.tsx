@@ -230,13 +230,19 @@ export function AppShell({
           <div className="mx-auto flex h-full w-[calc(100%-48px)] max-w-[1144px] items-center gap-[40px] wide-down:gap-[28px] tablet-down:gap-4 tablet-down:w-[calc(100%-40px)] mobile-down:w-[calc(100%-32px)] mobile-down:gap-[10px]">
             <button
               aria-label="Heracles, Timer"
-              className="press inline-flex flex-none items-center gap-[11px] rounded-control border-0 bg-transparent p-0 text-[14px] font-semibold tracking-[0.08em] text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[4px]"
+              className="inline-flex h-9 flex-none items-center rounded-control border-0 bg-transparent p-0 text-[14px] font-semibold tracking-[0.08em] text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[2px] pointer-coarse:h-11"
+              data-brand
               disabled={interactionDisabled}
               onClick={() => navigate('timer')}
               type="button"
             >
-              <BrandMark theme={theme} />
-              <span>HERACLES</span>
+              <span
+                className="inline-flex items-center gap-[11px]"
+                data-brand-lockup
+              >
+                <BrandMark theme={theme} />
+                <span>HERACLES</span>
+              </span>
             </button>
 
             <nav

@@ -381,6 +381,7 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   --duration-sheet-out: 220ms;
 
   --press-scale: 0.97;
+  --brand-press-scale: 0.96;
   --pop-scale: 0.97;
   --dialog-scale: 0.96;
   --sheet-offset: 100%;
@@ -469,6 +470,49 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
 }
 
 @layer components {
+  /*
+   * The brand has no button shape to press, so its mark and name bounce as one
+   * piece. The button around them keeps its size: a press near the edge cannot
+   * slip off it. A standing layer keeps the letters from being redrawn at every
+   * step, which made them shimmer, and from snapping when the motion ends.
+   */
+  [data-brand-lockup] {
+    transition: scale 320ms
+      linear(
+        0,
+        0.064,
+        0.216,
+        0.405,
+        0.595,
+        0.762,
+        0.895,
+        0.991,
+        1.052,
+        1.085,
+        1.095,
+        1.09,
+        1.076,
+        1.058,
+        1.04,
+        1.024,
+        1.011,
+        1.002,
+        0.995,
+        0.992,
+        0.991,
+        0.991,
+        0.993,
+        0.994,
+        1
+      );
+    will-change: transform;
+  }
+
+  [data-brand]:active:not(:disabled) > [data-brand-lockup] {
+    scale: var(--brand-press-scale);
+    transition: scale 100ms var(--ease-out);
+  }
+
   /* Modal dialog: centred (not trigger-anchored), exit faster than enter. */
   [data-ui='dialog'] {
     opacity: 0;
@@ -616,6 +660,7 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
 @media (prefers-reduced-motion: reduce) {
   :root {
     --press-scale: 1;
+    --brand-press-scale: 1;
     --pop-scale: 1;
     --dialog-scale: 1;
     --sheet-offset: 0;

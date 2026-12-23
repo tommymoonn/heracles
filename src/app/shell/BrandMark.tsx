@@ -9,7 +9,8 @@ export function BrandMark({ theme }: Readonly<{ theme: ResolvedAppTheme }>) {
   return (
     <svg
       aria-hidden="true"
-      className="size-7 flex-none"
+      // The odd pixel puts the mark on whole pixels in the header's odd height.
+      className="mb-px size-7 flex-none"
       data-brand-mark
       viewBox="0 0 64 64"
     >
