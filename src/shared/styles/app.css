@@ -332,27 +332,27 @@ html[data-theme='light'],
 html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   color-scheme: light;
 
-  --canvas: #f3f2ef;
-  --surface: #fbfaf7;
-  --raised: #eae9e4;
-  --raised-hover: #ddded9;
-  --line: #d4d6d1;
-  --text: #1b2323;
-  --muted: #515b59;
-  --subtle: #65716d;
-  --action: #242b2b;
-  --on-action: #f7f6f0;
-  --action-hover: #3b4543;
+  --canvas: #f8f7f5;
+  --surface: #ffffff;
+  --raised: #eeebe6;
+  --raised-hover: #e4e0d9;
+  --line: #d9d3ca;
+  --text: #1a1512;
+  --muted: #5a5149;
+  --subtle: #6d635a;
+  --action: #1a1512;
+  --on-action: #f8f7f5;
+  --action-hover: #362d27;
   --clay: #d26a3f;
   /* clay / canvas: `multiply` turns the pale ground to clay. */
   --clay-wash: #dc7043;
   --clay-blend: multiply;
-  --warn: #9a431c;
-  --success: #2e6750;
-  --danger: #9e403d;
-  --top: #f7f6f2;
-  --shade: rgb(20 26 26 / 52%);
-  --focus: #9b6628;
+  --warn: #a03e19;
+  --success: #2c6449;
+  --danger: #a01f35;
+  --top: #f8f7f5;
+  --shade: rgb(26 21 18 / 46%);
+  --focus: #b04b28;
 }
 
 @custom-variant wide-down (@media (max-width: 1100px));
