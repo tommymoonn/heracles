@@ -13,6 +13,7 @@ import {
   ActiveWorkoutIndicator,
   type ActiveWorkoutPresentation,
 } from './ActiveWorkoutIndicator'
+import { BrandMark } from './BrandMark'
 
 export type AppPrimaryDestination = 'timer' | 'records'
 export type AppShellDestination = AppPrimaryDestination | 'settings'
@@ -234,11 +235,7 @@ export function AppShell({
               onClick={() => navigate('timer')}
               type="button"
             >
-              <img
-                alt=""
-                className="size-7 flex-none"
-                src={`./favicon-${theme}.svg`}
-              />
+              <BrandMark theme={theme} />
               <span>HERACLES</span>
             </button>
 

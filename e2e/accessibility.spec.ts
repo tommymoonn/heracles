@@ -19,12 +19,10 @@ test('theme toggle persists independently of device changes and Repeat dependenc
     for (const reload of [false, true]) {
       if (reload) await page.reload()
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-      const icon = `./favicon-${theme}.svg`
       await expect(page.locator('#heracles-favicon')).toHaveAttribute(
         'href',
-        icon,
+        `./favicon-${theme}.svg`,
       )
-      await expect(page.locator('header img')).toHaveAttribute('src', icon)
       await expect(
         page.locator(`[data-lucide="${theme === 'dark' ? 'sun' : 'moon'}"]`),
       ).toBeVisible()
