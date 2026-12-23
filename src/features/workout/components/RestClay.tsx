@@ -20,6 +20,17 @@ function transformAt(level: number) {
   return `translateY(${((1 - level) * 100).toFixed(3)}%)`
 }
 
+type Move = Readonly<{
+  animation: Animation
+  lift: Animation | undefined
+  durationMs: number
+}>
+
+function cancelMove(move: Move | null) {
+  move?.animation.cancel()
+  move?.lift?.cancel()
+}
+
 /** The level on screen right now, mid-animation included. */
 function readLevel(element: HTMLElement) {
   const height = element.offsetHeight
@@ -33,18 +44,17 @@ function readLevel(element: HTMLElement) {
 /**
  * Rest, as a level of clay that covers the page and drains as time runs out.
  *
- * One plain layer blended over the page swaps ground and figure exactly (see
- * --clay-wash), so nothing is drawn twice. It moves by transform alone and is
- * a single animation per rest, off the main thread, rather than one a second.
+ * Plain layers blended over the page swap ground and figure exactly (see
+ * timerStage.css), so nothing is drawn twice. The light theme needs a second
+ * layer, which always follows the first. They move by transform alone, in a
+ * single animation per rest, off the main thread, rather than one a second.
  * Every change (a new rest, ±10 seconds, undo, pause) starts from the level on
  * screen, so it can be interrupted at any point.
  */
 export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const animationRef = useRef<Readonly<{
-    animation: Animation
-    durationMs: number
-  }> | null>(null)
+  const liftRef = useRef<HTMLDivElement>(null)
+  const animationRef = useRef<Move | null>(null)
   const seedRef = useRef<string | null>(null)
   const level =
     targetMs > 0 ? Math.min(1, Math.max(0, remainingMs / targetMs)) : 0
@@ -67,6 +77,7 @@ export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
     const shown = readLevel(element)
     // The resting position. Animations play over it.
     element.style.transform = transformAt(level)
+    if (liftRef.current) liftRef.current.style.transform = transformAt(level)
     // While any clay shows, figures wear its color (see app.css).
     if (level > 0) element.dataset.showing = ''
 
@@ -76,7 +87,7 @@ export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
     }
     seedRef.current = seed
 
-    animationRef.current?.animation.cancel()
+    cancelMove(animationRef.current)
     animationRef.current = null
     if (typeof element.animate !== 'function') {
       if (level === 0) delete element.dataset.showing
@@ -84,7 +95,11 @@ export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
     }
     const play = (keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
       const animation = element.animate(keyframes, options)
-      animationRef.current = { animation, durationMs: Number(options.duration) }
+      animationRef.current = {
+        animation,
+        lift: liftRef.current?.animate(keyframes, options),
+        durationMs: Number(options.duration),
+      }
       return animation
     }
 
@@ -135,7 +150,12 @@ export function RestClay({ remainingMs, targetMs, running }: RestClayProps) {
     }
   })
 
-  useLayoutEffect(() => () => animationRef.current?.animation.cancel(), [])
+  useLayoutEffect(() => () => cancelMove(animationRef.current), [])
 
-  return <div aria-hidden="true" data-rest-clay ref={ref} />
+  return (
+    <>
+      <div aria-hidden="true" data-rest-clay ref={ref} />
+      <div aria-hidden="true" data-rest-clay-lift ref={liftRef} />
+    </>
+  )
 }

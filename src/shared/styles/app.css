@@ -291,7 +291,6 @@
   --clay: #d26a3f;
   /* canvas + clay: blending with `difference` swaps the two. */
   --clay-wash: #e67b4e;
-  --clay-blend: difference;
   --warn: #e2875f;
   --success: #9dc7ad;
   --danger: #eea09b;
@@ -319,7 +318,6 @@ html[data-theme='dark'] :is([data-ui='dialog'], [data-ui='popover']) {
   --clay: #d26a3f;
   /* canvas + clay: blending with `difference` swaps the two. */
   --clay-wash: #e67b4e;
-  --clay-blend: difference;
   --warn: #e2875f;
   --success: #9dc7ad;
   --danger: #eea09b;
@@ -343,10 +341,10 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   --action: #1a1512;
   --on-action: #f8f7f5;
   --action-hover: #362d27;
-  --clay: #d26a3f;
-  /* clay / canvas: `multiply` turns the pale ground to clay. */
-  --clay-wash: #dc7043;
-  --clay-blend: multiply;
+  --clay: #b04b28;
+  /* Too pale for one blend to swap: invert, then add canvas + clay - white. */
+  --clay-wash: #ffffff;
+  --clay-lift: #a9431e;
   --warn: #a03e19;
   --success: #2c6449;
   --danger: #a01f35;
@@ -689,16 +687,10 @@ html:has([data-app-shell][data-destination='timer']) {
 
 /* While clay shows, everything on the stage is figure: one ink, no greys,
    so it stays legible on either side of the level. */
-html[data-theme='dark']
-  [data-app-shell][data-destination='timer']:has(
-    [data-rest-clay][data-showing]
-  ) {
+[data-app-shell][data-destination='timer']:has([data-rest-clay][data-showing]) {
   --text: var(--clay);
   --action: var(--clay);
   --action-hover: var(--clay);
-}
-
-[data-app-shell][data-destination='timer']:has([data-rest-clay][data-showing]) {
   --muted: var(--text);
   --subtle: var(--text);
   --danger: var(--text);

@@ -52,15 +52,20 @@ Browser storage is scoped to the site origin. A development server and a deploye
 
 The Timer follows its own design, which supersedes V10 for that screen. `TimerStage` renders every phase: one large figure, one sentence, the set tally, and the controls. The figure is the time left while rest remains and the set to do otherwise. Past the rest target the screen moves on to the next set; `resting-overtime` is a model state, not something the interface counts at the user.
 
-| Part                    | Location                  | Notes                                                                                                                                         |
-| ----------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Layout and figure sizes | `timerStage.css`          | Stacked on phones and tablets, side by side on wide or short viewports.                                                                       |
-| Rest clay               | `RestClay.tsx`            | One fixed layer blended over the whole page. It moves by transform, as a single animation per rest, and re-syncs if it drifts from the clock. |
-| Set tally               | `SetTally.tsx`            | One stroke per set, twelve to a row, spaced by the active time between sets.                                                                  |
-| Page chrome             | `app.css`, "Timer chrome" | On Timer the header and navigation share the stage's ground. While clay shows, text and controls take a single color.                         |
-| Screen wake lock        | `useScreenWakeLock.ts`    | Held while a workout runs and Timer is open. It ends ten minutes into an unattended set.                                                      |
+| Part                    | Location                  | Notes                                                                                                                                       |
+| ----------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout and figure sizes | `timerStage.css`          | Stacked on phones and tablets, side by side on wide or short viewports.                                                                     |
+| Rest clay               | `RestClay.tsx`            | Fixed layers blended over the whole page. They move by transform, as a single animation per rest, and re-sync if they drift from the clock. |
+| Set tally               | `SetTally.tsx`            | One stroke per set, twelve to a row, spaced by the active time between sets.                                                                |
+| Page chrome             | `app.css`, "Timer chrome" | On Timer the header and navigation share the stage's ground. While clay shows, text and controls take a single color.                       |
+| Screen wake lock        | `useScreenWakeLock.ts`    | Held while a workout runs and Timer is open. It ends ten minutes into an unattended set.                                                    |
 
-The clay depends on exact colors. In the dark theme it uses `mix-blend-mode: difference`, which swaps ground and figure only while `--clay-wash` equals `--canvas` plus `--clay`, channel by channel. Change the three together. The light theme uses `multiply` and is provisional: it works and meets contrast requirements, but it has not been designed.
+The clay depends on exact colors: it swaps ground and figure only while these hold, channel by channel. Change them together.
+
+- **Dark:** one `difference` layer, where `--clay-wash` equals `--canvas` plus `--clay`.
+- **Light:** that sum is brighter than white, so a white `difference` layer inverts the page and a `plus-lighter` layer adds `--clay-lift`, which equals `--canvas` plus `--clay` minus white. The two must always move together.
+
+Under the clay, draw only with the ground and figure colors. Anything with colors of its own, such as an image, comes out wrong.
 
 Anything that opens over the stage must sit above the clay and restate the palette, as dialogs and menus do.
 

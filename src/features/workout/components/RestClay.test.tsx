@@ -9,6 +9,12 @@ function clay(container: HTMLElement) {
   return element
 }
 
+function lift(container: HTMLElement) {
+  const element = container.querySelector<HTMLElement>('[data-rest-clay-lift]')
+  if (!element) throw new Error('Missing lift layer')
+  return element
+}
+
 describe('RestClay', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -23,6 +29,7 @@ describe('RestClay', () => {
 
     rerender(<RestClay remainingMs={22_500} running targetMs={90_000} />)
     expect(clay(container).style.transform).toBe('translateY(75.000%)')
+    expect(lift(container).style.transform).toBe('translateY(75.000%)')
   })
 
   it.each([
@@ -41,15 +48,16 @@ describe('RestClay', () => {
   })
 
   it('plays one animation per rest instead of one per display tick', () => {
-    const animate = vi.fn(
-      () =>
-        ({
-          playState: 'running',
-          currentTime: 0,
-          cancel: vi.fn(),
-          finished: new Promise(() => undefined),
-        }) as unknown as Animation,
-    )
+    const moves: Record<'clay' | 'lift', unknown[]> = { clay: [], lift: [] }
+    function animate(this: HTMLElement, ...move: unknown[]) {
+      moves[this.hasAttribute('data-rest-clay') ? 'clay' : 'lift'].push(move)
+      return {
+        playState: 'running',
+        currentTime: 0,
+        cancel: vi.fn(),
+        finished: new Promise(() => undefined),
+      } as unknown as Animation
+    }
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800)
     const original = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
@@ -65,13 +73,15 @@ describe('RestClay', () => {
         <RestClay remainingMs={90_000} running targetMs={90_000} />,
       )
       rerender(<RestClay remainingMs={89_000} running targetMs={90_000} />)
-      expect(animate).toHaveBeenCalledTimes(1)
+      expect(moves.clay).toHaveLength(1)
 
       // Ten more seconds is a new course, and so is a clock that has drifted.
       rerender(<RestClay remainingMs={99_000} running targetMs={100_000} />)
-      expect(animate).toHaveBeenCalledTimes(2)
+      expect(moves.clay).toHaveLength(2)
       rerender(<RestClay remainingMs={60_000} running targetMs={100_000} />)
-      expect(animate).toHaveBeenCalledTimes(3)
+      expect(moves.clay).toHaveLength(3)
+      // The two layers only swap colors while they move as one.
+      expect(moves.lift).toEqual(moves.clay)
     } finally {
       if (original) {
         Object.defineProperty(HTMLElement.prototype, 'animate', original)

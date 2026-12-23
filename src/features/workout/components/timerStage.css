@@ -352,24 +352,41 @@
 }
 
 /*
- * Rest clay. A single layer blended over the whole page, header included.
+ * Rest clay. Plain layers blended over the whole page, header included, that
+ * swap ground and figure exactly: clay on the ground above the level reads as
+ * ground on clay below it.
  *
- * Dark: `difference` with ground + figure swaps the two exactly, so clay on
- * ink above the level reads as ink on clay below it.
- * Light: `multiply` turns the pale ground to clay and leaves ink as ink.
+ * Dark: `difference` with ground + figure does it in one layer.
+ * Light: ground + figure is brighter than white, so the wash inverts the page
+ * and the lift adds the remainder. Both must always move together.
  */
-[data-rest-clay] {
+[data-rest-clay],
+[data-rest-clay-lift] {
   position: fixed;
   z-index: 40;
-  background: var(--clay-wash);
   inset: 0;
-  mix-blend-mode: var(--clay-blend);
   pointer-events: none;
   transform: translateY(100%);
 }
 
+[data-rest-clay] {
+  background: var(--clay-wash);
+  mix-blend-mode: difference;
+}
+
+[data-rest-clay-lift] {
+  display: none;
+  background: var(--clay-lift);
+  mix-blend-mode: plus-lighter;
+}
+
+html[data-theme='light'] [data-rest-clay-lift] {
+  display: block;
+}
+
 @media (forced-colors: active) {
-  [data-rest-clay] {
+  [data-rest-clay],
+  html[data-theme='light'] [data-rest-clay-lift] {
     display: none;
   }
 
