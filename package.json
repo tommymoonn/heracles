@@ -46,7 +46,7 @@
     "zip:repo": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/zip-project.ps1 --mode repo"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@fontsource-variable/big-shoulders": "5.3.1",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
