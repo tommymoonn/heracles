@@ -94,7 +94,9 @@ export type WorkoutEvent =
 
 export const initialWorkoutState: IdleWorkoutState = { status: 'idle' }
 
-function isLiveWorkoutState(state: WorkoutState): state is LiveWorkoutState {
+export function isLiveWorkoutState(
+  state: WorkoutState,
+): state is LiveWorkoutState {
   return (
     state.status === 'active-set' ||
     state.status === 'resting' ||

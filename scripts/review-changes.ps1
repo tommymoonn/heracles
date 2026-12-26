@@ -133,7 +133,7 @@ function Get-Category {
         return "Tests"
     }
 
-    if ($normalized.StartsWith("src/") -or $extension -in @(".ts", ".tsx", ".js", ".jsx", ".css", ".scss", ".html")) {
+    if ($normalized.StartsWith("src/") -or $extension -in @(".svelte", ".ts", ".js", ".css", ".html")) {
         return "Frontend"
     }
 

@@ -45,7 +45,7 @@ pnpm run verify
 ```
 
 `release:check` checks the changelog and expected tag in addition to the version and lockfile rules.
-`verify` runs the frontend, repository tooling, build, and browser suites. Review the changed files
+`verify` runs the code checks, the build, and all tests. Review the changed files
 before tagging or publishing anything.
 
 Releases and Pages deployment are separate operations. For the deployment procedure, use

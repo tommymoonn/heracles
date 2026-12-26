@@ -1,7 +1,5 @@
-import {
-  calculateActiveDurationMs,
-  type CompletedWorkoutState,
-} from '../../workout'
+import type { CompletedWorkoutState } from '../../workout/model/workoutState'
+import { getActiveDurationMs } from '../../workout/model/workoutTiming'
 
 export type RecordsListItem = Readonly<{
   id: string
@@ -11,6 +9,7 @@ export type RecordsListItem = Readonly<{
   completedAtMs: readonly number[]
 }>
 
+/** Newest first. */
 export function buildRecordsListItems(
   sessions: readonly CompletedWorkoutState[],
 ): RecordsListItem[] {
@@ -24,10 +23,7 @@ export function buildRecordsListItems(
     .map((completed) => ({
       id: completed.session.id,
       startedAtMs: completed.session.startedAtMs,
-      workoutDurationMs: calculateActiveDurationMs(
-        completed.session,
-        completed.finishedAtMs,
-      ),
+      workoutDurationMs: getActiveDurationMs(completed, completed.finishedAtMs),
       completedAtMs: completed.session.sets.map(
         (set) => set.activeElapsedAtCompletionMs,
       ),

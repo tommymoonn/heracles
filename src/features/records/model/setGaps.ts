@@ -1,4 +1,4 @@
-import type { CompletedWorkoutState } from '../../workout'
+import type { CompletedWorkoutState } from '../../workout/model/workoutState'
 
 type SavedSet = CompletedWorkoutState['session']['sets'][number]
 

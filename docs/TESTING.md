@@ -3,91 +3,50 @@
 > [!IMPORTANT]
 > All of the documentation here are written by LLMs.
 
-Heracles uses Vitest for frontend tests, Playwright for browser tests, and PowerShell fixtures for
-repository utilities. Run commands from the repository root after
-[installing dependencies](DEVELOPMENT.md#set-up-the-workspace).
+This is a simple app, and it has few tests on purpose.
 
-## Frontend tests
+## The rule
 
-```sh
-pnpm run test
-```
+> A test belongs here only if it answers yes to both questions:
+>
+> - Does it accept a correct alternative implementation?
+> - Does it reject an incorrect implementation?
+>
+> Check what a visitor or crawler can observe. Do not assert class names, storage keys, style values, wording or call counts. No retries or arbitrary sleeps to hide instability. Review motion and visual polish by eye.
+>
+> Before adding a test, break the site and see that it fails and that no other test does.
 
-`test` runs Vitest once. Use `test:watch` while editing, `test:summary` for dot output, or
-`test:verbose` for individual test names.
+Prefer the cheapest level that catches the failure, and one test per failure.
 
-## Browser tests
+## What there is
 
-Install Chromium once:
+| Command             | What it does                                                        |
+| ------------------- | ------------------------------------------------------------------- |
+| `pnpm run test`     | Vitest: how a workout keeps time, and a save that fails.            |
+| `pnpm run test:e2e` | Playwright: the built site at `/heracles/`, as GitHub Pages has it. |
+| `pnpm run check`    | Prettier, ESLint, svelte-check, and Vitest.                         |
+| `pnpm run verify`   | `check`, a build, and the browser tests: everything CI runs.        |
 
-```sh
-pnpm run test:e2e:install
-```
+The browser tests need Chromium once, with `pnpm run test:e2e:install`, and serve `dist/` as it is.
+Run `pnpm run build` first after a change, or they test the previous one.
 
-For Linux environments that need browser system libraries, use
-`pnpm run test:e2e:install --with-deps`.
+The browser's clock stands still in them unless a test moves it, so nothing has to wait.
 
-Run the browser tests:
+## Data from earlier versions
 
-```sh
-pnpm run test:e2e
-```
+`e2e/fixtures/` holds what the React version of the app stored in a browser, and a backup it
+exported. Both are a contract with people who have used Heracles. Do not regenerate them from newer
+code or edit them to make a test pass. When the format changes on purpose, add a fixture beside
+them.
 
-Playwright starts a dedicated Vite server automatically. It exercises desktop and mobile Chromium
-projects with a controlled clock, real browser storage, and a silent audio adapter in the test
-setup. Use `pnpm run test:e2e:ui` for interactive debugging and `pnpm run test:e2e:typecheck` to
-check the E2E TypeScript configuration.
+## By eye
 
-### Test the production build
+Motion, colors and layout have no tests. After changing them, look at both themes, at phone and
+desktop widths, and with reduced motion: a rest draining, paused, and over; the saved screen; opening
+a session and going back; the set log; and Settings.
 
-Build first, then run the production smoke suite:
+## CI
 
-```sh
-pnpm run build
-pnpm run test:e2e:production
-```
-
-The production config serves the existing `dist/` directory at `/heracles/`. It does not compile a
-new build. It uses the normal app build without the development E2E audio replacement.
-
-## Repository script tests
-
-On a machine with PowerShell 7, run:
-
-```sh
-pnpm run test:scripts
-```
-
-The fixtures in `tests/repository-scripts.ps1` exercise change packages, path safety, backups,
-cleanup, source ZIPs, and release validation. See the [script reference](../scripts/README.md) for
-the commands under test.
-
-## Full checks
-
-| Command                   | Coverage                                                                                |
-| ------------------------- | --------------------------------------------------------------------------------------- |
-| `pnpm run check`          | Prettier, ESLint, TypeScript, E2E typechecking, Vitest, and repository-script fixtures. |
-| `pnpm run check:summary`  | The same checks with compact Vitest output.                                             |
-| `pnpm run verify`         | `check`, production build, development E2E, and production E2E.                         |
-| `pnpm run verify:summary` | Summary form of `verify`.                                                               |
-
-`check` and `verify` require PowerShell 7 because they run `test:scripts`. Browser tests also
-require the Playwright Chromium installation.
-
-## CI coverage
-
-`.github/workflows/ci.yml` runs the same jobs on pull requests and on `main`:
-
-| Job            | Coverage                                                      |
-| -------------- | ------------------------------------------------------------- |
-| `static`       | Prettier, ESLint, and TypeScript, including the E2E project.  |
-| `unit`         | Vitest.                                                       |
-| `browser`      | Development E2E suite.                                        |
-| `pages-verify` | Production build and the production smoke suite against it.   |
-| `deploy`       | Publishes the verified build to GitHub Pages, on `main` only. |
-
-If a Playwright suite fails, its job uploads traces and screenshots as an artifact. Repository script
-fixtures do not run in CI; run `pnpm run test:scripts` after changing anything in `scripts/`.
-
-A successful test run does not replace verification of the deployed site; see
-[Deployment](DEPLOYMENT.md).
+`.github/workflows/ci.yml` runs `verify` on pull requests and on `main`. On `main`, `deploy` then
+publishes the files that were tested. When a browser test fails, its trace is kept as an artifact for
+three days.

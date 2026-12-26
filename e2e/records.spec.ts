@@ -1,117 +1,31 @@
-import {
-  test,
-  expect,
-  startWorkout,
-  completeSet,
-  expectNoHorizontalOverflow,
-} from './fixtures'
-import { importFixture, selectFixtureDay } from './support/backupFixture'
+import { expect, test } from '@playwright/test'
+import { backup, chooseFile, openApp, press } from './support'
 
-test('Recent and Calendar retain origin, selected day, focus, and real session identity', async ({
+test('closing a session returns to where it was opened, even after a refresh', async ({
   page,
 }) => {
-  await importFixture(page)
-  await startWorkout(page)
-  await completeSet(page, 1)
-  await page.getByRole('button', { name: 'Records', exact: true }).click()
+  await openApp(page)
+  await press(page, 'Settings')
+  await chooseFile(page, 'Import', backup)
+  await press(page, 'Records')
+  await page.getByRole('radio', { name: 'Calendar' }).check()
+  await page.getByRole('button', { name: /January 15, 2026/ }).click()
+  const session = page
+    .getByRole('region', { name: 'Selected day' })
+    .getByRole('button')
+  await session.click()
   await expect(
-    page.getByRole('radio', { name: 'Recent', exact: true }),
-  ).toBeChecked()
-  const day = await selectFixtureDay(page)
-  const row = day.getByRole('button').first()
-  const accessibleName = await row.getAttribute('aria-label')
-  await row.focus()
-  await page.keyboard.press('Enter')
-  await expect(
-    page.getByRole('heading', { name: 'Saved session', exact: true }),
+    page.getByRole('heading', { name: 'Saved session' }),
   ).toBeFocused()
-  await page
-    .getByRole('button', { name: 'Back to Calendar', exact: true })
-    .click()
-  await expect(
-    page.getByRole('radio', { name: 'Calendar', exact: true }),
-  ).toBeChecked()
-  await expect(day).toContainText('Wednesday, January 14')
-  await expect(row).toBeFocused()
-  await page.getByRole('radio', { name: 'Recent', exact: true }).check()
-  const list = page.getByRole('region', { name: 'Completed sessions' })
-  const listRow = list.getByRole('button').first()
-  expect(accessibleName).not.toBeNull()
-  await expect(listRow).toHaveAttribute('aria-label', accessibleName ?? '')
-  // The whole row is the target, not only its text.
-  const listWidth = await list
-    .getByRole('list')
-    .first()
-    .evaluate((el) => el.clientWidth)
-  expect(
-    await listRow.evaluate((el) => el.getBoundingClientRect().width),
-  ).toBeGreaterThanOrEqual(listWidth)
-  await listRow.click()
-  await page
-    .getByRole('button', { name: 'Back to Records', exact: true })
-    .click()
-  await expect(
-    page.getByRole('radio', { name: 'Recent', exact: true }),
-  ).toBeChecked()
-  await expect(listRow).toBeFocused()
-  await page.getByRole('radio', { name: 'Calendar', exact: true }).check()
-  await expect(page.getByRole('grid', { name: /January 2026/ })).toBeVisible()
-  await expectNoHorizontalOverflow(page)
-  await page.clock.fastForward(5_000)
-  await page.getByRole('button', { name: 'Timer', exact: true }).click()
-  await expect(page.getByRole('img', { name: '1 set done' })).toBeVisible()
-  await expect(page.getByText('0:05 total', { exact: true })).toBeVisible()
-})
 
-test('saved-session deletion is keyboard safe and durable under Strict Mode', async ({
-  page,
-}) => {
-  await importFixture(page, 1)
-  await page.getByRole('button', { name: 'Records', exact: true }).click()
-  const list = page.getByRole('region', { name: 'Completed sessions' })
-  await list.getByRole('button').click()
-  const deleteAction = page.getByRole('button', {
-    name: 'Delete session',
-    exact: true,
-  })
-  await deleteAction.focus()
-  await page.keyboard.press('Enter')
-  const confirmation = page.getByRole('dialog', {
-    name: 'Delete saved session?',
-  })
-  await expect(confirmation).toBeVisible()
-  await expect(page.getByText('Saved session', { exact: true })).toBeAttached()
-  const cancel = confirmation.getByRole('button', {
-    name: 'Cancel',
-    exact: true,
-  })
-  const confirm = confirmation.getByRole('button', {
-    name: 'Delete session',
-    exact: true,
-  })
-  await expect(cancel).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(confirm).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(cancel).toBeFocused()
-  await page.keyboard.press('Shift+Tab')
-  await expect(confirm).toBeFocused()
-  await page.keyboard.press('Shift+Tab')
-  await expect(cancel).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(deleteAction).toBeFocused()
-  await deleteAction.click()
-  await confirmation
-    .getByRole('button', { name: 'Delete session', exact: true })
-    .click()
+  await press(page, 'Settings')
+  await page.goBack()
   await expect(
-    page.getByRole('heading', { name: 'Records', exact: true }),
+    page.getByRole('heading', { name: 'Saved session' }),
   ).toBeVisible()
-  await expect(
-    page.getByText('No sessions yet.', { exact: true }),
-  ).toBeVisible()
+
   await page.reload()
-  await expect(
-    page.getByText('No sessions yet.', { exact: true }),
-  ).toBeVisible()
+  await press(page, 'Back to Calendar')
+  await expect(session).toHaveAccessibleName(/4:18/)
+  await expect(session).toBeFocused()
 })

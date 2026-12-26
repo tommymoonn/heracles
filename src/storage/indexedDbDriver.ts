@@ -124,15 +124,8 @@ class IndexedDbWorkoutStorageDriver implements WorkoutStorageDriver {
   }
 }
 
-export async function openIndexedDbDriver(
-  factory: IDBFactory = globalThis.indexedDB,
-  databaseName = DATABASE_NAME,
-): Promise<WorkoutStorageDriver> {
-  if (!factory) {
-    throw new Error('IndexedDB is not available in this environment')
-  }
-
-  const request = factory.open(databaseName, DATABASE_SCHEMA_VERSION)
+export async function openIndexedDbDriver(): Promise<WorkoutStorageDriver> {
+  const request = indexedDB.open(DATABASE_NAME, DATABASE_SCHEMA_VERSION)
 
   request.addEventListener('upgradeneeded', (event) => {
     const database = request.result

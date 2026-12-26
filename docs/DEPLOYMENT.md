@@ -8,13 +8,13 @@ that directory to GitHub Pages.
 
 ## Deployment flow
 
-`.github/workflows/ci.yml` runs on pull requests, pushes to `main`, and manual dispatch. The
-`static`, `unit`, `browser`, and `pages-verify` jobs run in parallel. On `main`, `deploy` publishes
-the build that `pages-verify` tested, but only after all four jobs pass. Runs on `main` queue rather
+`.github/workflows/ci.yml` runs on pull requests, pushes to `main`, and manual dispatch. The `verify`
+job checks the code, builds the site once, and tests that build. On `main`, `deploy` publishes the
+same files, but only after `verify` passes. Runs on `main` queue rather
 than cancel each other, so a newer push does not interrupt a deployment.
 
-The build uses relative asset URLs. Production Playwright tests serve the build at `/heracles/`,
-which represents the expected Pages repository path.
+The build uses relative asset URLs. The browser tests serve the build at `/heracles/`, the path
+of the Pages site.
 
 ## Prepare GitHub Pages
 
@@ -40,4 +40,4 @@ After deployment, open the live Pages URL and check these user paths:
 - Check navigation and timer layout on a narrow screen.
 
 Local Playwright tests check the built artifact but do not prove that the published page or its
-configuration is working. See [Testing](TESTING.md) for the local production smoke suite.
+configuration is working. See [Testing](TESTING.md).

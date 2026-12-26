@@ -10,9 +10,9 @@ import {
   type ActiveWorkoutState,
 } from '../../../storage/workoutStorage'
 
-export const ACTIVE_WORKOUT_SNAPSHOT_INTERVAL_MS = 30_000
+const ACTIVE_WORKOUT_SNAPSHOT_INTERVAL_MS = 30_000
 
-export type WorkoutDurabilityStorage = Readonly<{
+type WorkoutDurabilityStorage = Readonly<{
   loadActiveWorkout: () => Promise<ActiveWorkoutState | null>
   saveActiveWorkout: (state: ActiveWorkoutState) => Promise<void>
   clearActiveWorkout: () => Promise<void>
@@ -21,28 +21,6 @@ export type WorkoutDurabilityStorage = Readonly<{
   ) => Promise<void>
   close: () => void
 }>
-
-export type SnapshotScheduler = Readonly<{
-  schedule: (callback: () => Promise<void>, intervalMs: number) => unknown
-  cancel: (handle: unknown) => void
-}>
-
-type WorkoutPersistenceControllerOptions = Readonly<{
-  now?: () => number
-  scheduler?: SnapshotScheduler
-}>
-
-const defaultSnapshotScheduler: SnapshotScheduler = {
-  schedule: (callback, intervalMs) =>
-    globalThis.setInterval(() => {
-      void callback()
-    }, intervalMs),
-  cancel: (handle) => {
-    globalThis.clearInterval(
-      handle as ReturnType<typeof globalThis.setInterval>,
-    )
-  },
-}
 
 function isActiveWorkoutState(
   state: WorkoutState,
@@ -84,20 +62,10 @@ export class WorkoutPersistenceController {
   private state: WorkoutState = initialWorkoutState
   private initialized = false
   private disposed = false
-  private snapshotHandle: unknown = null
-  private lastSnapshotError: unknown = null
+  private snapshotTimer: ReturnType<typeof setInterval> | undefined
   private operationTail: Promise<void> = Promise.resolve()
 
-  private readonly now: () => number
-  private readonly scheduler: SnapshotScheduler
-
-  constructor(
-    private readonly storage: WorkoutDurabilityStorage,
-    options: WorkoutPersistenceControllerOptions = {},
-  ) {
-    this.now = options.now ?? Date.now
-    this.scheduler = options.scheduler ?? defaultSnapshotScheduler
-  }
+  constructor(private readonly storage: WorkoutDurabilityStorage) {}
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.operationTail.then(operation, operation)
@@ -117,36 +85,15 @@ export class WorkoutPersistenceController {
     }
   }
 
-  private startSafetySnapshots() {
-    if (this.snapshotHandle !== null || this.disposed) {
-      return
-    }
+  private syncSafetySnapshots() {
+    clearInterval(this.snapshotTimer)
+    if (this.disposed || !isActiveWorkoutState(this.state)) return
 
-    this.snapshotHandle = this.scheduler.schedule(async () => {
-      try {
-        await this.snapshot()
-        this.lastSnapshotError = null
-      } catch (error) {
-        this.lastSnapshotError = error
-      }
+    this.snapshotTimer = setInterval(() => {
+      this.snapshot().catch(() => {
+        // The next one, or the next event, writes it again.
+      })
     }, ACTIVE_WORKOUT_SNAPSHOT_INTERVAL_MS)
-  }
-
-  private stopSafetySnapshots() {
-    if (this.snapshotHandle === null) {
-      return
-    }
-
-    this.scheduler.cancel(this.snapshotHandle)
-    this.snapshotHandle = null
-  }
-
-  private syncSafetySnapshotLifecycle() {
-    if (isActiveWorkoutState(this.state)) {
-      this.startSafetySnapshots()
-    } else {
-      this.stopSafetySnapshots()
-    }
   }
 
   async initialize() {
@@ -162,7 +109,7 @@ export class WorkoutPersistenceController {
       if (persisted === null) {
         this.state = initialWorkoutState
       } else {
-        const recovered = recoverPaused(persisted, this.now())
+        const recovered = recoverPaused(persisted, Date.now())
         if (recovered !== persisted) {
           await this.storage.saveActiveWorkout(recovered)
         }
@@ -170,17 +117,13 @@ export class WorkoutPersistenceController {
       }
 
       this.initialized = true
-      this.syncSafetySnapshotLifecycle()
+      this.syncSafetySnapshots()
       return this.state
     })
   }
 
   getState() {
     return this.state
-  }
-
-  getLastSnapshotError() {
-    return this.lastSnapshotError
   }
 
   async dispatch(event: WorkoutEvent) {
@@ -203,12 +146,12 @@ export class WorkoutPersistenceController {
       }
 
       this.state = nextState
-      this.syncSafetySnapshotLifecycle()
+      this.syncSafetySnapshots()
       return this.state
     })
   }
 
-  async snapshot() {
+  private async snapshot() {
     return this.enqueue(async () => {
       this.requireReady()
       if (!isActiveWorkoutState(this.state)) {
@@ -226,17 +169,15 @@ export class WorkoutPersistenceController {
     }
 
     this.disposed = true
-    this.stopSafetySnapshots()
+    clearInterval(this.snapshotTimer)
     await this.operationTail
     this.storage.close()
   }
 }
 
-export async function openWorkoutPersistenceController(
-  options: WorkoutPersistenceControllerOptions = {},
-) {
+export async function openWorkoutPersistenceController() {
   const storage = await WorkoutStorage.open()
-  const controller = new WorkoutPersistenceController(storage, options)
+  const controller = new WorkoutPersistenceController(storage)
 
   try {
     await controller.initialize()

@@ -1,0 +1,229 @@
+{
+  "takenAtMs": 1768683640000,
+  "database": {
+    "version": 2,
+    "stores": {
+      "active-workout": [
+        [
+          "active",
+          {
+            "status": "resting",
+            "session": {
+              "id": "b7049e0b-162f-4b59-8aa2-d26e5543efa7",
+              "startedAtMs": 1768683495000,
+              "accumulatedPauseMs": 0,
+              "liveEventFloorAtMs": 1768683495000,
+              "sets": [
+                {
+                  "id": "ccb28f97-fbcc-452e-8cb9-47dbda9e534d",
+                  "setNumber": 1,
+                  "completedAtMs": 1768683540000,
+                  "activeElapsedAtCompletionMs": 45000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 70000
+                },
+                {
+                  "id": "c478ee8b-8cc8-4f69-b8ad-6baaf1b48b64",
+                  "setNumber": 2,
+                  "completedAtMs": 1768683610000,
+                  "activeElapsedAtCompletionMs": 115000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": null
+                }
+              ]
+            },
+            "rest": {
+              "startedAtMs": 1768683610000,
+              "targetDurationMs": 100000
+            }
+          }
+        ]
+      ],
+      "completed-sessions": [
+        [
+          "63817cf3-9ee2-4d6b-86ff-87cfcc28b2fc",
+          {
+            "status": "completed",
+            "session": {
+              "id": "63817cf3-9ee2-4d6b-86ff-87cfcc28b2fc",
+              "startedAtMs": 1768591800000,
+              "accumulatedPauseMs": 0,
+              "liveEventFloorAtMs": 1768591800000,
+              "sets": []
+            },
+            "finishedAtMs": 1768591890000
+          }
+        ],
+        [
+          "7f564cda-9393-4c38-8958-3ab77d0f3e9b",
+          {
+            "status": "completed",
+            "session": {
+              "id": "7f564cda-9393-4c38-8958-3ab77d0f3e9b",
+              "startedAtMs": 1768471201000,
+              "accumulatedPauseMs": 60000,
+              "liveEventFloorAtMs": 1768471514000,
+              "sets": [
+                {
+                  "id": "85c40a34-000b-4802-920a-450ddf26cc82",
+                  "setNumber": 1,
+                  "completedAtMs": 1768471241000,
+                  "activeElapsedAtCompletionMs": 40000,
+                  "restTargetMs": 90000,
+                  "postSetIntervalMs": 138000
+                },
+                {
+                  "id": "8b17070b-62b5-4876-89ca-60f3f1c116fd",
+                  "setNumber": 2,
+                  "completedAtMs": 1768471439000,
+                  "activeElapsedAtCompletionMs": 178000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 45000
+                },
+                {
+                  "id": "b80c7a08-931d-4e79-8cd2-bfb268a2f069",
+                  "setNumber": 3,
+                  "completedAtMs": 1768471484000,
+                  "activeElapsedAtCompletionMs": 223000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 35000
+                }
+              ]
+            },
+            "finishedAtMs": 1768471519000
+          }
+        ],
+        [
+          "c5caaa90-64cf-4846-a5f6-22b760177ac4",
+          {
+            "status": "completed",
+            "session": {
+              "id": "c5caaa90-64cf-4846-a5f6-22b760177ac4",
+              "startedAtMs": 1768678290000,
+              "accumulatedPauseMs": 0,
+              "liveEventFloorAtMs": 1768679807000,
+              "sets": [
+                {
+                  "id": "12cc0ffa-11e8-4ed2-818d-6430d5466152",
+                  "setNumber": 1,
+                  "completedAtMs": 1768678357000,
+                  "activeElapsedAtCompletionMs": 67000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 74000
+                },
+                {
+                  "id": "cc3b2d70-0c7c-406e-8321-2d0ede6db6ee",
+                  "setNumber": 2,
+                  "completedAtMs": 1768678431000,
+                  "activeElapsedAtCompletionMs": 141000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 81000
+                },
+                {
+                  "id": "cbda8c27-301d-4954-a4a2-903da5366736",
+                  "setNumber": 3,
+                  "completedAtMs": 1768678512000,
+                  "activeElapsedAtCompletionMs": 222000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 88000
+                },
+                {
+                  "id": "9dd5c33d-cdcf-46bb-bcf9-df1c58c9252c",
+                  "setNumber": 4,
+                  "completedAtMs": 1768678600000,
+                  "activeElapsedAtCompletionMs": 310000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 95000
+                },
+                {
+                  "id": "2ada8b8a-ac3c-444d-8fdd-721d4547a946",
+                  "setNumber": 5,
+                  "completedAtMs": 1768678695000,
+                  "activeElapsedAtCompletionMs": 405000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 102000
+                },
+                {
+                  "id": "68934a8a-3ea1-4cd1-bca9-56b8d2a3d9ab",
+                  "setNumber": 6,
+                  "completedAtMs": 1768678797000,
+                  "activeElapsedAtCompletionMs": 507000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 109000
+                },
+                {
+                  "id": "0b3341b3-329e-4d45-9b9b-545c7409e6ef",
+                  "setNumber": 7,
+                  "completedAtMs": 1768678906000,
+                  "activeElapsedAtCompletionMs": 616000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 116000
+                },
+                {
+                  "id": "3bc60f3e-dfc0-48ae-b838-426bc1866bfe",
+                  "setNumber": 8,
+                  "completedAtMs": 1768679022000,
+                  "activeElapsedAtCompletionMs": 732000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 123000
+                },
+                {
+                  "id": "2ace0195-de3e-4c98-a525-ef9509acb4ec",
+                  "setNumber": 9,
+                  "completedAtMs": 1768679145000,
+                  "activeElapsedAtCompletionMs": 855000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 130000
+                },
+                {
+                  "id": "4e7def66-8ba5-41d2-9885-e04f4ea77ebd",
+                  "setNumber": 10,
+                  "completedAtMs": 1768679275000,
+                  "activeElapsedAtCompletionMs": 985000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 137000
+                },
+                {
+                  "id": "e090a5db-9d7e-46bf-85f7-91cd8ccc689f",
+                  "setNumber": 11,
+                  "completedAtMs": 1768679412000,
+                  "activeElapsedAtCompletionMs": 1122000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 144000
+                },
+                {
+                  "id": "1b4cfdfd-8637-4f6d-a2aa-b8843d48aa93",
+                  "setNumber": 12,
+                  "completedAtMs": 1768679556000,
+                  "activeElapsedAtCompletionMs": 1266000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 151000
+                },
+                {
+                  "id": "60b3b8d4-d2fd-4fb7-a041-67383124c8e0",
+                  "setNumber": 13,
+                  "completedAtMs": 1768679707000,
+                  "activeElapsedAtCompletionMs": 1417000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 158000
+                },
+                {
+                  "id": "470a69a5-adb9-41d0-8074-6f01f9761db1",
+                  "setNumber": 14,
+                  "completedAtMs": 1768679865000,
+                  "activeElapsedAtCompletionMs": 1575000,
+                  "restTargetMs": 100000,
+                  "postSetIntervalMs": 30000
+                }
+              ]
+            },
+            "finishedAtMs": 1768679895000
+          }
+        ]
+      ]
+    }
+  },
+  "localStorage": {
+    "heracles.settings": "{\"version\":1,\"settings\":{\"defaultRestDurationMs\":100000,\"restSoundEnabled\":true,\"repeatRestAlertEnabled\":true,\"theme\":\"dark\",\"confirmLowRiskDestructiveActions\":false}}"
+  }
+}

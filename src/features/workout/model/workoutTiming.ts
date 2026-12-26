@@ -30,20 +30,9 @@ export function calculateActiveDurationMs(
   )
 }
 
-function getSession(state: WorkoutState): WorkoutSessionTiming | null {
-  switch (state.status) {
-    case 'idle':
-      return null
-    case 'active-set':
-    case 'resting':
-    case 'resting-overtime':
-      return state.session
-    case 'paused':
-      return state.previous.session
-    case 'finishing':
-    case 'completed':
-      return state.session
-  }
+export function sessionOf(state: WorkoutState): WorkoutSessionTiming | null {
+  if (state.status === 'idle') return null
+  return state.status === 'paused' ? state.previous.session : state.session
 }
 
 function getRestingLiveState(
@@ -91,7 +80,7 @@ function calculateRestTiming(
 }
 
 export function getActiveDurationMs(state: WorkoutState, nowMs: number) {
-  const session = getSession(state)
+  const session = sessionOf(state)
   if (!session) {
     return 0
   }
@@ -108,26 +97,6 @@ export function getActiveDurationMs(state: WorkoutState, nowMs: number) {
     case 'resting':
     case 'resting-overtime':
       return calculateActiveDurationMs(session, nowMs)
-  }
-}
-
-export function getWallClockSpanMs(state: WorkoutState, nowMs: number) {
-  const session = getSession(state)
-  if (!session) {
-    return 0
-  }
-
-  switch (state.status) {
-    case 'idle':
-      return 0
-    case 'finishing':
-    case 'completed':
-      return elapsedFrom(session.startedAtMs, state.finishedAtMs)
-    case 'active-set':
-    case 'resting':
-    case 'resting-overtime':
-    case 'paused':
-      return elapsedFrom(session.startedAtMs, nowMs)
   }
 }
 

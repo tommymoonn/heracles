@@ -9,17 +9,17 @@ import {
   serializeCompletedSession,
 } from '../../storage/workoutSerialization'
 
-export const BACKUP_FORMAT = 'heracles-backup'
-export const BACKUP_VERSION = 2
+const BACKUP_FORMAT = 'heracles-backup'
+const BACKUP_VERSION = 2
 
-export type HeraclesBackupV2 = Readonly<{
+type HeraclesBackupV2 = Readonly<{
   format: typeof BACKUP_FORMAT
   version: typeof BACKUP_VERSION
   sessions: readonly Record<string, unknown>[]
   settings: AppSettings | null
 }>
 
-export type ParsedHeraclesBackupV2 = Readonly<{
+type ParsedHeraclesBackupV2 = Readonly<{
   sessions: readonly CompletedWorkoutState[]
   settings: AppSettings | null
 }>

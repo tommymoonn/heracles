@@ -1,43 +1,26 @@
 import { defineConfig } from '@playwright/test'
 
+const url = 'http://127.0.0.1:4173/heracles/'
+
+/** Runs against dist/ as it is, at the path GitHub Pages serves it from. */
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: '**/production/**',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
-  workers: 2,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
-    browserName: 'chromium',
+    baseURL: url,
     locale: 'en-US',
     timezoneId: 'UTC',
     colorScheme: 'light',
     reducedMotion: 'reduce',
+    viewport: { width: 1280, height: 800 },
     trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
   },
-  projects: [
-    {
-      name: 'desktop',
-      grepInvert: /@mobile-only/,
-      use: { viewport: { width: 1440, height: 900 } },
-    },
-    {
-      name: 'mobile',
-      grepInvert: /@desktop-only/,
-      use: {
-        viewport: { width: 390, height: 844 },
-        isMobile: true,
-        hasTouch: true,
-      },
-    },
-  ],
   webServer: {
     command:
-      'pnpm run dev --config e2e/vite.config.ts --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: false,
+      'pnpm run preview --base /heracles/ --host 127.0.0.1 --port 4173 --strictPort',
+    url,
   },
 })

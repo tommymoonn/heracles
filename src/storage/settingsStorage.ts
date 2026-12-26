@@ -1,9 +1,9 @@
 import { PersistedDataError } from './storageErrors'
 
-export const SETTINGS_STORAGE_KEY = 'heracles.settings'
-export const SETTINGS_SCHEMA_VERSION = 1
+const SETTINGS_STORAGE_KEY = 'heracles.settings'
+const SETTINGS_SCHEMA_VERSION = 1
 
-export type AppTheme = 'system' | 'light' | 'dark'
+type AppTheme = 'system' | 'light' | 'dark'
 
 export type AppSettings = Readonly<{
   defaultRestDurationMs: number
@@ -84,18 +84,16 @@ export function validateAppSettings(value: unknown): AppSettings {
 }
 
 export class SettingsStorage {
-  constructor(private readonly storage: Storage = globalThis.localStorage) {}
-
   save(settings: AppSettings) {
     const validated = validateAppSettings(settings)
-    this.storage.setItem(
+    localStorage.setItem(
       SETTINGS_STORAGE_KEY,
       JSON.stringify({ version: SETTINGS_SCHEMA_VERSION, settings: validated }),
     )
   }
 
   load(): AppSettings | null {
-    const raw = this.storage.getItem(SETTINGS_STORAGE_KEY)
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY)
     if (raw === null) {
       return null
     }
@@ -139,7 +137,7 @@ export class SettingsStorage {
   }
 
   captureRollbackSnapshot() {
-    return this.storage.getItem(SETTINGS_STORAGE_KEY)
+    return localStorage.getItem(SETTINGS_STORAGE_KEY)
   }
 
   restoreRollbackSnapshot(snapshot: string | null) {
@@ -147,10 +145,10 @@ export class SettingsStorage {
       this.clear()
       return
     }
-    this.storage.setItem(SETTINGS_STORAGE_KEY, snapshot)
+    localStorage.setItem(SETTINGS_STORAGE_KEY, snapshot)
   }
 
-  clear() {
-    this.storage.removeItem(SETTINGS_STORAGE_KEY)
+  private clear() {
+    localStorage.removeItem(SETTINGS_STORAGE_KEY)
   }
 }

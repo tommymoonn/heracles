@@ -52,7 +52,7 @@ function deserializeCompletedSessionForKey(key: unknown, value: unknown) {
 
 export type StorageTransactionMode = 'readonly' | 'readwrite'
 
-export type StorageEntry = Readonly<{ key: unknown; value: unknown }>
+type StorageEntry = Readonly<{ key: unknown; value: unknown }>
 
 export type StorageTransaction = Readonly<{
   get: (store: WorkoutStoreName, key: string) => Promise<unknown>
@@ -115,21 +115,6 @@ export class WorkoutStorage {
       'readwrite',
       async (transaction) => {
         await transaction.delete(ACTIVE_WORKOUT_STORE, ACTIVE_WORKOUT_KEY)
-      },
-    )
-  }
-
-  async saveCompletedSession(state: CompletedWorkoutState) {
-    const serialized = serializeCompletedSession(state)
-    await this.driver.transaction(
-      [COMPLETED_SESSIONS_STORE],
-      'readwrite',
-      async (transaction) => {
-        await transaction.put(
-          COMPLETED_SESSIONS_STORE,
-          state.session.id,
-          serialized,
-        )
       },
     )
   }
@@ -278,5 +263,17 @@ export class WorkoutStorage {
 
   close() {
     this.driver.close()
+  }
+}
+
+/** Opens the storage for one operation and closes it after. */
+export async function withWorkoutStorage<T>(
+  operation: (storage: WorkoutStorage) => Promise<T>,
+) {
+  const storage = await WorkoutStorage.open()
+  try {
+    return await operation(storage)
+  } finally {
+    storage.close()
   }
 }

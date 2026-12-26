@@ -1,174 +1,145 @@
+import { expect, test } from '@playwright/test'
 import {
-  test,
-  expect,
-  startWorkout,
-  completeSet,
-  openSetLog,
-  returnFromSetLog,
-} from './fixtures'
+  expectSessions,
+  figure,
+  openApp,
+  press,
+  saveWorkout,
+  storedData,
+} from './support'
 
-test('workout loop saves exactly one completed session and clears the active workout', async ({
+test('a workout survives a reload, and is kept once it is saved', async ({
   page,
 }) => {
-  await startWorkout(page)
-  await page.clock.fastForward(5_000)
-  await completeSet(page, 1)
-  await expect(
-    page.getByRole('heading', { name: '1:30', exact: true }),
-  ).toBeVisible()
-  await page.clock.fastForward(95_000)
-  await expect(
-    page.getByText('Go. Rest ended 0:05 ago', { exact: true }),
-  ).toBeVisible()
-  const overtimeLog = await openSetLog(page)
-  await expect(
-    overtimeLog.getByRole('listitem', { name: 'Set 1' }),
-  ).toContainText('01:30 target')
-  await expect(
-    overtimeLog.getByText(/(?:rest|live|paused) interval/i),
-  ).toHaveCount(0)
-  await returnFromSetLog(page)
-  await expect(
-    page.getByText('Go. Rest ended 0:05 ago', { exact: true }),
-  ).toBeVisible()
-  await completeSet(page, 2)
-  await page.clock.fastForward(5_000)
-  await page
-    .getByRole('button', { name: 'Finish workout', exact: true })
-    .click()
-  await expect(
-    page.getByRole('heading', { name: /Save this workout\?$/ }),
-  ).toBeVisible()
-  await expect(page.getByText(/rest interval/i)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Save workout', exact: true }).click()
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Session saved to Records.' }),
-  ).toContainText('Session saved to Records.')
-  await page.getByRole('button', { name: 'New workout', exact: true }).click()
-  await expect(
-    page.getByRole('button', { name: 'Start workout', exact: true }),
-  ).toBeVisible()
-  await page.getByRole('button', { name: 'Records', exact: true }).click()
-  await page.getByRole('radio', { name: 'Recent', exact: true }).check()
-  const sessions = page.getByRole('region', { name: 'Completed sessions' })
-  await expect(sessions.getByRole('listitem')).toHaveCount(1)
-  await expect(sessions.getByRole('button')).toHaveAccessibleName(
-    /, 2 sets, .+ workout$/,
-  )
-  await expect(sessions.getByText(/rest interval/i)).toHaveCount(0)
-  await sessions.getByRole('button').click()
-  await expect(
-    page.getByRole('heading', { name: 'Saved session', exact: true }),
-  ).toBeVisible()
-  const timings = page.getByRole('list', { name: 'Time between sets' })
-  await expect(timings.getByRole('listitem')).toHaveCount(2)
-  await expect(
-    page.getByText('Planned rest, 1:30', { exact: true }),
-  ).toBeVisible()
-  await expect(page.getByText(/rest interval/i)).toHaveCount(0)
-  await page
-    .getByRole('button', { name: 'Back to Records', exact: true })
-    .click()
+  const problems: string[] = []
+  page.on('pageerror', ({ message }) => problems.push(message))
+  page.on('response', (response) => {
+    if (response.status() >= 400)
+      problems.push(`${response.status()} ${response.url()}`)
+  })
+
+  await openApp(page)
+  await press(page, 'Start workout')
+  await page.clock.fastForward(60_000)
+  await press(page, 'Set 1 done')
+  await expect(figure(page, '1:30')).toBeVisible()
+  await page.clock.fastForward(20_000)
+
   await page.reload()
-  await page.getByRole('radio', { name: 'Recent', exact: true }).check()
-  await expect(sessions.getByRole('listitem')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Timer', exact: true }).click()
+  await expect(figure(page, '1:10')).toBeVisible()
+  await press(page, 'Resume workout')
+  await page.clock.fastForward(70_000)
+  await press(page, 'Set 2 done')
+  await press(page, 'Finish workout')
+  await press(page, 'Save workout')
+
+  await expectSessions(page, ['2:30'])
+  await page.reload()
+  await expectSessions(page, ['2:30'])
+  await press(page, 'Timer')
   await expect(
-    page.getByRole('button', { name: 'Start workout', exact: true }),
+    page.getByRole('button', { name: 'Start workout' }),
   ).toBeVisible()
-  // A new workout is empty, not another copy of the saved session.
-  await startWorkout(page)
+  expect(problems).toEqual([])
+})
+
+test('a rest counts down, and calls the user back when it is over', async ({
+  page,
+}) => {
+  await openApp(page)
+  await press(page, 'Settings')
+  await page.getByRole('switch', { name: 'Repeat alert' }).click()
+  await press(page, 'Timer')
+  await press(page, 'Start workout')
+  await press(page, 'Set 1 done')
+  await expect(figure(page, '1:30')).toBeVisible()
+
+  await page.clock.runFor(10_000)
+  await expect(figure(page, '1:20')).toBeVisible()
+  const stopAlert = page.getByRole('button', { name: 'Stop alert' })
+  await expect(stopAlert).toBeHidden()
+  await page.clock.runFor(80_000)
+  await stopAlert.click()
+  await expect(stopAlert).toBeHidden()
+})
+
+test('a discarded workout and a deleted session stay gone', async ({
+  page,
+}) => {
+  await openApp(page)
+  await saveWorkout(page, 5)
+  await saveWorkout(page, 7)
+  await press(page, 'Start workout')
+  await press(page, 'Set 1 done')
+  await press(page, 'More workout actions')
+  await page.getByRole('menuitem', { name: 'Discard workout' }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Discard workout' })
+    .click()
   await expect(
-    page.getByRole('button', { name: 'Open set log', exact: true }),
-  ).toHaveCount(0)
+    page.getByRole('button', { name: 'Start workout' }),
+  ).toBeVisible()
+
+  await press(page, 'Records')
+  await page.getByRole('button', { name: /, 7:00/ }).click()
+  await press(page, 'Delete session')
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Delete session' })
+    .click()
+  await expectSessions(page, ['5:00'])
+
+  await page.reload()
+  await expectSessions(page, ['5:00'])
+  await press(page, 'Timer')
   await expect(
-    page.getByRole('img', { name: 'No sets done yet' }),
+    page.getByRole('button', { name: 'Start workout' }),
   ).toBeVisible()
 })
 
-for (const fromRest of [false, true]) {
-  test(`pause ${fromRest ? 'rest' : 'active'} freezes timing and disables set logging`, async ({
-    page,
-  }) => {
-    await startWorkout(page)
-    if (fromRest) await completeSet(page, 1)
-    await page.clock.fastForward(5_000)
-    await page
-      .getByRole('button', { name: 'Pause workout', exact: true })
-      .click()
-    await expect(
-      page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: /^Set \d+ done$/ }),
-    ).toHaveCount(0)
-    await expect(page.getByText('0:05 total', { exact: true })).toBeVisible()
-    await page.clock.fastForward(30_000)
-    await expect(page.getByText('0:05 total', { exact: true })).toBeVisible()
-    await page
-      .getByRole('button', { name: 'Resume workout', exact: true })
-      .click()
-    await expect(
-      page.getByRole('heading', {
-        name: fromRest ? '1:25' : 'Set 1',
-        exact: true,
-      }),
-    ).toBeVisible()
-    await page.clock.fastForward(2_000)
-    await expect(page.getByText('0:07 total', { exact: true })).toBeVisible()
-  })
-
-  test(`reload ${fromRest ? 'rest' : 'active'} recovers paused and resumes the preserved context`, async ({
-    page,
-  }) => {
-    await startWorkout(page)
-    if (fromRest) await completeSet(page, 1)
-    // Reload directly after a durably published transition, avoiding a race
-    // with a periodic snapshot or assumptions about time not yet persisted.
-    await page.reload()
-    await expect(
-      page.getByRole('region', { name: 'Workout timer' }).getByText('Paused'),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('img', {
-        name: fromRest ? '1 set done' : 'No sets done yet',
-      }),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: 'Start workout', exact: true }),
-    ).toHaveCount(0)
-    await expect(
-      page.getByRole('button', { name: /^Set \d+ done$/ }),
-    ).toHaveCount(0)
-    await page
-      .getByRole('button', { name: 'Resume workout', exact: true })
-      .click()
-    await expect(
-      page.getByRole('heading', {
-        name: fromRest ? '1:30' : 'Set 1',
-        exact: true,
-      }),
-    ).toBeVisible()
-  })
-}
-
-test('Finish Continue restores the same rest and set context', async ({
+test('data from the React version still loads, unfinished workout included', async ({
   page,
 }) => {
-  await startWorkout(page)
-  await completeSet(page, 1)
-  await page.clock.fastForward(7_000)
+  // A page of the same origin that does not run the app.
+  await page.route('**/seed', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '' }),
+  )
+  await page.goto('./seed')
+  await page.evaluate(async ({ database, localStorage: settings }) => {
+    Object.assign(localStorage, settings)
+    await new Promise<void>((resolve, reject) => {
+      const opening = indexedDB.open('heracles', database.version)
+      opening.onerror = () => reject(opening.error)
+      opening.onupgradeneeded = () => {
+        for (const [name, entries] of Object.entries(database.stores)) {
+          const store = opening.result.createObjectStore(name)
+          for (const [key, value] of entries) store.put(value, key)
+        }
+      }
+      opening.onsuccess = () => {
+        opening.result.close()
+        resolve()
+      }
+    })
+  }, storedData)
+
+  await openApp(page)
+  // 30 of 100 seconds of rest are over, and it waits to go on.
+  await expect(figure(page, '1:10')).toBeVisible()
+  await press(page, 'Resume workout')
+  await press(page, 'Set 3 done')
+  await expect(page.getByRole('img', { name: '3 sets done' })).toBeVisible()
+
+  await expectSessions(page, ['26:45', '1:30', '4:18'])
+  await press(page, 'Settings')
+  await expect(page.getByLabel('Minutes')).toHaveValue('1')
+  await expect(page.getByLabel('Seconds')).toHaveValue('40')
+  await expect(page.getByRole('switch', { name: 'Repeat alert' })).toBeChecked()
   await expect(
-    page.getByRole('heading', { name: '1:23', exact: true }),
-  ).toBeVisible()
-  await page
-    .getByRole('button', { name: 'Finish workout', exact: true })
-    .click()
-  await page.clock.fastForward(20_000)
-  await page.getByRole('button', { name: 'Keep going', exact: true }).click()
-  await expect(page.getByRole('img', { name: '1 set done' })).toBeVisible()
+    page.getByRole('switch', { name: 'Confirm destructive actions' }),
+  ).not.toBeChecked()
   await expect(
-    page.getByRole('heading', { name: '1:23', exact: true }),
+    page.getByRole('button', { name: 'Switch to light theme' }),
   ).toBeVisible()
-  await expect(page.getByText('0:07 total', { exact: true })).toBeVisible()
 })

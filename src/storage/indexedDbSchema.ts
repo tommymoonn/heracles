@@ -7,18 +7,18 @@ export const COMPLETED_SESSIONS_STORE = 'completed-sessions'
 export type WorkoutStoreName =
   typeof ACTIVE_WORKOUT_STORE | typeof COMPLETED_SESSIONS_STORE
 
-export type MigrationSchema = Readonly<{
+type MigrationSchema = Readonly<{
   hasObjectStore: (name: WorkoutStoreName) => boolean
   createObjectStore: (name: WorkoutStoreName) => void
   resetObjectStore: (name: WorkoutStoreName) => void
 }>
 
-export type DatabaseMigration = Readonly<{
+type DatabaseMigration = Readonly<{
   version: number
   migrate: (schema: MigrationSchema) => void
 }>
 
-export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
+const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
   {
     version: 1,
     migrate: (schema) => {
@@ -46,7 +46,6 @@ export function runDatabaseMigrations(
   schema: MigrationSchema,
   fromVersion: number,
   toVersion: number,
-  migrations: readonly DatabaseMigration[] = DATABASE_MIGRATIONS,
 ) {
   if (
     !Number.isInteger(fromVersion) ||
@@ -60,7 +59,7 @@ export function runDatabaseMigrations(
   }
 
   for (let version = fromVersion + 1; version <= toVersion; version += 1) {
-    const migration = migrations.find(
+    const migration = DATABASE_MIGRATIONS.find(
       (candidate) => candidate.version === version,
     )
     if (!migration) {

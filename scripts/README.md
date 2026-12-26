@@ -135,8 +135,3 @@ explicitly provided. A dry run shows exact targets and estimated sizes.
 `version:check` checks the package version and pnpm lockfile. `version:set` updates the version
 transactionally, and `release:check` also requires a dated changelog entry. Use
 [Releasing](../docs/RELEASING.md) for the release sequence and validation rules.
-
-## Testing
-
-The PowerShell fixtures live in `tests/repository-scripts.ps1`. Use `pnpm run test:scripts` to run
-them, or see [Testing](../docs/TESTING.md) for test coverage.

@@ -1,10 +1,11 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import type { Plugin } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 /**
  * Start downloading Geist, Geist Mono, and the timer's numeral face with the
- * HTML rather than when React first renders text, so they are usually ready
+ * HTML rather than when the app first renders text, so they are usually ready
  * before first paint.
  * Preload the hashed latin files the build emits.
  */
@@ -38,5 +39,6 @@ function preloadFonts(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), preloadFonts()],
+  plugins: [svelte(), tailwindcss(), preloadFonts()],
+  test: { include: ['src/**/*.test.ts'] },
 })

@@ -1,143 +1,82 @@
-import eslint from '@eslint/js'
+import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import tseslint from 'typescript-eslint'
+import svelte from 'eslint-plugin-svelte'
+import globals from 'globals'
+import ts from 'typescript-eslint'
+import svelteConfig from './svelte.config.js'
 
-const localAndGeneratedPaths = [
-  '.agent-work',
-  '.dev',
-  '.planning',
-  '.project',
-  '.scratch',
-  'coverage',
-  'dist',
-  'node_modules',
-  'playwright-report',
-  'test-results',
-]
+/** Forbids imports from the given folders, with the reason. */
+function keepOut(folders, message) {
+  return {
+    'no-restricted-imports': [
+      'error',
+      { patterns: [{ regex: `/(${folders.join('|')})/`, message }] },
+    ],
+  }
+}
 
 export default defineConfig([
-  globalIgnores(localAndGeneratedPaths),
+  globalIgnores([
+    '.agent-work',
+    '.dev',
+    '.planning',
+    '.project',
+    '.scratch',
+    'dist',
+    'playwright-report',
+    'test-results',
+  ]),
+  js.configs.recommended,
+  ts.configs.strict,
+  svelte.configs.recommended,
   {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      eslint.configs.recommended,
-      tseslint.configs.strict,
-      reactHooks.configs.flat.recommended,
-      reactRefresh.configs.vite,
-    ],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    rules: {
+      // TypeScript already reports unknown names.
+      'no-undef': 'off',
+      // State here is replaced, not edited in place, so plain classes will do.
+      'svelte/prefer-svelte-reactivity': 'off',
+    },
+  },
+  {
+    files: ['**/*.svelte', '**/*.svelte.ts'],
     languageOptions: {
-      ecmaVersion: 2022,
+      parserOptions: { parser: ts.parser, svelteConfig },
     },
   },
   {
-    files: ['src/shared/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['**/features/**'],
-              message: 'shared code must not depend on feature modules',
-            },
-          ],
-        },
-      ],
-    },
+    files: ['src/shared/**'],
+    rules: keepOut(
+      ['app', 'features'],
+      'Shared code must not depend on features.',
+    ),
   },
   {
-    files: ['src/features/workout/model/**/*.{ts,tsx}'],
+    files: ['src/features/**'],
+    rules: keepOut(['app'], 'Features must not depend on the app around them.'),
+  },
+  {
+    files: ['src/features/*/model/**'],
     rules: {
+      ...keepOut(
+        ['app', 'components', 'storage', 'ui'],
+        'The model must not depend on the interface or on storage.',
+      ),
       'no-restricted-globals': [
         'error',
-        {
-          name: 'document',
-          message: 'workout model code must remain DOM-independent',
-        },
-        {
-          name: 'indexedDB',
-          message: 'workout model code must remain storage-independent',
-        },
-        {
-          name: 'localStorage',
-          message: 'workout model code must remain storage-independent',
-        },
-        {
-          name: 'sessionStorage',
-          message: 'workout model code must remain storage-independent',
-        },
-        {
-          name: 'navigator',
-          message: 'workout model code must remain DOM-independent',
-        },
-        {
-          name: 'window',
-          message: 'workout model code must remain DOM-independent',
-        },
-      ],
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: 'react',
-              message: 'workout model code must remain React-independent',
-            },
-            {
-              name: 'react-dom',
-              message: 'workout model code must remain React-independent',
-            },
-          ],
-          patterns: [
-            {
-              group: [
-                'react/*',
-                'react-dom/*',
-                '**/app/**',
-                '**/components/**',
-                '**/shared/ui/**',
-                '**/storage/**',
-              ],
-              message:
-                'workout model code must remain UI and storage independent',
-            },
-          ],
-        },
+        'document',
+        'indexedDB',
+        'localStorage',
+        'navigator',
+        'window',
       ],
     },
   },
   {
-    files: ['src/storage/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: 'react',
-              message: 'storage code must remain UI-independent',
-            },
-            {
-              name: 'react-dom',
-              message: 'storage code must remain UI-independent',
-            },
-          ],
-          patterns: [
-            {
-              group: [
-                'react/*',
-                'react-dom/*',
-                '**/app/**',
-                '**/features/**/components/**',
-                '**/shared/ui/**',
-              ],
-              message: 'storage code must not import UI modules',
-            },
-          ],
-        },
-      ],
-    },
+    files: ['src/storage/**'],
+    rules: keepOut(
+      ['app', 'components', 'ui'],
+      'Storage must not depend on the interface.',
+    ),
   },
 ])
