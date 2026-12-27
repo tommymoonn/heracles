@@ -1,27 +1,23 @@
 name: CI
 
+# Pushes to main are checked by Deploy, which calls this workflow.
 on:
   pull_request:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
-# New commits replace a pull request's running checks. Runs on main queue
-# instead, so a deployment is never interrupted or overtaken by an older one.
+# New commits replace a pull request's running checks.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # One job, so that the project is installed and built once. The quick checks
-  # come first and stop the rest.
-  verify:
-    name: verify
+  check:
+    name: check
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +39,29 @@ jobs:
       - name: Check formatting, code, types, and the workout model
         run: pnpm run check
 
+  # Built and tested in one job, so that what is uploaded is what was tested.
+  site:
+    name: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Build
         run: pnpm run build
 
@@ -61,26 +80,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-      # The deploy job publishes these exact files; nothing is rebuilt.
-      - name: Upload the tested build
+      # For Deploy, which publishes these exact files.
+      - name: Upload the tested site
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist/
-
-  deploy:
-    name: deploy
-    if: github.ref == 'refs/heads/main'
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

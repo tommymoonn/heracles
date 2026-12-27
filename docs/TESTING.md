@@ -47,6 +47,6 @@ a session and going back; the set log; and Settings.
 
 ## CI
 
-`.github/workflows/ci.yml` runs `verify` on pull requests and on `main`. On `main`, `deploy` then
-publishes the files that were tested. When a browser test fails, its trace is kept as an artifact for
-three days.
+`.github/workflows/ci.yml` runs `check` and `site` side by side on pull requests, and on `main` before
+`deploy.yml` publishes the files that were tested. When a browser test fails, its trace is kept as an
+artifact for three days.

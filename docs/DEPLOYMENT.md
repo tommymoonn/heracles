@@ -8,10 +8,14 @@ that directory to GitHub Pages.
 
 ## Deployment flow
 
-`.github/workflows/ci.yml` runs on pull requests, pushes to `main`, and manual dispatch. The `verify`
-job checks the code, builds the site once, and tests that build. On `main`, `deploy` publishes the
-same files, but only after `verify` passes. Runs on `main` queue rather
-than cancel each other, so a newer push does not interrupt a deployment.
+`.github/workflows/deploy.yml` runs on pushes to `main` and by hand. It first calls
+`.github/workflows/ci.yml`, which also runs on pull requests by itself:
+
+- `check` checks formatting, code, types, and the workout model.
+- `site` builds the site once and tests that build in a browser.
+
+Only when both pass does `deploy` publish the files that `site` tested. Deployments queue rather than
+cancel each other, so a newer push does not interrupt one.
 
 The build uses relative asset URLs. The browser tests serve the build at `/heracles/`, the path
 of the Pages site.
