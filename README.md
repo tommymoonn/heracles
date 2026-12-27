@@ -42,9 +42,8 @@ sessions and settings and discards any unfinished workout.
 ## For contributors
 
 Start with [Development](docs/DEVELOPMENT.md). The [architecture overview](docs/ARCHITECTURE.md),
-[testing guide](docs/TESTING.md), [deployment guide](docs/DEPLOYMENT.md),
-[release guide](docs/RELEASING.md), and [repository script reference](scripts/README.md) cover the
-rest of the workflow.
+[testing guide](docs/TESTING.md), [deployment guide](docs/DEPLOYMENT.md), and
+[repository script reference](scripts/README.md) cover the rest of the workflow.
 
 ## License
 

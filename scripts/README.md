@@ -11,16 +11,14 @@ names where supported. Use `-h` or `--help` to inspect a command's options.
 
 ## Commands
 
-| Script                | Purpose                                                         | pnpm alias                                             |
-| --------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
-| `apply-changes.ps1`   | Preview or apply a changed-files ZIP                            | `changes:peek`, `changes:apply`, `changes:apply:force` |
-| `package-changes.ps1` | Export tracked changes, deletions, and optional untracked files | `changes:package`                                      |
-| `restore-changes.ps1` | Restore backed-up overwritten/deleted files                     | `changes:restore`                                      |
-| `review-changes.ps1`  | Summarize Git changes and review flags                          | `changes:review`                                       |
-| `clean-generated.ps1` | Remove generated files, caches, optionally dependencies         | `clean`, `clean:all`                                   |
-| `zip-project.ps1`     | Export committed source or a filtered working tree              | `zip:repo`, `zip:workspace`                            |
-| `check-release.ps1`   | Verify pnpm lock, version, tag, optional changelog              | `version:check`, `release:check`                       |
-| `set-version.ps1`     | Transactionally update the Heracles package version             | `version:set`                                          |
+| Script                | Purpose                                                         | pnpm alias                                                |
+| --------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| `apply-changes.ps1`   | Preview or apply a changed-files ZIP                            | `changes:preview`, `changes:apply`, `changes:apply:force` |
+| `package-changes.ps1` | Export tracked changes, deletions, and optional untracked files | `changes:package`                                         |
+| `restore-changes.ps1` | Restore backed-up overwritten/deleted files                     | `changes:restore`                                         |
+| `review-changes.ps1`  | Summarize Git changes and review flags                          | `changes:review`                                          |
+| `clean-generated.ps1` | Remove generated files, caches, optionally dependencies         | `clean`, `clean:all`                                      |
+| `zip-project.ps1`     | Export committed source or a filtered working tree              | `zip:repo`, `zip:workspace`                               |
 
 ### Common flags and output
 
@@ -58,7 +56,7 @@ existing package.
 Preview before applying:
 
 ```powershell
-pnpm run changes:peek
+pnpm run changes:preview
 pnpm run changes:apply --zip ..\heracles-refine-timer-changed-files.zip
 ```
 
@@ -129,9 +127,3 @@ Default cleanup covers disposable frontend output, coverage, Playwright artifact
 caches. `node_modules` is preserved unless `--deps` or `--all` is selected. Each target is checked
 for tracked files before removal. The script refuses to delete tracked content unless `--force` is
 explicitly provided. A dry run shows exact targets and estimated sizes.
-
-## Version and release validation
-
-`version:check` checks the package version and pnpm lockfile. `version:set` updates the version
-transactionally, and `release:check` also requires a dated changelog entry. Use
-[Releasing](../docs/RELEASING.md) for the release sequence and validation rules.

@@ -3,8 +3,8 @@
 > [!IMPORTANT]
 > All of the documentation here are written by LLMs.
 
-Use this guide to run Heracles locally and work on the frontend. Testing, deployment, and release
-procedures have separate guides.
+Use this guide to run Heracles locally and work on the frontend. Testing and deployment have
+separate guides.
 
 ## Requirements
 
@@ -40,13 +40,13 @@ pnpm run preview
 
 For code style and type errors, use the individual commands while editing:
 
-| Command              | Purpose                               |
-| -------------------- | ------------------------------------- |
-| `pnpm run lint`      | Check ESLint rules.                   |
-| `pnpm run lint:fix`  | Apply supported ESLint fixes.         |
-| `pnpm run fmt`       | Check Prettier formatting.            |
-| `pnpm run fmt:fix`   | Format supported files.               |
-| `pnpm run typecheck` | Check types in TypeScript and Svelte. |
+| Command                 | Purpose                               |
+| ----------------------- | ------------------------------------- |
+| `pnpm run lint`         | Check ESLint rules.                   |
+| `pnpm run lint:fix`     | Apply supported ESLint fixes.         |
+| `pnpm run format`       | Format supported files.               |
+| `pnpm run format:check` | Check Prettier formatting.            |
+| `pnpm run typecheck`    | Check types in TypeScript and Svelte. |
 
 Run the broader checks described in [Testing](TESTING.md) before handing off changes.
 
