@@ -18,8 +18,12 @@ function keepOut(folders, message) {
 export default defineConfig([
   globalIgnores([
     '.agent-work',
+    '.agents',
+    '.claude',
     '.dev',
+    '.impeccable',
     '.planning',
+    '.plans',
     '.project',
     '.scratch',
     'dist',

@@ -21,7 +21,10 @@ blob-report/
 
 # Local-only work
 .agent-work/
+.agents/
+.claude/
 .dev/
+.impeccable/
 .plans/
 .project/
 .scratch/

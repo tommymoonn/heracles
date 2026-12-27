@@ -10,7 +10,6 @@ separate guides.
 
 - Node.js 22.13 or later, but earlier than Node.js 23 (`package.json` and `.node-version`).
 - pnpm 10.33.0 (`package.json`).
-- PowerShell 7 (`pwsh`) if you need the repository utilities.
 
 ## Set up the workspace
 
@@ -61,5 +60,4 @@ Run the broader checks described in [Testing](TESTING.md) before handing off cha
 - `e2e/`: Playwright tests. Unit tests sit beside the code they test.
 
 See [Architecture](ARCHITECTURE.md) for the boundaries between the workout model, runtime, and
-storage. For working-tree packages, cleanup, and source ZIPs, use the
-[repository script reference](../scripts/README.md).
+storage.
