@@ -5,6 +5,7 @@ import {
   openApp,
   press,
   saveWorkout,
+  seed,
   storedData,
 } from './support'
 
@@ -71,8 +72,7 @@ test('a discarded workout and a deleted session stay gone', async ({
   await saveWorkout(page, 7)
   await press(page, 'Start workout')
   await press(page, 'Set 1 done')
-  await press(page, 'More workout actions')
-  await page.getByRole('menuitem', { name: 'Discard workout' }).click()
+  await press(page, 'Discard workout')
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Discard workout' })
@@ -101,28 +101,7 @@ test('a discarded workout and a deleted session stay gone', async ({
 test('data from the React version still loads, unfinished workout included', async ({
   page,
 }) => {
-  // A page of the same origin that does not run the app.
-  await page.route('**/seed', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '' }),
-  )
-  await page.goto('./seed')
-  await page.evaluate(async ({ database, localStorage: settings }) => {
-    Object.assign(localStorage, settings)
-    await new Promise<void>((resolve, reject) => {
-      const opening = indexedDB.open('heracles', database.version)
-      opening.onerror = () => reject(opening.error)
-      opening.onupgradeneeded = () => {
-        for (const [name, entries] of Object.entries(database.stores)) {
-          const store = opening.result.createObjectStore(name)
-          for (const [key, value] of entries) store.put(value, key)
-        }
-      }
-      opening.onsuccess = () => {
-        opening.result.close()
-        resolve()
-      }
-    })
-  }, storedData)
+  await seed(page, storedData)
 
   await openApp(page)
   // 30 of 100 seconds of rest are over, and it waits to go on.
@@ -142,4 +121,29 @@ test('data from the React version still loads, unfinished workout included', asy
   await expect(
     page.getByRole('button', { name: 'Switch to light theme' }),
   ).toBeVisible()
+})
+
+test('only one tab runs the workout, and it can move to another', async ({
+  page,
+  context,
+}) => {
+  const useHere = (tab: typeof page) =>
+    tab.getByRole('button', { name: 'Use it here' })
+  await openApp(page)
+  await press(page, 'Start workout')
+  await press(page, 'Set 1 done')
+
+  const other = await context.newPage()
+  await openApp(other)
+  await useHere(other).click()
+  await press(other, 'Resume workout')
+  await press(other, 'Set 2 done')
+  // On screen once it is saved. A tab that closes sooner takes it along.
+  await expect(other.getByRole('img', { name: '2 sets done' })).toBeVisible()
+
+  // The first tab lets go, and gets the workout back with both sets.
+  await expect(useHere(page)).toBeVisible()
+  await other.close()
+  await press(page, 'Resume workout')
+  await expect(page.getByRole('img', { name: '2 sets done' })).toBeVisible()
 })

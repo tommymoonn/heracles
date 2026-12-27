@@ -16,18 +16,11 @@ than cancel each other, so a newer push does not interrupt a deployment.
 The build uses relative asset URLs. The browser tests serve the build at `/heracles/`, the path
 of the Pages site.
 
-## Prepare GitHub Pages
+## GitHub Pages settings
 
-Do not change the existing Pages source until the replacement site is ready.
-
-When you're ready to switch:
-
-1. Open the repository's **Settings → Pages**.
-2. Under **Build and deployment**, set **Source** to **GitHub Actions** instead of branch publishing.
-3. Restrict the `github-pages` environment to the `main` branch.
-4. Push the approved changes to `main` and review the workflow's deployment result.
-
-The workflow requests `pages: write` and `id-token: write` only in the deploy job.
+In the repository's **Settings → Pages**, **Source** is **GitHub Actions**. The `github-pages`
+environment should only accept the `main` branch. The workflow requests `pages: write` and
+`id-token: write` only in the deploy job.
 
 ## Check the published site
 

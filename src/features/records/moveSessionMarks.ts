@@ -1,6 +1,6 @@
 import { flushSync } from 'svelte'
 import { recolorAtOnce } from '../../shared/lib/recolorAtOnce'
-import { prefersReducedMotion } from '../../shared/lib/reducedMotion'
+import { prefersReducedMotion } from '../../shared/lib/motion'
 
 let latest: object | null = null
 let named: HTMLElement[] = []

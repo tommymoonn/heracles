@@ -7,6 +7,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { plural } from '../../../shared/lib/plural'
   import Button from '../../../shared/ui/Button.svelte'
   import Icon from '../../../shared/ui/Icon.svelte'
   import SegmentedControl from '../../../shared/ui/SegmentedControl.svelte'
@@ -104,6 +105,12 @@
     />
   </header>
   <section aria-label="Records content" class="min-w-0">
+    {#if sessions.unreadable > 0}
+      <p class="mb-6 text-sm text-muted" role="status">
+        {plural(sessions.unreadable, 'session')} could not be read and
+        {sessions.unreadable === 1 ? 'is' : 'are'} not shown. Nothing was deleted.
+      </p>
+    {/if}
     {#if failed}
       <div class="py-6" role="alert">
         <h2 class="text-[22px] font-semibold tracking-[-0.02em]">

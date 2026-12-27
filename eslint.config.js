@@ -22,7 +22,6 @@ export default defineConfig([
     '.claude',
     '.dev',
     '.impeccable',
-    '.planning',
     '.plans',
     '.project',
     '.scratch',

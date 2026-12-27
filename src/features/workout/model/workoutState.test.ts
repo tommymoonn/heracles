@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   initialWorkoutState,
+  recoverWorkout,
   transitionWorkout,
+  type ActiveWorkoutState,
   type WorkoutEvent,
 } from './workoutState'
 import { getActiveDurationMs, getRestTiming, sessionOf } from './workoutTiming'
@@ -101,6 +103,30 @@ describe('a workout', () => {
     expect(longer.state.status).toBe('resting')
     expect(longer.at(140).restLeftS).toBe(20)
   })
+
+  it.each([
+    ['resting', []],
+    ['paused', [[80, pause]]],
+    ['about to finish', [[80, finish]]],
+  ] as [string, [number, EventAt][]][])(
+    'goes on when it is reopened %s and the clock was set back',
+    (_, last) => {
+      const { state } = play(
+        [1_000, start],
+        [1_060, complete('a')],
+        ...last.map(([atS, event]): [number, EventAt] => [atS + 1_000, event]),
+      )
+      const reopened = recoverWorkout(state as ActiveWorkoutState, 500_000)
+      const before = getActiveDurationMs(reopened, 500_000)
+      const resumed = transitionWorkout(reopened, {
+        type: 'workoutResumed',
+        atMs: 510_000,
+      })
+      expect(resumed.status).toBe('resting')
+      expect(getActiveDurationMs(resumed, 520_000)).toBe(before + 10_000)
+      expect(before).toBe(last.length === 0 ? 60_000 : 80_000)
+    },
+  )
 
   it('is not disturbed by a clock that is set back', () => {
     const disturbed = play([0, start], [60, complete('a')], [30, complete('b')])

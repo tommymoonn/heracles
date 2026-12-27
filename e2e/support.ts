@@ -16,6 +16,32 @@ export const storedData = JSON.parse(fixture('stored-data.json')) as {
   localStorage: Record<string, string>
 }
 
+/** Puts data in the browser before the app has ever run there. */
+export async function seed(page: Page, data: typeof storedData) {
+  // A page of the same origin that does not run the app.
+  await page.route('**/seed', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '' }),
+  )
+  await page.goto('./seed')
+  await page.evaluate(async ({ database, localStorage: settings }) => {
+    Object.assign(localStorage, settings)
+    await new Promise<void>((resolve, reject) => {
+      const opening = indexedDB.open('heracles', database.version)
+      opening.onerror = () => reject(opening.error)
+      opening.onupgradeneeded = () => {
+        for (const [name, entries] of Object.entries(database.stores)) {
+          const store = opening.result.createObjectStore(name)
+          for (const [key, value] of entries) store.put(value, key)
+        }
+      }
+      opening.onsuccess = () => {
+        opening.result.close()
+        resolve()
+      }
+    })
+  }, data)
+}
+
 /** A backup the same version exported, with the same sessions and settings. */
 export const backup = fixture('backup.json')
 /** How long its sessions took, newest first. */

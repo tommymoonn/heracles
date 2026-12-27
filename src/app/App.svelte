@@ -14,7 +14,7 @@
   const data = new LocalData()
 
   onMount(() => {
-    void data.open()
+    data.open()
     return () => void data.close()
   })
 
@@ -57,7 +57,12 @@
         runtime={data.runtime}
       />
     {:else}
-      <TimerPending failed={data.failed} onretry={() => data.open()} />
+      <TimerPending
+        failed={data.failed}
+        onretry={() => data.open()}
+        ontakeover={() => data.open({ takeOver: true })}
+        waiting={data.waiting}
+      />
     {/if}
   </div>
   {#if navigation.settingsOpen}

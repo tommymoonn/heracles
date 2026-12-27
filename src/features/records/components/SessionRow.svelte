@@ -12,6 +12,7 @@
 
 <script lang="ts">
   import { formatClock } from '../../../shared/lib/duration'
+  import { plural } from '../../../shared/lib/plural'
   import SetTally from '../../workout/components/SetTally.svelte'
   import type { RecordsListItem } from '../model/recordsList'
 
@@ -28,7 +29,7 @@
   const time = $derived(startedTime.format(row.startedAtMs))
   const day = $derived(startedDay.format(row.startedAtMs))
   const result = $derived(
-    `${setCount || 'No'} ${setCount === 1 ? 'set' : 'sets'}, ${formatClock(row.workoutDurationMs)}`,
+    `${plural(setCount, 'set')}, ${formatClock(row.workoutDurationMs)}`,
   )
 </script>
 

@@ -1,5 +1,5 @@
+import { loadSessions } from '../../storage/workoutStorage'
 import type { CompletedWorkoutState } from '../workout/model/workoutState'
-import { loadSavedSessions } from './recordsData'
 
 /**
  * The saved sessions as last read, so Records can draw them on its first frame
@@ -9,6 +9,8 @@ import { loadSavedSessions } from './recordsData'
 export class SavedSessions {
   /** Null until the first read. */
   all = $state.raw<readonly CompletedWorkoutState[] | null>(null)
+  /** How many more there are that cannot be read. */
+  unreadable = $state(0)
   #version = 0
 
   find(sessionId: string) {
@@ -17,9 +19,11 @@ export class SavedSessions {
 
   async load() {
     const version = ++this.#version
-    const sessions = await loadSavedSessions()
+    const { sessions, unreadable } = await loadSessions()
     // A later read or a change made meanwhile is newer than this result.
-    if (version === this.#version) this.all = sessions
+    if (version !== this.#version) return
+    this.all = sessions
+    this.unreadable = unreadable
   }
 
   add(saved: CompletedWorkoutState) {

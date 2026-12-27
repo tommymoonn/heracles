@@ -6,6 +6,8 @@ const MIN_STEP = 12
 const MAX_STEP = 29
 const NEXT_STEP = 22
 export const STROKE_WIDTH = 9
+/** As the `mark` utility in app.css. */
+export const STROKE_SHAPE = 'polygon(0 0, 100% 4%, 68% 100%, 34% 97%)'
 /** As drawn by setTally.css. */
 const STROKE_HEIGHT = 46
 const ROW_GAP = 12

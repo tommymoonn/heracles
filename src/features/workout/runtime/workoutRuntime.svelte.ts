@@ -1,11 +1,16 @@
 import {
-  openWorkoutPersistenceController,
-  type WorkoutPersistenceController,
-} from '../controller/workoutPersistenceController'
-import type {
-  CompletedWorkoutState,
-  WorkoutEvent,
-  WorkoutState,
+  clearActiveWorkout,
+  loadActiveWorkout,
+  saveActiveWorkout,
+  saveCompletedWorkout,
+} from '../../../storage/workoutStorage'
+import {
+  initialWorkoutState,
+  recoverWorkout,
+  transitionWorkout,
+  type CompletedWorkoutState,
+  type WorkoutEvent,
+  type WorkoutState,
 } from '../model/workoutState'
 import { RestAlertService, type RestAlertOptions } from '../services/restAlert'
 
@@ -16,25 +21,25 @@ interface WorkoutRuntimeOptions {
 
 /** The workout as the interface sees it: its state, its clock, its alert. */
 export class WorkoutRuntime {
-  readonly #controller: WorkoutPersistenceController
   readonly #onsaved: (session: CompletedWorkoutState) => void
   readonly #alert = new RestAlertService()
   #restAlert: RestAlertOptions
   #restTarget: ReturnType<typeof setTimeout> | undefined
-  #disposing: Promise<void> | null = null
+  /** Events are applied one at a time. This is the last one's turn. */
+  #lastTurn: Promise<unknown> = Promise.resolve()
+  #disposed = false
 
-  #state: WorkoutState = $state.raw({ status: 'idle' })
+  #state: WorkoutState = $state.raw(initialWorkoutState)
   /** Whether an alert is sounding over and over until someone stops it. */
   #alertRepeating = $state(false)
 
   constructor(
-    controller: WorkoutPersistenceController,
+    state: WorkoutState,
     { restAlert, onsaved }: WorkoutRuntimeOptions,
   ) {
-    this.#controller = controller
+    this.#state = state
     this.#restAlert = restAlert
     this.#onsaved = onsaved
-    this.#state = controller.getState()
     this.#sync()
   }
 
@@ -46,16 +51,27 @@ export class WorkoutRuntime {
     return this.#alertRepeating
   }
 
-  async dispatch(event: WorkoutEvent) {
-    if (this.#disposing) throw new Error('Workout runtime is disposed')
+  dispatch(event: WorkoutEvent) {
+    const turn = this.#lastTurn.then(() => this.#apply(event))
+    this.#lastTurn = turn.catch(() => {})
+    return turn
+  }
 
-    const next = await this.#controller.dispatch(event)
-    if (!this.#disposing && next !== this.#state) {
-      this.#state = next
-      this.#sync()
-      if (next.status === 'completed') this.#onsaved(next)
-    }
-    return this.#state
+  /** Written first: what is on screen is never ahead of what is kept. */
+  async #apply(event: WorkoutEvent) {
+    if (this.#disposed) throw new Error('The workout is closed')
+    const previous = this.#state
+    const next = transitionWorkout(previous, event)
+    if (next === previous) return next
+
+    if (next.status === 'completed') await saveCompletedWorkout(next)
+    else if (next.status !== 'idle') await saveActiveWorkout(next)
+    else if (previous.status !== 'completed') await clearActiveWorkout()
+
+    this.#state = next
+    if (!this.#disposed) this.#sync()
+    if (next.status === 'completed') this.#onsaved(next)
+    return next
   }
 
   /** Browsers only allow sound that a press has asked for. */
@@ -70,21 +86,16 @@ export class WorkoutRuntime {
   }
 
   updateRestAlert(options: RestAlertOptions) {
-    if (this.#disposing) return
     this.#restAlert = options
     this.#syncRestAlert()
   }
 
-  dispose() {
-    this.#disposing ??= this.#stop()
-    return this.#disposing
-  }
-
-  #stop() {
+  /** Resolves once nothing writes any more. */
+  async dispose() {
+    this.#disposed = true
     clearTimeout(this.#restTarget)
     this.#alert.dispose()
-    this.#alertRepeating = false
-    return this.#controller.dispose()
+    await this.#lastTurn
   }
 
   #sync() {
@@ -124,5 +135,10 @@ export class WorkoutRuntime {
 }
 
 export async function openWorkoutRuntime(options: WorkoutRuntimeOptions) {
-  return new WorkoutRuntime(await openWorkoutPersistenceController(), options)
+  const stored = await loadActiveWorkout()
+  if (!stored) return new WorkoutRuntime(initialWorkoutState, options)
+
+  const workout = recoverWorkout(stored, Date.now())
+  if (workout !== stored) await saveActiveWorkout(workout)
+  return new WorkoutRuntime(workout, options)
 }

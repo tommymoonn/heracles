@@ -3,7 +3,7 @@
   import type { LocalData } from '../../data/localData.svelte'
   import type { AppSettings } from '../../../storage/settingsStorage'
   import Button from '../../../shared/ui/Button.svelte'
-  import { BackupTasks } from '../backupTasks.svelte'
+  import { BackupTasks } from '../../data/backupTasks.svelte'
   import { preferences } from '../preferences.svelte'
   import RestTargetForm from './RestTargetForm.svelte'
   import SettingsRow from './SettingsRow.svelte'

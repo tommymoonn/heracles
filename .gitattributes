@@ -1,11 +1,3 @@
 * text=auto eol=lf
 
-*.png binary
-*.jpg binary
-*.jpeg binary
-*.gif binary
-*.webp binary
 *.ico binary
-*.wav binary
-*.mp3 binary
-*.ogg binary

@@ -1,19 +1,39 @@
 import { recolorAtOnce } from '../../shared/lib/recolorAtOnce'
 import {
-  DEFAULT_APP_SETTINGS,
-  SettingsStorage,
+  loadSettings,
+  saveSettings,
   type AppSettings,
 } from '../../storage/settingsStorage'
 
-type Theme = 'light' | 'dark'
+const DEFAULT_SETTINGS: AppSettings = {
+  defaultRestDurationMs: 90_000,
+  restSoundEnabled: true,
+  repeatRestAlertEnabled: false,
+  theme: 'system',
+  confirmLowRiskDestructiveActions: true,
+}
+
+function readSettings() {
+  try {
+    return loadSettings() ?? DEFAULT_SETTINGS
+  } catch {
+    // Left as it is until the user changes a setting.
+    return DEFAULT_SETTINGS
+  }
+}
+
+const systemDark = matchMedia('(prefers-color-scheme: dark)')
 
 /** The user's settings: kept, applied, and read from here by the whole app. */
 class Preferences {
-  readonly #storage = new SettingsStorage()
-  #settings: AppSettings = $state.raw(DEFAULT_APP_SETTINGS)
+  #settings = $state.raw(readSettings())
+  #systemTheme = $state(systemDark.matches ? 'dark' : 'light')
 
-  readonly theme: Theme = $derived(
-    this.#settings.theme === 'dark' ? 'dark' : 'light',
+  /** The system's, until the user picks one. */
+  readonly theme = $derived(
+    this.#settings.theme === 'system'
+      ? this.#systemTheme
+      : this.#settings.theme,
   )
   readonly restAlert = $derived({
     soundEnabled: this.#settings.restSoundEnabled,
@@ -21,25 +41,10 @@ class Preferences {
   })
 
   constructor() {
-    let settings = DEFAULT_APP_SETTINGS
-    let readable = true
-    try {
-      settings = this.#storage.load() ?? settings
-    } catch {
-      // Left as it is until the user changes a setting.
-      readable = false
-    }
-    if (settings.theme === 'system') {
-      settings = { ...settings, theme: systemTheme() }
-      if (readable) {
-        try {
-          this.#storage.save(settings)
-        } catch {
-          // The theme still holds for this visit.
-        }
-      }
-    }
-    this.#settings = settings
+    systemDark.addEventListener('change', ({ matches }) => {
+      this.#systemTheme = matches ? 'dark' : 'light'
+      this.applyTheme()
+    })
   }
 
   get settings() {
@@ -49,7 +54,7 @@ class Preferences {
   /** Throws, and changes nothing, when it cannot be saved. */
   update(changes: Partial<AppSettings>) {
     const next = { ...this.#settings, ...changes }
-    this.#storage.save(next)
+    saveSettings(next)
     this.#settings = next
     if (changes.theme) this.applyTheme()
   }
@@ -63,10 +68,6 @@ class Preferences {
       .getElementById('heracles-favicon')
       ?.setAttribute('href', `./favicon-${theme}.svg`)
   }
-}
-
-function systemTheme(): Theme {
-  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
 export const preferences = new Preferences()

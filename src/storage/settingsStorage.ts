@@ -1,154 +1,61 @@
-import { PersistedDataError } from './storageErrors'
-
-const SETTINGS_STORAGE_KEY = 'heracles.settings'
-const SETTINGS_SCHEMA_VERSION = 1
-
-type AppTheme = 'system' | 'light' | 'dark'
+const SETTINGS_KEY = 'heracles.settings'
+const SETTINGS_VERSION = 1
 
 export type AppSettings = Readonly<{
   defaultRestDurationMs: number
   restSoundEnabled: boolean
   repeatRestAlertEnabled: boolean
-  theme: AppTheme
+  theme: 'system' | 'light' | 'dark'
   confirmLowRiskDestructiveActions: boolean
 }>
 
-export const DEFAULT_APP_SETTINGS: AppSettings = {
-  defaultRestDurationMs: 90_000,
-  restSoundEnabled: true,
-  repeatRestAlertEnabled: false,
-  theme: 'system',
-  confirmLowRiskDestructiveActions: true,
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-export function validateAppSettings(value: unknown): AppSettings {
-  if (!isRecord(value)) {
-    throw new PersistedDataError('Persisted settings must be an object')
-  }
-
-  const expectedKeys = [
-    'defaultRestDurationMs',
-    'restSoundEnabled',
-    'repeatRestAlertEnabled',
-    'theme',
-    'confirmLowRiskDestructiveActions',
-  ].sort()
-  const actualKeys = Object.keys(value).sort()
-
+export function parseSettings(value: unknown): AppSettings {
+  const {
+    defaultRestDurationMs,
+    restSoundEnabled,
+    repeatRestAlertEnabled,
+    theme,
+    confirmLowRiskDestructiveActions,
+  } = (value ?? {}) as Record<string, unknown>
   if (
-    actualKeys.length !== expectedKeys.length ||
-    actualKeys.some((key, index) => key !== expectedKeys[index])
+    typeof defaultRestDurationMs !== 'number' ||
+    !Number.isFinite(defaultRestDurationMs) ||
+    defaultRestDurationMs < 0 ||
+    typeof restSoundEnabled !== 'boolean' ||
+    typeof repeatRestAlertEnabled !== 'boolean' ||
+    (theme !== 'system' && theme !== 'light' && theme !== 'dark') ||
+    typeof confirmLowRiskDestructiveActions !== 'boolean'
   ) {
-    throw new PersistedDataError(
-      'Persisted settings contain an unexpected shape',
-    )
+    throw new Error('The settings cannot be read')
   }
-
-  if (
-    typeof value.defaultRestDurationMs !== 'number' ||
-    !Number.isFinite(value.defaultRestDurationMs) ||
-    value.defaultRestDurationMs < 0
-  ) {
-    throw new PersistedDataError(
-      'Persisted default rest duration must be a non-negative number',
-    )
-  }
-
-  if (
-    typeof value.restSoundEnabled !== 'boolean' ||
-    typeof value.repeatRestAlertEnabled !== 'boolean' ||
-    typeof value.confirmLowRiskDestructiveActions !== 'boolean'
-  ) {
-    throw new PersistedDataError('Persisted settings contain invalid booleans')
-  }
-
-  if (
-    value.theme !== 'system' &&
-    value.theme !== 'light' &&
-    value.theme !== 'dark'
-  ) {
-    throw new PersistedDataError('Persisted settings contain an invalid theme')
-  }
-
   return {
-    defaultRestDurationMs: value.defaultRestDurationMs,
-    restSoundEnabled: value.restSoundEnabled,
-    repeatRestAlertEnabled: value.repeatRestAlertEnabled,
-    theme: value.theme,
-    confirmLowRiskDestructiveActions: value.confirmLowRiskDestructiveActions,
+    defaultRestDurationMs,
+    restSoundEnabled,
+    repeatRestAlertEnabled,
+    theme,
+    confirmLowRiskDestructiveActions,
   }
 }
 
-export class SettingsStorage {
-  save(settings: AppSettings) {
-    const validated = validateAppSettings(settings)
-    localStorage.setItem(
-      SETTINGS_STORAGE_KEY,
-      JSON.stringify({ version: SETTINGS_SCHEMA_VERSION, settings: validated }),
-    )
+/** Null when none were ever saved. */
+export function loadSettings() {
+  const stored = localStorage.getItem(SETTINGS_KEY)
+  if (stored === null) return null
+  const { version, settings } = JSON.parse(stored)
+  if (version !== SETTINGS_VERSION) {
+    throw new Error('The settings are of an unknown version')
   }
+  return parseSettings(settings)
+}
 
-  load(): AppSettings | null {
-    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY)
-    if (raw === null) {
-      return null
-    }
+function write(stored: string | null) {
+  if (stored === null) localStorage.removeItem(SETTINGS_KEY)
+  else localStorage.setItem(SETTINGS_KEY, stored)
+}
 
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(raw)
-    } catch (error) {
-      throw new PersistedDataError('Persisted settings are not valid JSON', {
-        cause: error,
-      })
-    }
-
-    if (!isRecord(parsed)) {
-      throw new PersistedDataError(
-        'Persisted settings envelope must be an object',
-      )
-    }
-
-    const keys = Object.keys(parsed).sort()
-    if (
-      keys.length !== 2 ||
-      keys[0] !== 'settings' ||
-      keys[1] !== 'version' ||
-      parsed.version !== SETTINGS_SCHEMA_VERSION
-    ) {
-      throw new PersistedDataError(
-        'Persisted settings use an unsupported schema version',
-      )
-    }
-
-    return validateAppSettings(parsed.settings)
-  }
-
-  replace(settings: AppSettings | null) {
-    if (settings === null) {
-      this.clear()
-      return
-    }
-    this.save(settings)
-  }
-
-  captureRollbackSnapshot() {
-    return localStorage.getItem(SETTINGS_STORAGE_KEY)
-  }
-
-  restoreRollbackSnapshot(snapshot: string | null) {
-    if (snapshot === null) {
-      this.clear()
-      return
-    }
-    localStorage.setItem(SETTINGS_STORAGE_KEY, snapshot)
-  }
-
-  private clear() {
-    localStorage.removeItem(SETTINGS_STORAGE_KEY)
-  }
+/** Null goes back to the defaults. Returns a way to undo it. */
+export function saveSettings(settings: AppSettings | null) {
+  const before = localStorage.getItem(SETTINGS_KEY)
+  write(settings && JSON.stringify({ version: SETTINGS_VERSION, settings }))
+  return () => write(before)
 }

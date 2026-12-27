@@ -29,14 +29,12 @@
     ArrowUp: -7,
     ArrowDown: 7,
   }
-
-  const sessionsText = (count: number) =>
-    `${count} ${count === 1 ? 'session' : 'sessions'}`
 </script>
 
 <script lang="ts">
   import { tick } from 'svelte'
   import { formatClock } from '../../../shared/lib/duration'
+  import { plural } from '../../../shared/lib/plural'
   import Button from '../../../shared/ui/Button.svelte'
   import Icon from '../../../shared/ui/Icon.svelte'
   import IconButton from '../../../shared/ui/IconButton.svelte'
@@ -142,9 +140,7 @@
         </strong><span
           class="ml-2 text-muted mobile-down:ml-0 mobile-down:text-xs"
         >
-          {selectedRows.length > 0
-            ? `${selectedRows.length} saved ${selectedRows.length === 1 ? 'session' : 'sessions'}`
-            : 'No saved sessions'}
+          {plural(selectedRows.length, 'saved session')}
         </span>
       </span>
       {#if selectedRows.length > 0}
@@ -156,7 +152,7 @@
           size="small"
           variant="quiet"
         >
-          View {sessionsText(selectedRows.length)}
+          View {plural(selectedRows.length, 'session')}
           <Icon name="arrow-right" size={15} />
         </Button>
       {/if}
@@ -194,8 +190,9 @@
               role="gridcell"
             >
               <button
-                aria-label="{fullDate.format(date)}, {sessionsText(
+                aria-label="{fullDate.format(date)}, {plural(
                   day.rows.length,
+                  'session',
                 )}, {formatClock(
                   day.workoutDurationMs,
                 )} workout, activity level {day.level} of 4{isSelected
@@ -230,7 +227,7 @@
                         label: `${shortDay.format(date)} · ${
                           day.rows.length === 0
                             ? 'No sessions'
-                            : `${sessionsText(day.rows.length)}, ${formatClock(day.workoutDurationMs)}`
+                            : `${plural(day.rows.length, 'session')}, ${formatClock(day.workoutDurationMs)}`
                         }`,
                       },
                 )}
@@ -273,9 +270,7 @@
         {longDay.format(dateFromKey(selectedKey))}
       </h2>
       <p class="mt-1 mb-[14px] text-[13px] text-muted">
-        {selectedRows.length > 0
-          ? `${selectedRows.length} saved ${selectedRows.length === 1 ? 'session' : 'sessions'}`
-          : 'No saved sessions on this day.'}
+        {plural(selectedRows.length, 'saved session')}
       </p>
     </div>
     <!-- Focusable, so the keyboard can scroll it. -->

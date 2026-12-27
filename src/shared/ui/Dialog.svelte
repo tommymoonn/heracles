@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import type { HTMLDialogAttributes } from 'svelte/elements'
-  import { prefersReducedMotion } from '../lib/reducedMotion'
+  import { EASE_DRAWER, EASE_OUT, prefersReducedMotion } from '../lib/motion'
   import IconButton from './IconButton.svelte'
 
   interface Props extends Omit<HTMLDialogAttributes, 'title' | 'onclose'> {
@@ -33,8 +33,6 @@
     ...rest
   }: Props = $props()
 
-  const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
-  const EASE_DRAWER = 'cubic-bezier(0.32, 0.72, 0, 1)'
   const DIALOG_EXIT_MS = 150
   const SHEET_EXIT_MS = 220
   /** Distance (px) past which a released drag dismisses the sheet. */

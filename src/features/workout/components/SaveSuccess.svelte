@@ -6,11 +6,16 @@
 
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
-  import { prefersReducedMotion } from '../../../shared/lib/reducedMotion'
+  import {
+    EASE_DRAWER,
+    EASE_OUT,
+    prefersReducedMotion,
+  } from '../../../shared/lib/motion'
+  import { plural } from '../../../shared/lib/plural'
   import Button from '../../../shared/ui/Button.svelte'
-  import { tallySize } from '../model/tallyLayout'
+  import { STROKE_SHAPE, tallySize } from '../model/tallyLayout'
   import Numeral from './Numeral.svelte'
-  import { FIRE_EASING, FIRE_MS } from './RestClay.svelte'
+  import { FIRE_MS } from './RestClay.svelte'
   import SetTally from './SetTally.svelte'
   import TimerStage from './TimerStage.svelte'
 
@@ -40,9 +45,7 @@
   /** Many sets are cut faster, so the last one never keeps anyone waiting. */
   const CUT_STEP_MS = 55
   const ALL_CUTS_MS = 600
-  const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
   const UNCUT = 'polygon(0 0, 100% 0, 100% 0, 0 0)'
-  const CUT = 'polygon(0 0, 100% 4%, 68% 100%, 34% 97%)'
 
   let number = $state<HTMLElement>()
   let marks = $state<HTMLElement>()
@@ -58,7 +61,7 @@
     const edgeAt = (y: number) => `inset(-20% -5% ${bottom - y}px -5%)`
     number.animate(
       { clipPath: [edgeAt(window.innerHeight), edgeAt(0)] },
-      { duration: FIRE_MS, easing: FIRE_EASING, fill: 'forwards' },
+      { duration: FIRE_MS, easing: EASE_DRAWER, fill: 'forwards' },
     )
 
     const strokes = marks?.querySelectorAll('[data-stroke]') ?? []
@@ -68,7 +71,7 @@
     )
     strokes.forEach((stroke, index) => {
       stroke.animate(
-        { clipPath: [UNCUT, CUT] },
+        { clipPath: [UNCUT, STROKE_SHAPE] },
         {
           delay: FIRST_CUT_MS + index * step,
           duration: CUT_MS,
@@ -108,9 +111,7 @@
   <TimerStage
     {controls}
     figure={setCount > 0 ? savedMarks : undefined}
-    line={setCount === 0
-      ? 'Workout saved'
-      : `${setCount} ${setCount === 1 ? 'set' : 'sets'} done`}
+    line={setCount === 0 ? 'Workout saved' : `${plural(setCount, 'set')} done`}
     note="{duration}, saved to Records"
     numeral={{ time: duration }}
     onlinemount={(title) => title.focus({ preventScroll: true })}

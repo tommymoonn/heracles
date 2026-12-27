@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="pending">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="./favicon.ico" sizes="32x32" />
@@ -10,76 +10,24 @@
       sizes="any"
       href="./favicon-light.svg"
     />
+    <!-- The theme, before the first paint. See preferences.svelte.ts. -->
     <script>
       ;(() => {
-        const root = document.documentElement
-        let preference = 'system'
-
+        let theme
         try {
-          const rawSettings = localStorage.getItem('heracles.settings')
-          if (rawSettings !== null) {
-            const envelope = JSON.parse(rawSettings)
-            const settings = envelope?.settings
-            const expectedKeys = [
-              'confirmLowRiskDestructiveActions',
-              'defaultRestDurationMs',
-              'repeatRestAlertEnabled',
-              'restSoundEnabled',
-              'theme',
-            ]
-            const actualKeys =
-              settings !== null &&
-              typeof settings === 'object' &&
-              !Array.isArray(settings)
-                ? Object.keys(settings).sort()
-                : []
-            const validShape =
-              envelope !== null &&
-              typeof envelope === 'object' &&
-              !Array.isArray(envelope) &&
-              Object.keys(envelope).sort().join(',') === 'settings,version' &&
-              envelope.version === 1 &&
-              actualKeys.length === expectedKeys.length &&
-              actualKeys.every((key, index) => key === expectedKeys[index])
-            const validSettings =
-              validShape &&
-              typeof settings.defaultRestDurationMs === 'number' &&
-              Number.isFinite(settings.defaultRestDurationMs) &&
-              settings.defaultRestDurationMs >= 0 &&
-              typeof settings.restSoundEnabled === 'boolean' &&
-              typeof settings.repeatRestAlertEnabled === 'boolean' &&
-              typeof settings.confirmLowRiskDestructiveActions === 'boolean' &&
-              (settings.theme === 'system' ||
-                settings.theme === 'light' ||
-                settings.theme === 'dark')
-
-            if (validSettings) {
-              preference = settings.theme
-            }
-          }
+          theme = JSON.parse(localStorage.getItem('heracles.settings')).settings
+            .theme
         } catch {
-          preference = 'system'
+          // Nothing saved yet, or nothing readable.
         }
-
-        let systemPrefersDark = false
-        try {
-          systemPrefersDark = window.matchMedia(
-            '(prefers-color-scheme: dark)',
-          ).matches
-        } catch {
-          systemPrefersDark = false
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light'
         }
-
-        root.dataset.theme =
-          preference === 'system'
-            ? systemPrefersDark
-              ? 'dark'
-              : 'light'
-            : preference
-
-        document
-          .getElementById('heracles-favicon')
-          ?.setAttribute('href', `./favicon-${root.dataset.theme}.svg`)
+        document.documentElement.dataset.theme = theme
+        document.getElementById('heracles-favicon').href =
+          `./favicon-${theme}.svg`
       })()
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

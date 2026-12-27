@@ -102,7 +102,7 @@
 
 @font-face {
   font-family: 'Geist Mono Fallback';
-  font-weight: 400;
+  font-weight: 400 500;
   src:
     local('Courier New'), local('CourierNewPSMT'), local('Liberation Mono'),
     local('Cousine');
@@ -114,31 +114,7 @@
 
 @font-face {
   font-family: 'Geist Mono Fallback';
-  font-weight: 500;
-  src:
-    local('Courier New'), local('CourierNewPSMT'), local('Liberation Mono'),
-    local('Cousine');
-  size-adjust: 100%;
-  ascent-override: 101%;
-  descent-override: 30%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: 'Geist Mono Fallback';
-  font-weight: 600;
-  src:
-    local('Courier New Bold'), local('CourierNewPS-BoldMT'),
-    local('Liberation Mono Bold'), local('Cousine Bold');
-  size-adjust: 100%;
-  ascent-override: 101%;
-  descent-override: 30%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: 'Geist Mono Fallback';
-  font-weight: 700;
+  font-weight: 600 700;
   src:
     local('Courier New Bold'), local('CourierNewPS-BoldMT'),
     local('Liberation Mono Bold'), local('Cousine Bold');
@@ -209,7 +185,6 @@
 
   /* Depth */
   --shadow-dialog: 0 18px 80px rgb(0 0 0 / 31%);
-  --shadow-menu: 0 12px 30px rgb(0 0 0 / 25%);
   --shadow-tooltip: 0 4px 14px rgb(0 0 0 / 18%);
 
   /* Spacing */
@@ -219,33 +194,9 @@
   --breakpoint-*: initial;
 }
 
-:root {
-  color-scheme: dark;
-
-  --canvas: #14110f;
-  --surface: #1d1916;
-  --raised: #28231f;
-  --raised-hover: #332d28;
-  --line: #3d3630;
-  --text: #ece6dc;
-  --muted: #b8afa3;
-  --subtle: #a0968a;
-  --action: #ece6dc;
-  --on-action: #14110f;
-  --action-hover: #f8f3ea;
-  --clay: #d26a3f;
-  /* canvas + clay: blending with `difference` swaps the two. */
-  --clay-wash: #e67b4e;
-  --warn: #e2875f;
-  --danger: #eea09b;
-  --top: #14110f;
-  --shade: rgb(8 6 5 / 72%);
-  --focus: #f0c9a8;
-}
-
 /* Overlays restate the palette: they open over a stage that recolors it. */
-html[data-theme='dark'],
-html[data-theme='dark'] :is([data-ui='dialog'], [data-ui='popover']) {
+:root,
+[data-ui='dialog'] {
   color-scheme: dark;
 
   --canvas: #14110f;
@@ -270,7 +221,7 @@ html[data-theme='dark'] :is([data-ui='dialog'], [data-ui='popover']) {
 }
 
 html[data-theme='light'],
-html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
+html[data-theme='light'] [data-ui='dialog'] {
   color-scheme: light;
 
   --canvas: #f8f7f5;
@@ -308,16 +259,13 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
 :root {
   --duration-press: 160ms;
   --duration-color: 130ms;
-  --duration-menu: 150ms;
   --duration-tooltip: 125ms;
   --duration-tooltip-out: 100ms;
   --duration-tooltip-move: 180ms;
   --duration-seg: 200ms;
   --duration-switch: 200ms;
   --duration-dialog-in: 200ms;
-  --duration-dialog-out: 150ms;
   --duration-sheet-in: 320ms;
-  --duration-sheet-out: 220ms;
 
   --press-scale: 0.97;
   --brand-press-scale: 0.96;
@@ -379,10 +327,6 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
   p {
     text-wrap: pretty;
   }
-
-  :root[data-theme='pending'] body {
-    visibility: hidden;
-  }
 }
 
 /* Press feedback: the interface confirms it heard the press. */
@@ -406,17 +350,6 @@ html[data-theme='light'] :is([data-ui='dialog'], [data-ui='popover']) {
 /* The chiselled stroke of the set tally. */
 @utility mark {
   clip-path: polygon(0 0, 100% 4%, 68% 100%, 34% 97%);
-}
-
-/* Full-width rows: colour only. Scaling a wide row reads as a wobble. */
-@utility press-row {
-  transition-property: background-color, color;
-  transition-duration: var(--duration-color);
-  transition-timing-function: ease;
-
-  &:active:not(:disabled) {
-    background-color: var(--raised-hover);
-  }
 }
 
 /* See recolorAtOnce.ts: no color fades while the page changes its colors.
@@ -469,90 +402,39 @@ html[data-recoloring] * {
     transition: scale 100ms var(--ease-out);
   }
 
-  /* Modal dialog: centred (not trigger-anchored), exit faster than enter. */
+  /* Dialogs, on their way in. Dialog.svelte takes them out. */
   [data-ui='dialog'] {
-    opacity: 0;
-    scale: var(--dialog-scale);
     transition:
-      opacity var(--duration-dialog-out) var(--ease-out),
-      scale var(--duration-dialog-out) var(--ease-out),
-      display var(--duration-dialog-out) allow-discrete,
-      overlay var(--duration-dialog-out) allow-discrete;
-  }
+      opacity var(--duration-dialog-in) var(--ease-out),
+      scale var(--duration-dialog-in) var(--ease-out);
 
-  [data-ui='dialog'][open] {
-    opacity: 1;
-    scale: 1;
-    transition-duration: var(--duration-dialog-in);
+    &::backdrop {
+      transition: opacity var(--duration-dialog-in) ease;
+    }
+
+    /* The bottom sheet comes from where the thumb is. */
+    &[data-presentation='sheet'] {
+      transition:
+        translate var(--duration-sheet-in) var(--ease-drawer),
+        opacity var(--duration-sheet-in) ease;
+    }
   }
 
   @starting-style {
-    [data-ui='dialog'][open] {
+    [data-ui='dialog'] {
       opacity: 0;
       scale: var(--dialog-scale);
     }
-  }
 
-  [data-ui='dialog']::backdrop {
-    opacity: 0;
-    transition:
-      opacity var(--duration-dialog-out) ease,
-      display var(--duration-dialog-out) allow-discrete,
-      overlay var(--duration-dialog-out) allow-discrete;
-  }
-
-  [data-ui='dialog'][open]::backdrop {
-    opacity: 1;
-    transition-duration: var(--duration-dialog-in);
-  }
-
-  @starting-style {
-    [data-ui='dialog'][open]::backdrop {
+    [data-ui='dialog']::backdrop {
       opacity: 0;
     }
-  }
 
-  /* Bottom sheet variant: comes from where the thumb is. */
-  [data-ui='dialog'][data-presentation='sheet'] {
-    opacity: 1;
-    scale: 1;
-    translate: 0 var(--sheet-offset);
-    transition:
-      translate var(--duration-sheet-out) var(--ease-drawer),
-      opacity var(--duration-sheet-out) ease,
-      display var(--duration-sheet-out) allow-discrete,
-      overlay var(--duration-sheet-out) allow-discrete;
-  }
-
-  [data-ui='dialog'][data-presentation='sheet'][open] {
-    translate: 0 0;
-    transition-duration: var(--duration-sheet-in);
-  }
-
-  @starting-style {
-    [data-ui='dialog'][data-presentation='sheet'][open] {
+    [data-ui='dialog'][data-presentation='sheet'] {
+      opacity: 1;
+      scale: 1;
       translate: 0 var(--sheet-offset);
     }
-  }
-
-  /* Popover menu: grows from its trigger, closes instantly (unmounts). */
-  [data-ui='popover'] {
-    transform-origin: top right;
-    transition:
-      opacity var(--duration-menu) var(--ease-out),
-      scale var(--duration-menu) var(--ease-out);
-  }
-
-  @starting-style {
-    [data-ui='popover'] {
-      opacity: 0;
-      scale: var(--pop-scale);
-    }
-  }
-
-  /* Keyboard-opened menus appear instantly. */
-  [data-ui='popover'][data-instant] {
-    transition: none;
   }
 
   /* Calendar heat: activity level as tint. The strokes stay as the
@@ -601,12 +483,8 @@ html[data-recoloring] * {
     scroll-behavior: auto;
   }
 
-  [data-ui='dialog'][data-presentation='sheet']:not([open]) {
-    opacity: 0;
-  }
-
   @starting-style {
-    [data-ui='dialog'][data-presentation='sheet'][open] {
+    [data-ui='dialog'][data-presentation='sheet'] {
       opacity: 0;
     }
   }
@@ -651,12 +529,6 @@ html:has([data-app-shell][data-destination='timer']) {
 [data-app-shell][data-destination='timer'] > main {
   padding-top: 0;
   padding-bottom: 40px;
-}
-
-[data-app-shell][data-destination='timer'] [data-ui='popover'] {
-  /* Above the clay, which would otherwise recolor it. */
-  z-index: 50;
-  color: var(--text);
 }
 
 [data-app-shell][data-destination='timer'] [data-ui='dialog'] {

@@ -66,6 +66,10 @@ export type CompletedWorkoutState = Readonly<{
   finishedAtMs: number
 }>
 
+/** A workout that is not over yet. */
+export type ActiveWorkoutState =
+  LiveWorkoutState | PausedWorkoutState | FinishingWorkoutState
+
 export type WorkoutState =
   | IdleWorkoutState
   | LiveWorkoutState
@@ -248,6 +252,65 @@ function shiftLiveAfterSuspension(
       startedAtMs: state.rest.startedAtMs + suspensionMs,
     },
   }
+}
+
+/** The same workout, as if it had all happened earlier. */
+function moveBack(state: PausedWorkoutState, byMs: number): PausedWorkoutState {
+  const { previous } = state
+  const session: WorkoutSessionTiming = {
+    ...previous.session,
+    startedAtMs: previous.session.startedAtMs - byMs,
+    liveEventFloorAtMs: previous.session.liveEventFloorAtMs - byMs,
+    sets: previous.session.sets.map((set) => ({
+      ...set,
+      completedAtMs: set.completedAtMs - byMs,
+    })),
+  }
+  return {
+    ...state,
+    pausedAtMs: state.pausedAtMs - byMs,
+    previous:
+      previous.status === 'active-set'
+        ? { ...previous, session }
+        : {
+            ...previous,
+            session,
+            rest: {
+              ...previous.rest,
+              startedAtMs: previous.rest.startedAtMs - byMs,
+            },
+          },
+  }
+}
+
+/**
+ * An unfinished workout, paused for the user to go on. The device's clock may
+ * have been set back since: the workout then moves with it, or every event
+ * would come too early until the clock caught up.
+ */
+export function recoverWorkout(
+  state: ActiveWorkoutState,
+  nowMs: number,
+): PausedWorkoutState {
+  const live = isLiveWorkoutState(state) ? state : state.previous
+  const atMs = Math.max(
+    nowMs,
+    getLiveTimestampFloor(live),
+    state.status === 'paused' ? state.pausedAtMs : 0,
+    state.status === 'finishing' ? state.finishedAtMs : 0,
+  )
+  const paused: PausedWorkoutState =
+    state.status === 'paused'
+      ? state
+      : {
+          status: 'paused',
+          previous:
+            state.status === 'finishing'
+              ? shiftLiveAfterSuspension(live, atMs - state.finishedAtMs, atMs)
+              : live,
+          pausedAtMs: atMs,
+        }
+  return atMs > nowMs ? moveBack(paused, atMs - nowMs) : paused
 }
 
 export function transitionWorkout(

@@ -7,15 +7,15 @@ Heracles is a client-side Svelte 5 application built with Vite and TypeScript. I
 
 ## Application structure
 
-| Area            | Responsibility                                                         | Main location            |
-| --------------- | ---------------------------------------------------------------------- | ------------------------ |
-| Application     | Routing, navigation, the shell, and which page is on screen            | `src/app/`               |
-| Workout         | Timer UI, workout model, persistence coordination, runtime, and alerts | `src/features/workout/`  |
-| Records         | Session list, calendar, saved session, and the sessions they share     | `src/features/records/`  |
-| Settings        | Preferences and the settings page                                      | `src/features/settings/` |
-| Data management | Backup export, session import, full restore, and who may write         | `src/features/data/`     |
-| Shared UI       | Reusable controls and interaction behavior                             | `src/shared/ui/`         |
-| Storage         | IndexedDB and local-storage adapters                                   | `src/storage/`           |
+| Area            | Responsibility                                                     | Main location            |
+| --------------- | ------------------------------------------------------------------ | ------------------------ |
+| Application     | Routing, navigation, the shell, and which page is on screen        | `src/app/`               |
+| Workout         | Timer UI, workout model, runtime, and alerts                       | `src/features/workout/`  |
+| Records         | Session list, calendar, saved session, and the sessions they share | `src/features/records/`  |
+| Settings        | Preferences and the settings page                                  | `src/features/settings/` |
+| Data management | Backups, and which tab and which code may write                    | `src/features/data/`     |
+| Shared UI       | Reusable controls and interaction behavior                         | `src/shared/ui/`         |
+| Storage         | IndexedDB and local-storage adapters                               | `src/storage/`           |
 
 Features do not import from `src/app/`, and shared code does not import from features. ESLint enforces both, and keeps the workout model free of the DOM and storage.
 
@@ -44,20 +44,21 @@ Settings opens over a page. That page stays mounted and hidden, and shows again 
 
 ## Workout state and effects
 
-| Layer                  | Responsibility                                                      | Main location                                |
-| ---------------------- | ------------------------------------------------------------------- | -------------------------------------------- |
-| Model                  | Workout events, state transitions, timing, and what they are called | `src/features/workout/model/`                |
-| Persistence controller | Apply workout events, one at a time, and persist before publishing  | `src/features/workout/controller/`           |
-| Runtime                | Publish state, end rests on time, and sound the rest alert          | `src/features/workout/runtime/`, `services/` |
-| Interface              | Render the state and send events                                    | `src/features/workout/components/`           |
+| Layer     | Responsibility                                                                              | Main location                                |
+| --------- | ------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Model     | Workout events, state transitions, timing, and what they are called                         | `src/features/workout/model/`                |
+| Runtime   | Apply events one at a time, write before publishing, end rests on time, and sound the alert | `src/features/workout/runtime/`, `services/` |
+| Interface | Render the state and send events                                                            | `src/features/workout/components/`           |
 
-Reopening the app with an unfinished workout pauses it. Time spent in the background until then counts.
+Reopening the app with an unfinished workout pauses it. Time spent in the background until then counts. If the device's clock was set back meanwhile, the workout moves back with it (`recoverWorkout`).
+
+One tab runs the workout at a time, or they would overwrite each other. `LocalData` holds a Web Lock for as long as it has the runtime. Other tabs wait for it and can take it over; Records and Settings work in all of them.
 
 A component that shows a running time makes its own clock with `createWorkoutClock`. The Timer also calls `keepScreenOn`: it holds a wake lock while a workout runs and the Timer is open, and gives up ten minutes into an unattended set.
 
 ## Stored data
 
-Completed sessions and the active workout use IndexedDB (`workoutStorage.ts`, `indexedDbDriver.ts`), and `workoutSerialization.ts` validates every record on the way in and out. Preferences use local storage (`settingsStorage.ts`), and `index.html` reads them before the first paint to set the theme.
+Completed sessions and the active workout use IndexedDB (`workoutStorage.ts`). `parseWorkout.ts` checks the types of every record read from there or from a backup, not that its times add up. A session it cannot read is counted and left where it is, and the others still show. Preferences use local storage (`settingsStorage.ts`), and `index.html` reads the theme from them before the first paint. The theme follows the system until the user picks one.
 
 The database, the preferences and backup files are a contract with people who already use the app. Do not change a name, version, store or shape without a migration.
 
@@ -89,7 +90,7 @@ Saving turns the whole page to clay (`fired` on `RestClay`) and `SaveSuccess` cu
 
 Anything that recolors the page, a theme or the clay, goes through `recolorAtOnce`, or controls fade through the old colors.
 
-Anything that opens over the stage must sit above the clay and restate the palette, as dialogs and menus do. The tooltip sits outside the shell, whose palette the clay changes.
+Anything that opens over the stage must sit above the clay and restate the palette, as dialogs do. The tooltip sits outside the shell, whose palette the clay changes.
 
 ## Records and Settings views
 
@@ -112,7 +113,7 @@ Controls are cut from the same shapes as the marks: tight corners, solid fills i
 
 Every timer action disables the controls while it is written. That usually takes a frame or two, so disabled styling waits 150ms before it shows. The browser drops the focus from a disabled control.
 
-Dialogs, menus, radios and the tooltip are native elements: `<dialog>`, `popover` and `<input type="radio">`. A control gets a tooltip with `{@attach tip(...)}` from `tips.svelte.ts`, and one `Tooltip` shows them all. Controls inside one `data-tip-group` share a popup that slides between them.
+Dialogs, radios and the tooltip are native elements: `<dialog>`, `popover` and `<input type="radio">`. A control gets a tooltip with `{@attach tip(...)}` from `tips.svelte.ts`, and one `Tooltip` shows them all. Controls inside one `data-tip-group` share a popup that slides between them.
 
 A component passes its `class` on after its own classes, but the later one does not win: Tailwind's order in the stylesheet decides. Only add classes that do not conflict.
 

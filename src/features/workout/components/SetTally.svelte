@@ -4,8 +4,14 @@
   were already there render still.
 -->
 <script lang="ts">
-  import { prefersReducedMotion } from '../../../shared/lib/reducedMotion'
-  import { SETS_PER_ROW, strokeStep, STROKE_WIDTH } from '../model/tallyLayout'
+  import { EASE_OUT, prefersReducedMotion } from '../../../shared/lib/motion'
+  import { plural } from '../../../shared/lib/plural'
+  import {
+    SETS_PER_ROW,
+    STROKE_SHAPE,
+    STROKE_WIDTH,
+    strokeStep,
+  } from '../model/tallyLayout'
   import './setTally.css'
 
   interface Props {
@@ -20,8 +26,6 @@
   let { completedAtMs, showNext = false, pointedSet = null }: Props = $props()
 
   const CUT_MS = 200
-  const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
-  const STROKE = 'polygon(0 0, 100% 4%, 68% 100%, 34% 97%)'
   const STROKE_UNCUT = 'polygon(0 0, 100% 4%, 96% 6%, 4% 4%)'
 
   let root: HTMLElement
@@ -46,7 +50,7 @@
     strokes[count - 1]?.animate(
       prefersReducedMotion()
         ? [{ opacity: 0 }, { opacity: 1 }]
-        : [{ clipPath: STROKE_UNCUT }, { clipPath: STROKE }],
+        : [{ clipPath: STROKE_UNCUT }, { clipPath: STROKE_SHAPE }],
       { duration: CUT_MS, easing: EASE_OUT },
     )
   })
@@ -54,9 +58,7 @@
 
 <div
   bind:this={root}
-  aria-label={count === 0
-    ? 'No sets done yet'
-    : `${count} ${count === 1 ? 'set' : 'sets'} done`}
+  aria-label="{plural(count, 'set')} done"
   data-rows={rows}
   data-set-tally
   role="img"

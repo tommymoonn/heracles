@@ -1,5 +1,6 @@
-import { exportBackup } from '../data/backupExport'
-import type { LocalData } from '../data/localData.svelte'
+import { plural } from '../../shared/lib/plural'
+import { exportBackup } from './backup'
+import type { LocalData } from './localData.svelte'
 
 type Task = 'export' | 'import' | 'restore'
 
@@ -24,8 +25,13 @@ export class BackupTasks {
     return this.#run(
       'export',
       async () => {
-        const { filename, sessionCount } = await exportBackup()
-        this.#succeed(`Backup created: ${filename} · ${sessionCount} sessions`)
+        const { filename, sessionCount, unreadable } = await exportBackup()
+        this.#succeed(
+          `Backup created: ${filename} · ${plural(sessionCount, 'session')}` +
+            (unreadable
+              ? `\n${plural(unreadable, 'session')} left out: not readable`
+              : ''),
+        )
       },
       () => this.#fail('Unable to create backup. Try again.'),
     )
@@ -41,9 +47,9 @@ export class BackupTasks {
           [
             'Import complete',
             '',
-            `${result.addedSessionIds.length} sessions added`,
-            `${result.duplicateSessionIds.length} duplicates skipped`,
-            `${result.conflictSessionIds.length} conflicts left unchanged`,
+            `${plural(result.added, 'session')} added`,
+            `${plural(result.duplicates, 'duplicate')} skipped`,
+            `${plural(result.conflicts, 'conflict')} left unchanged`,
           ].join('\n'),
         )
       },

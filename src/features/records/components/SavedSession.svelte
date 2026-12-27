@@ -16,7 +16,9 @@
 
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { loadSession } from '../../../storage/workoutStorage'
   import { formatClock } from '../../../shared/lib/duration'
+  import { plural } from '../../../shared/lib/plural'
   import BlockingConfirmation from '../../../shared/ui/BlockingConfirmation.svelte'
   import Button from '../../../shared/ui/Button.svelte'
   import Icon from '../../../shared/ui/Icon.svelte'
@@ -27,7 +29,6 @@
   import { getActiveDurationMs } from '../../workout/model/workoutTiming'
   import { buildSetGaps } from '../model/setGaps'
   import { describeSetPace } from '../model/setPace'
-  import { loadSavedSession } from '../recordsData'
   import SetPaceBars from './SetPaceBars.svelte'
   import './records.css'
 
@@ -90,7 +91,7 @@
   async function load() {
     failed = false
     try {
-      saved = await loadSavedSession(sessionId)
+      saved = await loadSession(sessionId)
     } catch {
       failed = true
     }
@@ -182,10 +183,7 @@
               <span class="sr-only">Workout duration</span>
               {summary.duration}
             </p>
-            <p data-saved-line>
-              {setCount || 'No'}
-              {setCount === 1 ? 'set' : 'sets'}
-            </p>
+            <p data-saved-line>{plural(setCount, 'set')}</p>
             <p class="mt-1 text-[15px]">
               {fullDate.format(summary.startedAtMs)}
             </p>

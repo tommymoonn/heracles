@@ -1,82 +1,125 @@
-import { deleteSavedSession } from '../records/recordsData'
+import { deleteSession, mergeSessions } from '../../storage/workoutStorage'
 import { SavedSessions } from '../records/savedSessions.svelte'
 import { preferences } from '../settings/preferences.svelte'
 import {
   openWorkoutRuntime,
   type WorkoutRuntime,
 } from '../workout/runtime/workoutRuntime.svelte'
-import { importBackup } from './backupImport'
-import { restoreBackup } from './backupRestore'
+import { pickBackup, restoreBackup } from './backup'
+
+const RESTORE_QUESTION = `Restore backup?
+
+This replaces saved sessions and settings and discards any unfinished workout. This cannot be undone.`
+
+/** Held by the one tab that runs the workout: two would overwrite each other. */
+const WORKOUT_LOCK = 'heracles-workout'
 
 /**
  * Everything in the app that writes workout data, in one place: restoring a
  * backup replaces all of it, so every other writer has to stop first.
  */
 export class LocalData {
-  /** Null until it has been read, and again once a restore begins. */
+  /** Null until it has been read, and again once this tab gives it up. */
   runtime = $state.raw<WorkoutRuntime | null>(null)
+  /** For the workout's turn in this tab, while another one has it. */
+  waiting = $state(true)
   failed = $state(false)
   /** A restore is replacing everything. It ends with a reload. */
   replacing = $state(false)
 
   readonly sessions = new SavedSessions()
 
-  #opening: Promise<WorkoutRuntime> | null = null
+  /** Aborted when this tab gives the workout up, or no longer waits for it. */
+  #turn = new AbortController()
+  #closed: Promise<unknown> = Promise.resolve()
   readonly #writes = new Set<Promise<unknown>>()
 
-  async open() {
-    const opening = openWorkoutRuntime({
-      restAlert: preferences.restAlert,
-      onsaved: (session) => this.sessions.add(session),
-    })
-    this.#opening = opening
-    try {
-      const runtime = await opening
-      // Closed, or a restore began, in the meantime.
-      if (this.#opening !== opening) return
-      this.runtime = runtime
-      this.failed = false
-      // Read before Records is opened, so that it can draw at once.
-      this.sessions.load().catch(() => {
-        // Records reads them itself and reports a failure there.
+  /** Waits for its turn, unless it takes the workout from the other tab. */
+  open({ takeOver = false } = {}) {
+    this.#giveUp()
+    this.failed = false
+    this.waiting = true
+    const turn = new AbortController()
+    this.#turn = turn
+    this.#closed = navigator.locks
+      .request(
+        WORKOUT_LOCK,
+        takeOver ? { steal: true } : { signal: turn.signal },
+        () => this.#run(turn.signal),
+      )
+      .catch(() => {
+        // Another tab took over: back in line.
+        if (!turn.signal.aborted) this.open()
       })
-    } catch {
-      this.failed = this.#opening === opening
-    }
   }
 
   /** Resolves once nothing writes any more. */
   async close() {
-    const opening = this.#opening
-    this.#opening = null
-    this.runtime = null
-    const runtime = await opening?.catch(() => null)
-    await Promise.all([runtime?.dispose(), Promise.allSettled(this.#writes)])
+    this.#giveUp()
+    await Promise.all([this.#closed, Promise.allSettled(this.#writes)])
   }
 
-  async importBackup() {
-    const result = await this.#write(importBackup)
-    if (result) {
-      this.sessions.load().catch(() => {
-        // Records reads them itself and reports a failure there.
+  #giveUp() {
+    this.#turn.abort()
+    this.runtime = null
+  }
+
+  /** The lock is held for as long as this takes. */
+  async #run(turn: AbortSignal) {
+    if (turn.aborted) return
+    this.waiting = false
+    let runtime: WorkoutRuntime
+    try {
+      runtime = await openWorkoutRuntime({
+        restAlert: preferences.restAlert,
+        onsaved: (session) => this.sessions.add(session),
       })
+    } catch {
+      this.failed = !turn.aborted
+      return
     }
+    if (!turn.aborted) {
+      this.runtime = runtime
+      // Read before Records is opened, so that it can draw at once.
+      this.#refreshSessions()
+      await new Promise((resolve) => turn.addEventListener('abort', resolve))
+    }
+    await runtime.dispose()
+  }
+
+  #refreshSessions() {
+    this.sessions.load().catch(() => {
+      // Records reads them itself and reports a failure there.
+    })
+  }
+
+  /** Adds the sessions of a file. Null when the user picks none. */
+  async importBackup() {
+    const backup = await pickBackup()
+    if (!backup) return null
+    const result = await this.#write(() => mergeSessions(backup.sessions))
+    this.#refreshSessions()
     return result
   }
 
   deleteSession(sessionId: string) {
     return this.#write(async () => {
-      await deleteSavedSession(sessionId)
+      await deleteSession(sessionId)
       this.sessions.remove(sessionId)
     })
   }
 
-  /** Null when the user did not go through with it. */
-  restoreBackup() {
-    return restoreBackup(() => {
-      this.replacing = true
-      return this.close()
-    })
+  /** Replaces everything with a file. False when the user decides against. */
+  async restoreBackup() {
+    const backup = await pickBackup()
+    if (!backup || !window.confirm(RESTORE_QUESTION)) return false
+    this.replacing = true
+    await this.close()
+    // No other tab may go on with the workout this discards.
+    await navigator.locks.request(WORKOUT_LOCK, { steal: true }, () =>
+      restoreBackup(backup),
+    )
+    return true
   }
 
   async #write<T>(operation: () => Promise<T>) {

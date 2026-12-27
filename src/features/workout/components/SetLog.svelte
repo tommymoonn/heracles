@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { formatDuration } from '../../../shared/lib/duration'
+  import { formatClock } from '../../../shared/lib/duration'
+  import { plural } from '../../../shared/lib/plural'
   import Button from '../../../shared/ui/Button.svelte'
   import Dialog from '../../../shared/ui/Dialog.svelte'
   import Icon from '../../../shared/ui/Icon.svelte'
@@ -29,12 +30,7 @@
   }
 </script>
 
-<Dialog
-  {onclose}
-  sheet
-  subtitle="{rows.length} {rows.length === 1 ? 'set' : 'sets'}"
-  title="Set log"
->
+<Dialog {onclose} sheet subtitle={plural(rows.length, 'set')} title="Set log">
   <section aria-label="Set log" class="flex min-h-0 flex-col">
     {#if error}
       <p class="mb-3 text-sm text-danger" role="alert">{error}</p>
@@ -81,7 +77,7 @@
                 <strong
                   class="block font-mono text-[15px] leading-[1.3] font-semibold tabular-nums"
                 >
-                  {formatDuration(row.completionElapsedMs)}
+                  {formatClock(row.completionElapsedMs)}
                 </strong>
                 <span
                   class="mt-[3px] block text-compact leading-[1.4] text-muted"
@@ -94,7 +90,7 @@
               >
                 <span class="sr-only">Rest target</span>
                 <strong class="font-normal">
-                  {formatDuration(row.restTargetMs)}
+                  {formatClock(row.restTargetMs)}
                 </strong>
                 target
               </span>

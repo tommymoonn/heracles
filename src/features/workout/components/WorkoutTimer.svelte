@@ -5,11 +5,10 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { formatClock } from '../../../shared/lib/duration'
-  import { prefersReducedMotion } from '../../../shared/lib/reducedMotion'
+  import { EASE_OUT, prefersReducedMotion } from '../../../shared/lib/motion'
   import BlockingConfirmation from '../../../shared/ui/BlockingConfirmation.svelte'
   import Button from '../../../shared/ui/Button.svelte'
   import IconButton from '../../../shared/ui/IconButton.svelte'
-  import OverflowMenu from '../../../shared/ui/OverflowMenu.svelte'
   import {
     canUndoLatestSet,
     getSessionLogRows,
@@ -39,7 +38,6 @@
   /** A forgotten workout must not keep the screen on all day. */
   const KEEP_AWAKE_MS = 10 * 60_000
   const PHASE_SWAP_MS = 180
-  const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 
   // svelte-ignore state_referenced_locally
   const actions = new WorkoutActions(runtime)
@@ -55,7 +53,7 @@
   let setLog = $state<SetLog>()
   let setLogButton = $state<HTMLButtonElement>()
   let undoButton = $state<HTMLButtonElement>()
-  let menuButton = $state<HTMLButtonElement>()
+  let discardButton = $state<HTMLButtonElement>()
 
   let setLogOpen = $state(false)
   let savedFrom = $state.raw<SavedFrom | null>(null)
@@ -140,7 +138,7 @@
   async function cancel(action: RiskyAction) {
     actions.cancel()
     await tick()
-    if (action.kind === 'discard') menuButton?.focus()
+    if (action.kind === 'discard') discardButton?.focus()
     else if (setLog) setLog.focusUndo()
     else undoButton?.focus()
   }
@@ -200,18 +198,12 @@
     </Button>
   {/if}
   {@render setLogControl()}
-  <OverflowMenu
-    bind:trigger={menuButton}
+  <IconButton
+    bind:element={discardButton}
     disabled={actions.pending}
-    items={[
-      {
-        label: 'Discard workout',
-        onselect: requestDiscard,
-        variant: 'danger',
-      },
-    ]}
-    menuLabel="Workout actions"
-    triggerLabel="More workout actions"
+    icon="trash"
+    label="Discard workout"
+    onclick={requestDiscard}
   />
 {/snippet}
 

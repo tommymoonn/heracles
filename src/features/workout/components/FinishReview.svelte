@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { formatClock } from '../../../shared/lib/duration'
+  import { plural } from '../../../shared/lib/plural'
   import Button from '../../../shared/ui/Button.svelte'
   import type { WorkoutActions } from '../workoutActions.svelte'
   import TimerStage from './TimerStage.svelte'
@@ -28,11 +29,6 @@
 
   let saving = $state(false)
 
-  const sets = $derived.by(() => {
-    const count = completedAtMs.length
-    return count === 0 ? 'No sets' : `${count} ${count === 1 ? 'set' : 'sets'}`
-  })
-
   async function save() {
     const label = setTimeout(() => (saving = true), SAVING_LABEL_DELAY_MS)
     await onsave()
@@ -45,7 +41,7 @@
   {completedAtMs}
   {controls}
   error={actions.confirming ? null : actions.error}
-  line="{sets}. Save this workout?"
+  line="{plural(completedAtMs.length, 'set')}. Save this workout?"
   numeral={{ time: formatClock(durationMs) }}
   onlinemount={(title) => title.focus()}
   phase="finishing"

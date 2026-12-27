@@ -16,6 +16,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import { plural } from '../../../shared/lib/plural'
   import type { RecordsListItem } from '../model/recordsList'
 
   interface Props {
@@ -28,7 +29,7 @@
   let { month, rows, controls }: Props = $props()
 
   const summary = $derived.by(() => {
-    const count = `${rows.length || 'No'} ${rows.length === 1 ? 'session' : 'sessions'}`
+    const count = plural(rows.length, 'session')
     const year = month.getFullYear()
     // The year is only written out when it is not this one.
     const dated =

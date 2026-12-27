@@ -1,279 +1,163 @@
-import { openIndexedDbDriver } from './indexedDbDriver'
-import {
-  ACTIVE_WORKOUT_STORE,
-  COMPLETED_SESSIONS_STORE,
-  type WorkoutStoreName,
-} from './indexedDbSchema'
-import {
-  deserializeActiveWorkoutState,
-  deserializeCompletedSession,
-  serializeActiveWorkoutState,
-  serializeCompletedSession,
-  type ActiveWorkoutState,
-} from './workoutSerialization'
-import type { CompletedWorkoutState } from '../features/workout/model/workoutState'
-import { PersistedDataError } from './storageErrors'
+import type {
+  ActiveWorkoutState,
+  CompletedWorkoutState,
+} from '../features/workout/model/workoutState'
+import { parseActiveWorkout, parseCompletedWorkout } from './parseWorkout'
 
-export type { ActiveWorkoutState } from './workoutSerialization'
+const DATABASE_VERSION = 2
+const ACTIVE_STORE = 'active-workout'
+const COMPLETED_STORE = 'completed-sessions'
+const ACTIVE_KEY = 'active'
 
-const ACTIVE_WORKOUT_KEY = 'active'
+type Stores = Readonly<{ active: IDBObjectStore; completed: IDBObjectStore }>
 
-export type CompletedSessionMergeResult = Readonly<{
-  addedSessionIds: readonly string[]
-  duplicateSessionIds: readonly string[]
-  conflictSessionIds: readonly string[]
-}>
-
-function completedSessionsAreIdentical(
-  local: CompletedWorkoutState,
-  incoming: CompletedWorkoutState,
-) {
-  return (
-    JSON.stringify(serializeCompletedSession(local)) ===
-    JSON.stringify(serializeCompletedSession(incoming))
-  )
+function resultOf<T>(request: IDBRequest<T>) {
+  return new Promise<T>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
 }
 
-function deserializeCompletedSessionForKey(key: unknown, value: unknown) {
-  if (typeof key !== 'string') {
-    throw new PersistedDataError(
-      'Completed session storage key must be a string',
-    )
-  }
-
-  const session = deserializeCompletedSession(value)
-  if (session.session.id !== key) {
-    throw new PersistedDataError(
-      'Completed session identifier does not match its storage key',
-    )
-  }
-  return session
-}
-
-export type StorageTransactionMode = 'readonly' | 'readwrite'
-
-type StorageEntry = Readonly<{ key: unknown; value: unknown }>
-
-export type StorageTransaction = Readonly<{
-  get: (store: WorkoutStoreName, key: string) => Promise<unknown>
-  getAllEntries: (store: WorkoutStoreName) => Promise<StorageEntry[]>
-  put: (store: WorkoutStoreName, key: string, value: unknown) => Promise<void>
-  delete: (store: WorkoutStoreName, key: string) => Promise<void>
-  clear: (store: WorkoutStoreName) => Promise<void>
-}>
-
-export type WorkoutStorageDriver = Readonly<{
-  transaction: <T>(
-    stores: readonly WorkoutStoreName[],
-    mode: StorageTransactionMode,
-    operation: (transaction: StorageTransaction) => Promise<T>,
-  ) => Promise<T>
-  close: () => void
-}>
-
-export class WorkoutStorage {
-  constructor(private readonly driver: WorkoutStorageDriver) {}
-
-  static async open() {
-    return new WorkoutStorage(await openIndexedDbDriver())
-  }
-
-  async saveActiveWorkout(state: ActiveWorkoutState) {
-    const serialized = serializeActiveWorkoutState(state)
-    await this.driver.transaction(
-      [ACTIVE_WORKOUT_STORE],
-      'readwrite',
-      async (transaction) => {
-        await transaction.put(
-          ACTIVE_WORKOUT_STORE,
-          ACTIVE_WORKOUT_KEY,
-          serialized,
-        )
-      },
-    )
-  }
-
-  async loadActiveWorkout(): Promise<ActiveWorkoutState | null> {
-    return this.driver.transaction(
-      [ACTIVE_WORKOUT_STORE],
-      'readonly',
-      async (transaction) => {
-        const stored = await transaction.get(
-          ACTIVE_WORKOUT_STORE,
-          ACTIVE_WORKOUT_KEY,
-        )
-        return stored === undefined
-          ? null
-          : deserializeActiveWorkoutState(stored)
-      },
-    )
-  }
-
-  async clearActiveWorkout() {
-    await this.driver.transaction(
-      [ACTIVE_WORKOUT_STORE],
-      'readwrite',
-      async (transaction) => {
-        await transaction.delete(ACTIVE_WORKOUT_STORE, ACTIVE_WORKOUT_KEY)
-      },
-    )
-  }
-
-  async saveCompletedSessionAndClearActiveWorkout(
-    state: CompletedWorkoutState,
-  ) {
-    const serialized = serializeCompletedSession(state)
-    await this.driver.transaction(
-      [ACTIVE_WORKOUT_STORE, COMPLETED_SESSIONS_STORE],
-      'readwrite',
-      async (transaction) => {
-        await transaction.put(
-          COMPLETED_SESSIONS_STORE,
-          state.session.id,
-          serialized,
-        )
-        await transaction.delete(ACTIVE_WORKOUT_STORE, ACTIVE_WORKOUT_KEY)
-      },
-    )
-  }
-
-  async loadCompletedSession(
-    id: string,
-  ): Promise<CompletedWorkoutState | null> {
-    return this.driver.transaction(
-      [COMPLETED_SESSIONS_STORE],
-      'readonly',
-      async (transaction) => {
-        const stored = await transaction.get(COMPLETED_SESSIONS_STORE, id)
-        if (stored === undefined) {
-          return null
-        }
-
-        return deserializeCompletedSessionForKey(id, stored)
-      },
-    )
-  }
-
-  async replaceAllWorkoutData(sessions: readonly CompletedWorkoutState[]) {
-    const serializedSessions = sessions.map((session) => ({
-      id: session.session.id,
-      value: serializeCompletedSession(session),
-    }))
-    const ids = new Set<string>()
-    for (const session of serializedSessions) {
-      if (ids.has(session.id)) {
-        throw new PersistedDataError(
-          'Full workout-data replacement contains duplicate session identifiers',
-        )
-      }
-      ids.add(session.id)
+function openDatabase() {
+  const opening = indexedDB.open('heracles', DATABASE_VERSION)
+  opening.onupgradeneeded = () => {
+    const database = opening.result
+    // Version 1 was never released, and timed rests differently.
+    for (const name of [...database.objectStoreNames]) {
+      database.deleteObjectStore(name)
     }
-
-    await this.driver.transaction(
-      [ACTIVE_WORKOUT_STORE, COMPLETED_SESSIONS_STORE],
-      'readwrite',
-      async (transaction) => {
-        await transaction.clear(ACTIVE_WORKOUT_STORE)
-        await transaction.clear(COMPLETED_SESSIONS_STORE)
-
-        for (const session of serializedSessions) {
-          await transaction.put(
-            COMPLETED_SESSIONS_STORE,
-            session.id,
-            session.value,
-          )
-        }
-      },
-    )
+    database.createObjectStore(ACTIVE_STORE)
+    database.createObjectStore(COMPLETED_STORE)
   }
+  return resultOf(opening)
+}
 
-  async mergeCompletedSessions(
-    sessions: readonly CompletedWorkoutState[],
-  ): Promise<CompletedSessionMergeResult> {
-    return this.driver.transaction(
-      [COMPLETED_SESSIONS_STORE],
-      'readwrite',
-      async (transaction) => {
-        const entries = await transaction.getAllEntries(
-          COMPLETED_SESSIONS_STORE,
-        )
-        const localById = new Map(
-          entries.map(({ key, value }) => {
-            const session = deserializeCompletedSessionForKey(key, value)
-            return [session.session.id, session] as const
-          }),
-        )
-        const addedSessionIds: string[] = []
-        const duplicateSessionIds: string[] = []
-        const conflictSessionIds: string[] = []
-
-        for (const incoming of sessions) {
-          const local = localById.get(incoming.session.id)
-          if (local === undefined) {
-            await transaction.put(
-              COMPLETED_SESSIONS_STORE,
-              incoming.session.id,
-              serializeCompletedSession(incoming),
-            )
-            localById.set(incoming.session.id, incoming)
-            addedSessionIds.push(incoming.session.id)
-            continue
-          }
-
-          if (completedSessionsAreIdentical(local, incoming)) {
-            duplicateSessionIds.push(incoming.session.id)
-          } else {
-            conflictSessionIds.push(incoming.session.id)
-          }
-        }
-
-        return {
-          addedSessionIds,
-          duplicateSessionIds,
-          conflictSessionIds,
-        }
-      },
+/** Everything the operation writes is kept, or none of it. */
+async function transact<T>(
+  mode: IDBTransactionMode,
+  operation: (stores: Stores) => T | Promise<T>,
+): Promise<T> {
+  const database = await openDatabase()
+  try {
+    const transaction = database.transaction(
+      [ACTIVE_STORE, COMPLETED_STORE],
+      mode,
     )
-  }
-
-  async deleteCompletedSession(id: string) {
-    await this.driver.transaction(
-      [COMPLETED_SESSIONS_STORE],
-      'readwrite',
-      async (transaction) => {
-        await transaction.delete(COMPLETED_SESSIONS_STORE, id)
-      },
-    )
-  }
-
-  async listCompletedSessions(): Promise<CompletedWorkoutState[]> {
-    return this.driver.transaction(
-      [COMPLETED_SESSIONS_STORE],
-      'readonly',
-      async (transaction) => {
-        const entries = await transaction.getAllEntries(
-          COMPLETED_SESSIONS_STORE,
-        )
-        return entries.map(({ key, value }) =>
-          deserializeCompletedSessionForKey(key, value),
-        )
-      },
-    )
-  }
-
-  close() {
-    this.driver.close()
+    const committed = new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve()
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Nothing was written'))
+    })
+    try {
+      const result = await operation({
+        active: transaction.objectStore(ACTIVE_STORE),
+        completed: transaction.objectStore(COMPLETED_STORE),
+      })
+      await committed
+      return result
+    } catch (error) {
+      try {
+        transaction.abort()
+      } catch {
+        // A failed request has aborted it already.
+      }
+      await committed.catch(() => {})
+      throw error
+    }
+  } finally {
+    database.close()
   }
 }
 
-/** Opens the storage for one operation and closes it after. */
-export async function withWorkoutStorage<T>(
-  operation: (storage: WorkoutStorage) => Promise<T>,
-) {
-  const storage = await WorkoutStorage.open()
-  try {
-    return await operation(storage)
-  } finally {
-    storage.close()
+export function loadActiveWorkout() {
+  return transact('readonly', async ({ active }) => {
+    const stored: unknown = await resultOf(active.get(ACTIVE_KEY))
+    return stored === undefined ? null : parseActiveWorkout(stored)
+  })
+}
+
+export function saveActiveWorkout(workout: ActiveWorkoutState) {
+  return transact('readwrite', ({ active }) => {
+    active.put(workout, ACTIVE_KEY)
+  })
+}
+
+export function clearActiveWorkout() {
+  return transact('readwrite', ({ active }) => {
+    active.delete(ACTIVE_KEY)
+  })
+}
+
+/** The workout under way becomes a saved session. */
+export function saveCompletedWorkout(workout: CompletedWorkoutState) {
+  return transact('readwrite', ({ active, completed }) => {
+    completed.put(workout, workout.session.id)
+    active.delete(ACTIVE_KEY)
+  })
+}
+
+export function loadSession(id: string) {
+  return transact('readonly', async ({ completed }) => {
+    const stored: unknown = await resultOf(completed.get(id))
+    return stored === undefined ? null : parseCompletedWorkout(stored)
+  })
+}
+
+/** One session that cannot be read must not hide the others. */
+export async function loadSessions() {
+  const stored = await transact('readonly', ({ completed }) =>
+    resultOf<unknown[]>(completed.getAll()),
+  )
+  const sessions: CompletedWorkoutState[] = []
+  let unreadable = 0
+  for (const value of stored) {
+    try {
+      sessions.push(parseCompletedWorkout(value))
+    } catch {
+      unreadable++
+    }
   }
+  return { sessions, unreadable }
+}
+
+export function deleteSession(id: string) {
+  return transact('readwrite', ({ completed }) => {
+    completed.delete(id)
+  })
+}
+
+function isSame(stored: unknown, session: CompletedWorkoutState) {
+  try {
+    return (
+      JSON.stringify(parseCompletedWorkout(stored)) === JSON.stringify(session)
+    )
+  } catch {
+    return false
+  }
+}
+
+/** Adds the sessions that are not here yet, and changes none that are. */
+export function mergeSessions(sessions: readonly CompletedWorkoutState[]) {
+  return transact('readwrite', async ({ completed }) => {
+    const result = { added: 0, duplicates: 0, conflicts: 0 }
+    for (const session of sessions) {
+      const { id } = session.session
+      const stored: unknown = await resultOf(completed.get(id))
+      if (stored === undefined) {
+        completed.put(session, id)
+        result.added++
+      } else if (isSame(stored, session)) result.duplicates++
+      else result.conflicts++
+    }
+    return result
+  })
+}
+
+/** Leaves these sessions and nothing else, no unfinished workout either. */
+export function replaceSessions(sessions: readonly CompletedWorkoutState[]) {
+  return transact('readwrite', ({ active, completed }) => {
+    active.clear()
+    completed.clear()
+    for (const session of sessions) completed.put(session, session.session.id)
+  })
 }

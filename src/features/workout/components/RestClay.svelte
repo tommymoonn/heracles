@@ -11,12 +11,15 @@
 <script lang="ts" module>
   /** Saving a workout: slower than a rest, and it stays. */
   export const FIRE_MS = 620
-  export const FIRE_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)'
 </script>
 
 <script lang="ts">
   import { recolorAtOnce } from '../../../shared/lib/recolorAtOnce'
-  import { prefersReducedMotion } from '../../../shared/lib/reducedMotion'
+  import {
+    EASE_DRAWER,
+    EASE_OUT,
+    prefersReducedMotion,
+  } from '../../../shared/lib/motion'
 
   interface Props {
     /** Rest left. Zero whenever there is no rest to show. */
@@ -34,7 +37,6 @@
   const SETTLE_MS = 240
   /** Re-sync when the picture is this far from the clock (sleep, throttling). */
   const DRIFT_TOLERANCE_MS = 1_500
-  const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 
   let clay: HTMLElement
   let lift: HTMLElement
@@ -141,7 +143,7 @@
       const settling = play(
         [{ transform: transformAt(from) }, { transform: transformAt(level) }],
         fired
-          ? { duration: FIRE_MS, easing: FIRE_EASING }
+          ? { duration: FIRE_MS, easing: EASE_DRAWER }
           : { duration: SETTLE_MS, easing: EASE_OUT },
       )
       if (level > 0) return
