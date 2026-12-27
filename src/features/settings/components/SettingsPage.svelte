@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { toast } from 'svelte-sonner'
   import type { LocalData } from '../../data/localData.svelte'
   import type { AppSettings } from '../../../storage/settingsStorage'
   import Button from '../../../shared/ui/Button.svelte'
@@ -17,20 +18,15 @@
   const settings = $derived(preferences.settings)
 
   let title: HTMLElement
-  let saveError = $state<string | null>(null)
 
   onMount(() => title.focus())
 
-  function save(
-    changes: Partial<AppSettings>,
-    failureMessage = 'Unable to save workout settings. Try again.',
-  ) {
+  function save(changes: Partial<AppSettings>) {
     try {
       preferences.update(changes)
-      saveError = null
       return true
     } catch {
-      saveError = failureMessage
+      toast.error('Unable to save your settings')
       return false
     }
   }
@@ -40,10 +36,6 @@
   <header data-page-top>
     <h1 bind:this={title} id="settings-title" tabindex="-1">Settings</h1>
   </header>
-
-  {#if saveError}
-    <p data-settings-error role="alert">{saveError}</p>
-  {/if}
 
   <fieldset
     aria-label="Settings controls"
@@ -87,27 +79,6 @@
           Export a backup before you clear browser storage or switch devices.
         </p>
 
-        {#if backups.feedback}
-          {const { kind, title, message } = $derived(backups.feedback)}
-          <div
-            data-kind={kind}
-            data-settings-feedback
-            role={kind === 'error' ? 'alert' : 'status'}
-          >
-            <div class="min-w-0">
-              <strong>{title}</strong>
-              <p>{message}</p>
-            </div>
-            <Button
-              class="flex-none"
-              onclick={() => (backups.feedback = null)}
-              size="small"
-            >
-              Dismiss
-            </Button>
-          </div>
-        {/if}
-
         <SettingsRow
           id="export-backup"
           description="Download saved sessions and preferences as JSON."
@@ -143,15 +114,12 @@
         <SwitchRow
           id="confirm-actions"
           checked={settings.confirmLowRiskDestructiveActions}
-          description="Ask before discarding a workout, undoing a set, or deleting a saved session."
+          description="Ask before undoing a set or deleting a saved session. Discarding a workout always asks."
           onchange={() =>
-            save(
-              {
-                confirmLowRiskDestructiveActions:
-                  !settings.confirmLowRiskDestructiveActions,
-              },
-              'Unable to save confirmation preference. Try again.',
-            )}
+            save({
+              confirmLowRiskDestructiveActions:
+                !settings.confirmLowRiskDestructiveActions,
+            })}
           title="Confirm destructive actions"
         />
         <SettingsRow

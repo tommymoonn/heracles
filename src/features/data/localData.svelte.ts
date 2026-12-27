@@ -1,4 +1,5 @@
 import { deleteSession, mergeSessions } from '../../storage/workoutStorage'
+import type { CompletedWorkoutState } from '../workout/model/workoutState'
 import { SavedSessions } from '../records/savedSessions.svelte'
 import { preferences } from '../settings/preferences.svelte'
 import {
@@ -24,7 +25,7 @@ export class LocalData {
   /** For the workout's turn in this tab, while another one has it. */
   waiting = $state(true)
   failed = $state(false)
-  /** A restore is replacing everything. It ends with a reload. */
+  /** A restore is replacing everything. It ends with a reload, if it works. */
   replacing = $state(false)
 
   readonly sessions = new SavedSessions()
@@ -109,6 +110,14 @@ export class LocalData {
     })
   }
 
+  /** Puts back a session that was deleted. */
+  undeleteSession(session: CompletedWorkoutState) {
+    return this.#write(async () => {
+      await mergeSessions([session])
+      this.sessions.add(session)
+    })
+  }
+
   /** Replaces everything with a file. False when the user decides against. */
   async restoreBackup() {
     const backup = await pickBackup()
@@ -116,9 +125,16 @@ export class LocalData {
     this.replacing = true
     await this.close()
     // No other tab may go on with the workout this discards.
-    await navigator.locks.request(WORKOUT_LOCK, { steal: true }, () =>
-      restoreBackup(backup),
-    )
+    try {
+      await navigator.locks.request(WORKOUT_LOCK, { steal: true }, () =>
+        restoreBackup(backup),
+      )
+    } catch (error) {
+      // Everything is as it was, so the workout can go on.
+      this.replacing = false
+      this.open()
+      throw error
+    }
     return true
   }
 

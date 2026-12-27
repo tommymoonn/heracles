@@ -4,7 +4,8 @@
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte'
-  import Icon from '../../shared/ui/Icon.svelte'
+  import { inputMode } from '../../shared/lib/inputMode'
+  import TabIcon from './TabIcon.svelte'
 
   interface Props {
     destination: 'timer' | 'records' | 'settings'
@@ -29,14 +30,12 @@
     {
       name: 'timer',
       label: 'Timer',
-      icon: 'timer',
       open: onopentimer,
       marked: workoutUnderWay,
     },
     {
       name: 'records',
       label: 'Records',
-      icon: 'list',
       open: onopenrecords,
       marked: false,
     },
@@ -44,6 +43,7 @@
 
   let nav: HTMLElement
   const buttons: Record<string, HTMLButtonElement> = $state({})
+  const icons: Record<string, TabIcon> = $state({})
   let underline = $state.raw({ left: 0, width: 0 })
   let sliding = $state(false)
 
@@ -96,23 +96,27 @@
     class={[
       'pointer-events-none absolute bottom-0 left-0 h-[2px] w-px origin-left bg-text mobile-down:hidden forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]',
       {
-        'transition-[transform,opacity] duration-(--duration-seg) ease-in-out motion-reduce:transition-none':
+        'transition-[transform,opacity] duration-(--duration-seg) ease-in-out motion-reduce:transition-none keys:transition-none':
           sliding,
       },
     ]}
     style:opacity={destination === 'settings' ? 0 : 1}
     style:transform="translateX({underline.left}px) scaleX({underline.width})"
   ></span>
-  {#each items as { name, label, icon, open, marked } (name)}
+  {#each items as { name, label, open, marked } (name)}
     <button
       bind:this={buttons[name]}
       aria-current={destination === name ? 'page' : undefined}
       class="relative inline-flex h-full items-center border-b-2 border-transparent bg-transparent px-0 pt-[2px] text-[14px] font-medium whitespace-nowrap text-muted transition-colors duration-(--duration-color) hover:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[-3px] disabled:cursor-not-allowed disabled:opacity-[0.48] aria-[current=page]:text-text motion-reduce:transition-none mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:justify-center mobile-down:gap-1 mobile-down:border-0 mobile-down:px-2 mobile-down:pt-0 mobile-down:text-[12px] mobile-down:font-semibold"
       {disabled}
-      onclick={open}
+      onclick={() => {
+        const arriving = destination !== name
+        open()
+        if (arriving && inputMode() === 'mouse') icons[name]?.draw()
+      }}
       type="button"
     >
-      <Icon class="hidden flex-none mobile-down:block" name={icon} size={19} />
+      <TabIcon bind:this={icons[name]} tab={name} />
       <span>{label}</span>
       {#if marked}
         <span

@@ -58,6 +58,13 @@ export function press(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true }).click()
 }
 
+/** What the app has said so far, while the clock stands still. */
+export function notices(page: Page) {
+  return page
+    .getByRole('region', { name: 'Notifications' })
+    .getByRole('listitem')
+}
+
 /** The large time or set on the Timer. */
 export function figure(page: Page, name: string) {
   return page.getByRole('heading', { name, exact: true })

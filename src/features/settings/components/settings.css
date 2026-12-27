@@ -188,46 +188,6 @@
   }
 }
 
-[data-settings-feedback] {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
-  padding: 14px 14px 14px 16px;
-  border-radius: 5px;
-  background: var(--raised);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-[data-settings-feedback] strong {
-  font-weight: 600;
-}
-
-[data-settings-feedback] p {
-  color: var(--muted);
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
-[data-settings-feedback][data-kind='error'] strong {
-  color: var(--danger);
-}
-
-/* Stays in view: the control that failed may be far down the page. */
-[data-settings-error] {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  margin-block: -14px 20px;
-  padding-block: 12px;
-  background: var(--canvas);
-  color: var(--danger);
-  font-size: 15px;
-  font-weight: 600;
-}
-
 /* Wide */
 @media (min-width: 900px) {
   [data-settings] {
@@ -249,11 +209,5 @@
 @media (min-width: 900px) and (max-height: 560px) {
   [data-rest-target] {
     position: static;
-  }
-}
-
-@media (forced-colors: active) {
-  [data-settings-feedback] {
-    border: 1px solid CanvasText;
   }
 }

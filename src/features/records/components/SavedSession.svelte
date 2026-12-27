@@ -16,6 +16,7 @@
 
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { toast } from 'svelte-sonner'
   import { loadSession } from '../../../storage/workoutStorage'
   import { formatClock } from '../../../shared/lib/duration'
   import { plural } from '../../../shared/lib/plural'
@@ -37,7 +38,7 @@
     /** Shown at once while the session is read again. */
     cached: CompletedWorkoutState | undefined
     fromCalendar: boolean
-    deleteSession: () => Promise<void>
+    deleteSession: (session: CompletedWorkoutState) => Promise<void>
     onback: () => void
     ondeleted: () => void
   }
@@ -98,15 +99,17 @@
   }
 
   async function performDelete() {
+    if (!saved) return
     deleting = true
     deleteError = null
     try {
-      await deleteSession()
+      await deleteSession(saved)
       // Whoever went elsewhere meanwhile is not taken back.
       if (!left) ondeleted()
     } catch {
       deleting = false
-      deleteError = DELETE_FAILED
+      if (confirming) deleteError = DELETE_FAILED
+      else toast.error(DELETE_FAILED)
     }
   }
 
@@ -212,15 +215,12 @@
       {/if}
     </div>
   {/if}
-  {#if deleteError && !confirming}
-    <p class="mt-4 text-sm text-danger" role="alert">{deleteError}</p>
-  {/if}
 </section>
 
 {#if confirming}
   <BlockingConfirmation
     confirmLabel="Delete session"
-    description="This permanently removes this completed session from Records."
+    description="You can still undo it for a few seconds after."
     error={deleteError}
     oncancel={cancelDelete}
     onconfirm={performDelete}

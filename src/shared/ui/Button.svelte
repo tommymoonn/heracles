@@ -21,15 +21,26 @@
     ...rest
   }: Props = $props()
 
+  // A press tints at once. Under the rest clay, where no tint would leave the
+  // label legible, it draws the edge instead. One that is on keeps its color.
+  const pressed =
+    'not-aria-pressed:enabled:active:border-press-edge not-aria-pressed:enabled:active:bg-raised-active'
+
   const variants = {
-    standard:
+    standard: [
       'border-transparent bg-raised text-text enabled:hover:bg-raised-hover',
+      pressed,
+    ],
     primary:
-      'border-action bg-action text-on-action enabled:hover:border-action-hover enabled:hover:bg-action-hover',
-    quiet:
-      'border-transparent bg-transparent text-muted enabled:hover:bg-raised enabled:hover:text-text',
-    danger:
+      'border-action bg-action text-on-action enabled:hover:border-action-hover enabled:hover:bg-action-hover enabled:active:border-action-active enabled:active:bg-action-active',
+    quiet: [
+      'border-transparent bg-transparent text-muted enabled:hover:bg-raised enabled:hover:text-text enabled:active:text-text',
+      pressed,
+    ],
+    danger: [
       'border-transparent bg-raised text-danger enabled:hover:bg-raised-hover',
+      pressed,
+    ],
   }
 
   const sizes = {

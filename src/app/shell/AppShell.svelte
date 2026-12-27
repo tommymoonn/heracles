@@ -1,6 +1,7 @@
 <script lang="ts">
   import { flushSync, onMount, type Snippet } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
+  import { toast } from 'svelte-sonner'
   import { preferences } from '../../features/settings/preferences.svelte'
   import type { WorkoutState } from '../../features/workout/model/workoutState'
   import { describeWorkoutStatus } from '../../features/workout/model/workoutStatus'
@@ -10,6 +11,7 @@
   import { navigation } from '../navigation.svelte'
   import BrandMark from './BrandMark.svelte'
   import PrimaryTabs from './PrimaryTabs.svelte'
+  import ThemeIcon from './ThemeIcon.svelte'
   import WorkoutIndicator from './WorkoutIndicator.svelte'
 
   interface Props {
@@ -29,7 +31,6 @@
   let main: HTMLElement
   let tabs: PrimaryTabs
   let settingsButton: HTMLButtonElement
-  let themeError = $state(false)
 
   const destination = $derived(navigation.destination)
   const status = $derived(
@@ -77,9 +78,8 @@
   function toggleTheme() {
     try {
       preferences.update({ theme: nextTheme })
-      themeError = false
     } catch {
-      themeError = true
+      toast.error('Unable to save your theme')
     }
   }
 </script>
@@ -147,7 +147,7 @@
           <div class="flex items-center gap-1 mobile-down:contents">
             <button
               aria-label="Switch to {nextTheme} theme"
-              class="press inline-flex size-[40px] flex-none items-center justify-center rounded-control text-muted hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:opacity-[0.48] motion-reduce:transition-none pointer-coarse:size-[44px] mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
+              class="press press-icon inline-flex size-[40px] flex-none items-center justify-center rounded-control text-muted hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:opacity-[0.48] motion-reduce:transition-none pointer-coarse:size-[44px] mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold"
               {disabled}
               onclick={toggleTheme}
               type="button"
@@ -157,14 +157,14 @@
                   : { label: `Switch to ${nextTheme} theme` },
               )}
             >
-              <Icon name={nextTheme === 'light' ? 'sun' : 'moon'} size={18} />
+              <ThemeIcon theme={nextTheme} />
               <span class="hidden mobile-down:inline">Theme</span>
             </button>
             <button
               bind:this={settingsButton}
               aria-current={destination === 'settings' ? 'page' : undefined}
               aria-label="Settings"
-              class="press inline-flex size-[40px] min-w-[40px] flex-none items-center justify-center self-center rounded-control border border-transparent bg-transparent text-muted hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] aria-[current=page]:bg-raised aria-[current=page]:text-text motion-reduce:transition-none mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold mobile-down:aria-[current=page]:bg-transparent [@media(hover:none)_and_(pointer:coarse)_and_(min-width:601px)]:size-[44px]"
+              class="press press-icon inline-flex size-[40px] min-w-[40px] flex-none items-center justify-center self-center rounded-control border border-transparent bg-transparent text-muted hover:bg-raised hover:text-text focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-[3px] disabled:cursor-not-allowed disabled:opacity-[0.48] aria-[current=page]:bg-raised aria-[current=page]:text-text motion-reduce:transition-none mobile-down:h-full mobile-down:min-w-0 mobile-down:flex-1 mobile-down:flex-col mobile-down:gap-1 mobile-down:rounded-none mobile-down:text-[12px] mobile-down:font-semibold mobile-down:aria-[current=page]:bg-transparent [@media(hover:none)_and_(pointer:coarse)_and_(min-width:601px)]:size-[44px]"
               {disabled}
               onclick={() => goTo(() => navigation.openSettings())}
               type="button"
@@ -191,14 +191,6 @@
         {headerStatus?.shortText}
       </span>
     </div>
-    {#if themeError}
-      <p
-        class="absolute top-full right-4 rounded-control border border-line bg-surface p-3 text-sm"
-        role="alert"
-      >
-        Unable to save theme preference. Try again.
-      </p>
-    {/if}
   </header>
 
   <main

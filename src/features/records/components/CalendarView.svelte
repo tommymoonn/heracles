@@ -49,6 +49,7 @@
     weeksOf,
   } from '../model/calendar'
   import type { RecordsListItem } from '../model/recordsList'
+  import { appear, glide, vanish } from '../rowMotion'
   import MonthHeading from './MonthHeading.svelte'
   import SessionRow from './SessionRow.svelte'
 
@@ -200,7 +201,7 @@
                   : ''}"
                 aria-pressed={isSelected}
                 class={[
-                  'press flex w-full flex-col items-center justify-center gap-[5px] rounded-control border border-transparent text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 compact-down:text-[13px]',
+                  'press enabled:active:bg-[color-mix(in_srgb,var(--text)_16%,var(--heat,transparent))] flex w-full flex-col items-center justify-center gap-[5px] rounded-control border border-transparent text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 compact-down:text-[13px]',
                   {
                     'font-bold shadow-[inset_0_0_0_2px_var(--text)] forced-colors:border-[CanvasText]':
                       isSelected,
@@ -280,15 +281,18 @@
       data-session-list
       tabindex={selectedRows.length > 0 ? 0 : undefined}
     >
-      {#each selectedRows as row (row.id)}
-        <li>
-          <SessionRow
-            onopen={() => onopen(row.id, selectedKey)}
-            {row}
-            timeOnly
-          />
-        </li>
-      {/each}
+      <!-- Another day is another list: its rows do not move in. -->
+      {#key selectedKey}
+        {#each selectedRows as row (row.id)}
+          <li animate:glide in:appear out:vanish>
+            <SessionRow
+              onopen={() => onopen(row.id, selectedKey)}
+              {row}
+              timeOnly
+            />
+          </li>
+        {/each}
+      {/key}
     </ol>
   </section>
 </div>

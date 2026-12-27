@@ -17,6 +17,7 @@
     type RecordsListItem,
   } from '../model/recordsList'
   import type { RecordsOrigin, RecordsReturn } from '../recordsOrigin'
+  import { appear, glide, vanish } from '../rowMotion'
   import type { SavedSessions } from '../savedSessions.svelte'
   import CalendarView from './CalendarView.svelte'
   import MonthHeading from './MonthHeading.svelte'
@@ -180,14 +181,14 @@
     {:else}
       <section aria-label="Completed sessions" data-records-months>
         {#each months as [name, monthRows] (name)}
-          <div data-records-month>
+          <div data-records-month animate:glide in:appear out:vanish>
             <MonthHeading
               month={new Date(monthRows[0]?.startedAtMs ?? 0)}
               rows={monthRows}
             />
             <ol aria-label={name} data-session-list>
               {#each monthRows as row (row.id)}
-                <li>
+                <li animate:glide in:appear out:vanish>
                   <SessionRow
                     onopen={() =>
                       onopensession(row.id, { representation: 'list' })}

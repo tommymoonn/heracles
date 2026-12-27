@@ -26,7 +26,8 @@
   "dependencies": {
     "@fontsource-variable/big-shoulders": "5.3.1",
     "@fontsource-variable/geist": "5.3.1",
-    "@fontsource-variable/geist-mono": "5.3.1"
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "svelte-sonner": "1.2.3"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

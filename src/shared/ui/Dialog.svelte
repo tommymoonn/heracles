@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import type { HTMLDialogAttributes } from 'svelte/elements'
+  import { inputMode } from '../lib/inputMode'
   import { EASE_DRAWER, EASE_OUT, prefersReducedMotion } from '../lib/motion'
   import IconButton from './IconButton.svelte'
 
@@ -66,14 +67,18 @@
   })
 
   /**
-   * Closes after a short exit. Exits are faster than entrances and start from
-   * wherever the surface currently is, for example mid-drag.
+   * Closes after a short exit, or at once for the keyboard. Exits are faster
+   * than entrances and start from wherever the surface is, for example mid-drag.
    */
   async function leave(fromOffset = 0) {
     if (leaving) return
     leaving = true
     // The decision is made: nothing inside stays operable.
     dialog.inert = true
+    if (inputMode() === 'keys') {
+      dialog.close()
+      return
+    }
 
     const fade = [{ opacity: 1 }, { opacity: 0 }]
     const duration = sheet ? SHEET_EXIT_MS : DIALOG_EXIT_MS

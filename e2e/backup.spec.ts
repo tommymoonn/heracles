@@ -5,6 +5,7 @@ import {
   backupDurations,
   chooseFile,
   expectSessions,
+  notices,
   openApp,
   press,
   saveWorkout,
@@ -24,7 +25,7 @@ test('importing adds sessions and never changes the ones already here', async ({
   conflicting.sessions[0].finishedAtMs += 60_000
   await press(page, 'Settings')
   await chooseFile(page, 'Import', JSON.stringify(conflicting))
-  await expect(page.getByRole('button', { name: 'Dismiss' })).toBeVisible()
+  await expect(notices(page)).toHaveCount(2)
   await expectSessions(page, ['5:00', ...backupDurations])
 })
 
@@ -66,11 +67,12 @@ test('a restore that fails halfway loses nothing', async ({ page }) => {
   })
 
   page.once('dialog', (dialog) => dialog.accept())
-  const reloaded = page.waitForEvent('load')
   await chooseFile(page, 'Restore', backup)
-  await reloaded
+  await expect(notices(page)).toBeVisible()
   await expect(page.getByLabel('Seconds')).toHaveValue('30')
   await expectSessions(page, ['5:00'])
+  await press(page, 'Timer')
+  await press(page, 'Start workout')
 })
 
 test('an exported backup brings the sessions and settings back elsewhere', async ({

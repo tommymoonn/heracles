@@ -1,21 +1,34 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
+  import { toast } from 'svelte-sonner'
   import { LocalData } from '../features/data/localData.svelte'
+  import type { CompletedWorkoutState } from '../features/workout/model/workoutState'
   import RecordsPage from '../features/records/components/RecordsPage.svelte'
   import SavedSession from '../features/records/components/SavedSession.svelte'
   import SettingsPage from '../features/settings/components/SettingsPage.svelte'
   import { preferences } from '../features/settings/preferences.svelte'
   import WorkoutTimer from '../features/workout/components/WorkoutTimer.svelte'
+  import Toaster from '../shared/ui/Toaster.svelte'
   import Tooltip from '../shared/ui/Tooltip.svelte'
   import { navigation } from './navigation.svelte'
+  import { noticeRestEnd } from './restNotice.svelte'
   import AppShell from './shell/AppShell.svelte'
   import TimerPending from './TimerPending.svelte'
 
+  const TIME_TO_UNDO_MS = 10_000
+
   const data = new LocalData()
+
+  noticeRestEnd(() => data.runtime)
 
   onMount(() => {
     data.open()
     return () => void data.close()
+  })
+
+  // On a phone they would cover the Timer's buttons.
+  $effect(() => {
+    if (navigation.destination === 'timer') toast.dismiss()
   })
 
   // A change of settings reaches an alert that is already sounding.
@@ -24,6 +37,21 @@
     const { restAlert } = preferences
     untrack(() => runtime?.updateRestAlert(restAlert))
   })
+
+  async function deleteSession(session: CompletedWorkoutState) {
+    await data.deleteSession(session.session.id)
+    toast('Session deleted', {
+      duration: TIME_TO_UNDO_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          data.undeleteSession(session).catch(() => {
+            toast.error('Unable to bring the session back')
+          })
+        },
+      },
+    })
+  }
 </script>
 
 <AppShell disabled={data.replacing} workout={data.runtime?.state}>
@@ -34,7 +62,7 @@
       {#key sessionId}
         <SavedSession
           cached={data.sessions.find(sessionId)}
-          deleteSession={() => data.deleteSession(sessionId)}
+          {deleteSession}
           fromCalendar={recordsOrigin.representation === 'calendar'}
           onback={() => navigation.closeSession()}
           ondeleted={() => navigation.leaveDeletedSession()}
@@ -72,3 +100,4 @@
 
 <!-- Outside the shell, whose colors change with the rest clay. -->
 <Tooltip />
+<Toaster />

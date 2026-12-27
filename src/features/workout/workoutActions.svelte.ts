@@ -3,7 +3,7 @@ import type { WorkoutEvent } from './model/workoutState'
 import { sessionOf } from './model/workoutTiming'
 import type { WorkoutRuntime } from './runtime/workoutRuntime.svelte'
 
-/** What the user may want to be asked about first. */
+/** What the user is asked about first. */
 export type RiskyAction =
   | Readonly<{ kind: 'discard' }>
   | Readonly<{ kind: 'undo'; setId: string; setNumber: number }>
@@ -39,9 +39,15 @@ export class WorkoutActions {
     }
   }
 
-  /** Asks first if the user wants that. Resolves to whether it is done. */
+  /**
+   * Asks first. Undoing a set can go without, if the user prefers; a workout
+   * that is discarded cannot be brought back. Resolves to whether it is done.
+   */
   async request(action: RiskyAction) {
-    if (!preferences.settings.confirmLowRiskDestructiveActions) {
+    if (
+      action.kind === 'undo' &&
+      !preferences.settings.confirmLowRiskDestructiveActions
+    ) {
       return this.#perform(action)
     }
     this.error = null

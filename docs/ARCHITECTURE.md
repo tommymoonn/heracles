@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > All of the documentation here are written by LLMs.
 
-Heracles is a client-side Svelte 5 application built with Vite and TypeScript. It has no application server, account system, component library or router package. Browser storage holds in-progress workouts, completed sessions, and preferences.
+Heracles is a client-side Svelte 5 application built with Vite and TypeScript. It has no application server, account system, component library or router package; notices use `svelte-sonner`. Browser storage holds in-progress workouts, completed sessions, and preferences.
 
 ## Application structure
 
@@ -64,7 +64,7 @@ The database, the preferences and backup files are a contract with people who al
 
 Records draws from `SavedSessions` on its first frame and still reads storage on every visit; that result wins. Anything that changes stored sessions must update it too.
 
-A restore replaces everything, so `LocalData` first stops every other writer: the runtime, and any import or deletion under way. All writes of workout data go through it or the runtime it opened. A restore ends with a reload, whether it worked or not.
+A restore replaces everything, so `LocalData` first stops every other writer: the runtime, and any import or deletion under way. All writes of workout data go through it or the runtime it opened. A restore ends with a reload; one that fails changes nothing, and the workout goes on.
 
 Browser storage is scoped to the site origin. A development server and the deployed site use separate data, even in the same browser.
 
@@ -111,7 +111,13 @@ The month name and the duration ignore pointer events. Their text boxes are tall
 
 Controls are cut from the same shapes as the marks: tight corners, solid fills instead of outlines, and the tally's stroke (the `mark` utility) as the switch's thumb. Clay means on or chosen. Only the stage's one primary action is set in the numeral face, and clay rises in it while it is held down.
 
+A press answers at once and lets go softly. Text buttons change color (`press`) and never scale, which would make their letters shiver; icons press in (`press-icon`). No tint is legible on the rest clay, so there a press draws the button's edge.
+
+What the keyboard sets off is instant. `inputMode.ts` keeps `data-input` on the page as `keys` or `mouse`; styles read it with the `keys:` variant and scripts with `inputMode()`. Movement that answers a click checks it, and reduced motion.
+
 Every timer action disables the controls while it is written. That usually takes a frame or two, so disabled styling waits 150ms before it shows. The browser drops the focus from a disabled control.
+
+What happened, and what went wrong away from the control that caused it, is said in a notice: call `toast` from `svelte-sonner` anywhere, and `Toaster.svelte` draws it. Notices leave when the Timer opens, whose buttons they would cover; there, errors show on the stage. `restNotice.svelte.ts` calls the user back when a rest ends on another page. Deleting a session can be undone from its notice. Discarding a workout cannot, so it always asks.
 
 Dialogs, radios and the tooltip are native elements: `<dialog>`, `popover` and `<input type="radio">`. A control gets a tooltip with `{@attach tip(...)}` from `tips.svelte.ts`, and one `Tooltip` shows them all. Controls inside one `data-tip-group` share a popup that slides between them.
 

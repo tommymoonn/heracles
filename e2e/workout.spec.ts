@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import {
   expectSessions,
   figure,
+  notices,
   openApp,
   press,
   saveWorkout,
@@ -64,7 +65,21 @@ test('a rest counts down, and calls the user back when it is over', async ({
   await expect(stopAlert).toBeHidden()
 })
 
-test('a discarded workout and a deleted session stay gone', async ({
+test('a rest that ends on another page calls the user back', async ({
+  page,
+}) => {
+  await openApp(page)
+  await press(page, 'Start workout')
+  await press(page, 'Set 1 done')
+  await press(page, 'Records')
+  await page.clock.runFor(80_000)
+  await expect(notices(page)).toBeHidden()
+  await page.clock.runFor(10_000)
+  await notices(page).getByRole('button', { name: 'Open Timer' }).click()
+  await expect(figure(page, 'Set 2')).toBeVisible()
+})
+
+test('a discarded workout stays gone, and a deleted session can come back', async ({
   page,
 }) => {
   await openApp(page)
@@ -89,9 +104,11 @@ test('a discarded workout and a deleted session stay gone', async ({
     .getByRole('button', { name: 'Delete session' })
     .click()
   await expectSessions(page, ['5:00'])
+  await press(page, 'Undo')
+  await expectSessions(page, ['7:00', '5:00'])
 
   await page.reload()
-  await expectSessions(page, ['5:00'])
+  await expectSessions(page, ['7:00', '5:00'])
   await press(page, 'Timer')
   await expect(
     page.getByRole('button', { name: 'Start workout' }),
@@ -104,6 +121,10 @@ test('data from the React version still loads, unfinished workout included', asy
   await seed(page, storedData)
 
   await openApp(page)
+  // Even for someone who turned questions off, as this data has.
+  await press(page, 'Discard workout')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+
   // 30 of 100 seconds of rest are over, and it waits to go on.
   await expect(figure(page, '1:10')).toBeVisible()
   await press(page, 'Resume workout')

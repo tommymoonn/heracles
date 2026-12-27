@@ -12,30 +12,18 @@
   /** `gap-5`, for the mark's own arithmetic. */
   const GAP_PX = 20
 
-  // Arrow-key changes are keyboard actions: the mark jumps instead of sliding.
-  let instant = $state(false)
   const selected = $derived(
     options.findIndex((option) => option.value === value),
   )
 </script>
 
-<!-- Only watches how its radios are used; they do the work. -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <fieldset
   class="relative m-0 grid min-w-0 auto-cols-fr grid-flow-col items-center gap-5 border-0 p-0"
-  onkeydown={() => (instant = true)}
-  onpointerdown={() => (instant = false)}
 >
   <legend class="sr-only">{label}</legend>
   <span
     aria-hidden="true"
-    class={[
-      'absolute bottom-1 left-0 h-[5px] bg-clay [clip-path:polygon(0_0,100%_20%,97%_80%,2%_100%)] forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]',
-      {
-        'transition-transform duration-(--duration-seg) ease-in-out motion-reduce:transition-none':
-          !instant,
-      },
-    ]}
+    class="absolute bottom-1 left-0 h-[5px] bg-clay transition-transform duration-(--duration-seg) ease-in-out [clip-path:polygon(0_0,100%_20%,97%_80%,2%_100%)] motion-reduce:transition-none forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText] keys:transition-none"
     style:transform="translateX(calc({selected} * (100% + {GAP_PX}px)))"
     style:width="calc((100% - {(options.length - 1) * GAP_PX}px) / {options.length})"
   ></span>

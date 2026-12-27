@@ -130,6 +130,7 @@
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-raised-hover: var(--raised-hover);
+  --color-raised-active: var(--raised-active);
   --color-line: var(--line);
   --color-text: var(--text);
   --color-muted: var(--muted);
@@ -137,6 +138,8 @@
   --color-action: var(--action);
   --color-on-action: var(--on-action);
   --color-action-hover: var(--action-hover);
+  --color-action-active: var(--action-active);
+  --color-press-edge: var(--press-edge);
   --color-clay: var(--clay);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
@@ -186,6 +189,7 @@
   /* Depth */
   --shadow-dialog: 0 18px 80px rgb(0 0 0 / 31%);
   --shadow-tooltip: 0 4px 14px rgb(0 0 0 / 18%);
+  --shadow-notice: 0 10px 30px rgb(0 0 0 / 16%);
 
   /* Spacing */
   --spacing: 0.25rem;
@@ -203,6 +207,8 @@
   --surface: #1d1916;
   --raised: #28231f;
   --raised-hover: #332d28;
+  --raised-active: #433b34;
+  --press-edge: transparent;
   --line: #3d3630;
   --text: #ece6dc;
   --muted: #b8afa3;
@@ -210,6 +216,7 @@
   --action: #ece6dc;
   --on-action: #14110f;
   --action-hover: #f8f3ea;
+  --action-active: #cbc2b4;
   --clay: #d26a3f;
   /* canvas + clay: blending with `difference` swaps the two. */
   --clay-wash: #e67b4e;
@@ -228,6 +235,7 @@ html[data-theme='light'] [data-ui='dialog'] {
   --surface: #ffffff;
   --raised: #eeebe6;
   --raised-hover: #e4e0d9;
+  --raised-active: #d5cec4;
   --line: #d9d3ca;
   --text: #1a1512;
   --muted: #5a5149;
@@ -235,6 +243,7 @@ html[data-theme='light'] [data-ui='dialog'] {
   --action: #1a1512;
   --on-action: #f8f7f5;
   --action-hover: #362d27;
+  --action-active: #544840;
   --clay: #b04b28;
   /* Too pale for one blend to swap: invert, then add canvas + clay - white. */
   --clay-wash: #ffffff;
@@ -251,6 +260,8 @@ html[data-theme='light'] [data-ui='dialog'] {
 @custom-variant mobile-down (@media (max-width: 600px));
 @custom-variant compact-down (@media (max-width: 360px));
 @custom-variant short-tablet (@media (max-height: 520px) and (max-width: 820px));
+/* What the keyboard sets off is instant, see inputMode.ts. */
+@custom-variant keys ([data-input='keys'] &);
 
 /* ------------------------------------------------------------------ */
 /* Motion durations. Distances collapse to identity under reduced     */
@@ -267,7 +278,7 @@ html[data-theme='light'] [data-ui='dialog'] {
   --duration-dialog-in: 200ms;
   --duration-sheet-in: 320ms;
 
-  --press-scale: 0.97;
+  --press-scale: 0.88;
   --brand-press-scale: 0.96;
   --pop-scale: 0.97;
   --dialog-scale: 0.96;
@@ -307,6 +318,11 @@ html[data-theme='light'] [data-ui='dialog'] {
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* No waiting to see whether a tap becomes a double tap. */
+  button {
+    touch-action: manipulation;
+  }
+
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']),
   select:not(:disabled) {
@@ -329,21 +345,41 @@ html[data-theme='light'] [data-ui='dialog'] {
   }
 }
 
-/* Press feedback: the interface confirms it heard the press. */
+/*
+ * Press feedback: the interface confirms it heard the press. It answers with
+ * color, at once, and lets go softly. Scaling a label would redraw its letters
+ * at every step, which looks like a shiver.
+ */
 @utility press {
   transition-property:
-    scale, background-color, border-color, color, opacity, box-shadow;
+    background-color, border-color, color, opacity, box-shadow;
   transition-duration: var(--duration-press);
-  transition-timing-function: var(--ease-out);
+  transition-timing-function: ease;
 
-  &:active:not(:disabled, [aria-disabled='true']) {
-    scale: var(--press-scale);
+  &:active:enabled {
+    transition-duration: 0ms;
   }
 
   /* Every timer action disables the controls while it is written, usually for
      a frame or two. Dimming waits, or each tap would make them all flicker. */
   &:disabled {
-    transition-delay: 0s, 150ms, 150ms, 150ms, 150ms, 150ms;
+    transition-delay: 150ms;
+  }
+}
+
+/* An icon has no letters to redraw, so it can press in. */
+@utility press-icon {
+  & svg {
+    transition: scale var(--duration-press) var(--ease-out);
+  }
+
+  &:active:enabled {
+    color: var(--text);
+
+    & svg {
+      scale: var(--press-scale);
+      transition-duration: 100ms;
+    }
   }
 }
 
@@ -353,8 +389,9 @@ html[data-theme='light'] [data-ui='dialog'] {
 }
 
 /* See recolorAtOnce.ts: no color fades while the page changes its colors.
-   Movement stays, so the pressed button still finishes its bounce. */
-html[data-recoloring] * {
+   Movement stays, so a pressed icon still finishes its bounce, and the theme's
+   own icon its morph. */
+html[data-recoloring] :not([data-morph]) {
   transition-property: opacity, scale, translate, transform !important;
 }
 
@@ -437,34 +474,45 @@ html[data-recoloring] * {
     }
   }
 
+  html[data-input='keys'] [data-ui='dialog'],
+  html[data-input='keys'] [data-ui='dialog']::backdrop {
+    transition: none;
+  }
+
   /* Calendar heat: activity level as tint. The strokes stay as the
      non-colour indicator (forced colours, colour-vision differences). */
+  :is([data-calendar-day], [data-calendar-swatch])[data-activity-level] {
+    background-color: var(--heat, transparent);
+  }
+
   :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='1'] {
-    background-color: color-mix(in srgb, var(--clay) 16%, transparent);
+    --heat: color-mix(in srgb, var(--clay) 16%, transparent);
   }
 
   :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='2'] {
-    background-color: color-mix(in srgb, var(--clay) 30%, transparent);
+    --heat: color-mix(in srgb, var(--clay) 30%, transparent);
   }
 
   :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='3'] {
-    background-color: color-mix(in srgb, var(--clay) 45%, transparent);
+    --heat: color-mix(in srgb, var(--clay) 45%, transparent);
   }
 
   :is([data-calendar-day], [data-calendar-swatch])[data-activity-level='4'] {
-    background-color: var(--clay);
+    --heat: var(--clay);
+
     color: var(--canvas);
   }
 
   /* Days outside the shown month keep only the strokes: a dimmed tint would
      fail contrast and compete with the month being read. */
   [data-calendar-day][data-outside-month] {
-    background-color: transparent;
+    --heat: transparent;
+
     color: var(--subtle);
   }
 
   [data-calendar-swatch][data-activity-level='0'] {
-    background-color: var(--raised);
+    --heat: var(--raised);
   }
 }
 
@@ -541,6 +589,7 @@ html:has([data-app-shell][data-destination='timer']) {
   --text: var(--clay);
   --action: var(--clay);
   --action-hover: var(--clay);
+  --action-active: var(--clay);
   --muted: var(--text);
   --subtle: var(--text);
   --danger: var(--text);
@@ -549,6 +598,8 @@ html:has([data-app-shell][data-destination='timer']) {
   /* Any stronger and hovered labels drop below 4.5:1. */
   --raised: color-mix(in srgb, var(--text) 7%, var(--canvas));
   --raised-hover: var(--raised);
+  --raised-active: var(--raised);
+  --press-edge: var(--text);
 }
 
 @media (max-width: 600px) {
