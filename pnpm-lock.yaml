@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@fontsource-variable/big-shoulders':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.2
+        version: 6.0.2
       '@fontsource-variable/geist':
         specifier: 5.3.1
         version: 5.3.1
@@ -120,8 +120,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource-variable/big-shoulders@5.3.1':
-    resolution: {integrity: sha512-BL2M4ddf1qzFOe97YzuY7w7tM20wOrlAn7ibI0FFl9YVMf0r4RbZsCbdi1hyCKGtEq9e+IYLFAQ7n7S4ECWaMw==}
+  '@fontsource-variable/big-shoulders@6.0.2':
+    resolution: {integrity: sha512-37HdOpBaTDYH/s+aiBtqkMx5MkhcYCghF4ZBW7S9iU0f7pvUdRCbhhWQcHpQkYDgBKL+u70AuWby9sjFJDTBEw==}
 
   '@fontsource-variable/geist-mono@5.3.1':
     resolution: {integrity: sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==}
@@ -1257,7 +1257,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource-variable/big-shoulders@5.3.1': {}
+  '@fontsource-variable/big-shoulders@6.0.2': {}
 
   '@fontsource-variable/geist-mono@5.3.1': {}
 
